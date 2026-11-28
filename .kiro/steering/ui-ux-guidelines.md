@@ -41,8 +41,9 @@ Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 t
 ## Accessibility
 
 - Icon buttons at least 16 px icons and 44 px touch targets, with a visible focus ring.
-- The focus ring is opaque: `focus-visible:ring-ring`, never `focus-visible:ring-ring/50`. At 50% opacity the ring is below the 3:1 that WCAG 1.4.11 asks for in most themes, and a borderless button has no other focus signal. The shadcn/ui templates use `ring-ring/50`, so `npx shadcn add` or an update of a component brings it back. After you add or update a component, run `rg -n 'ring-ring/50' src` and change each hit. Keep the `--ring` tokens and the `aria-invalid:ring-destructive/20` and `/40` classes as they are.
-- The chat input card shows focus with 2 px of solid `--ring`: the `border-ring` and `ring-ring` of `InputGroup`, with `ring-1` in `composerCard` (`src/components/chat/composerStyles.ts`). Do not give it a faded colour such as `primary/50` or `primary/10`. The 3 px ring of other inputs is too heavy on a card of this size.
+- Buttons and the theme picker show focus with a solid 3 px ring: `focus-visible:ring-ring`. They have no border that changes, so the ring is the only focus signal, and it must be 3:1 against the page (WCAG 1.4.11).
+- Fields (input, textarea, select, and `InputGroup`, also the chat input card) show focus with a 1 px solid `border-ring` and a soft 3 px halo of `ring-ring/15`. The solid border gives the 3:1. The halo only softens the look, so do not make the border faded (`primary/50`) or remove it. A solid 3 px ring on a field looks too heavy.
+- Never use `ring-ring/50`. The shadcn/ui templates use it, so `npx shadcn add` or an update of a component brings it back. `src/components/ui/__tests__/focus-ring.test.ts` fails on it. After you add or update a component, change each hit to the style above. Keep the `--ring` tokens and the `aria-invalid:ring-destructive/20` and `/40` classes as they are.
 - Floating buttons must not cover text. Give them their own strip, as the scroll-to-bottom button has.
 - Stop pulses and other loops when reduced motion is on.
 - The `animate-in` classes do nothing in this build (no plugin). Do not use them for meaning.
