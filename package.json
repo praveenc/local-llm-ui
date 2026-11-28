@@ -40,6 +40,7 @@
     "format": "prettier --write \"{src,server}/**/*.{ts,tsx,js,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
     "format:check": "prettier --check \"{src,server}/**/*.{ts,tsx,js,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
     "preview": "vite preview",
+    "demo:svg": "node scripts/make-demo-svg.mjs",
     "prepare": "husky"
   },
   "lint-staged": {

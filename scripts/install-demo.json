@@ -1,0 +1,52 @@
+{
+  "title": "local-llm-ui",
+  "ariaLabel": "Terminal: clone local-llm-ui, install dependencies, and start the dev server at http://localhost:5173",
+  "steps": [
+    {
+      "type": "cmd",
+      "text": "git clone https://github.com/praveenc/local-llm-ui.git",
+      "delay": 400
+    },
+    {
+      "type": "out",
+      "text": "Cloning into 'local-llm-ui'...",
+      "delay": 480
+    },
+    {
+      "type": "cmd",
+      "text": "cd local-llm-ui",
+      "delay": 520
+    },
+    {
+      "type": "cmd",
+      "text": "npm install",
+      "delay": 400
+    },
+    {
+      "type": "cmd",
+      "text": "npm run dev",
+      "delay": 680
+    },
+    {
+      "type": "out",
+      "text": "> local-llm-ui@1.5.0 dev",
+      "delay": 360
+    },
+    {
+      "type": "out",
+      "text": "> vite",
+      "delay": 80
+    },
+    {
+      "type": "out",
+      "text": "  VITE v8.3.6  ready in 300 ms",
+      "delay": 300
+    },
+    {
+      "type": "out",
+      "text": "  ➜  Local:   http://localhost:5173/",
+      "tone": "accent",
+      "delay": 180
+    }
+  ]
+}
