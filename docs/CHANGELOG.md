@@ -16,7 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Changed
 
 - **Request failed** and **File error** now look like the other toasts, and they show right above the chat input. Before, they were a red box across the top of the chat, and the toasts covered them. Both have **Dismiss**, except the line for a file that the selected model cannot read. That line stays until you remove the file or change the model ([#165])
-- The instructions for coding agents are now in one file, `AGENTS.md` at the root of the repository. Claude Code reads it through `CLAUDE.md`, which imports it. Kiro, Codex, Cursor, and Copilot read it directly. It has the commands, the rules, and the checks to do before a change is done. The detailed architecture moved to `docs/ARCHITECTURE.md`. A test checks that each path, command, and SEC rule that `AGENTS.md` names exists. Before, `docs/CLAUDE.md` and `.kiro/steering/CLAUDE.md` were two copies that did not agree (#135)
+- The instructions for coding agents are now in one file, `AGENTS.md` at the root of the repository. Claude Code reads it through `CLAUDE.md`, which imports it. Kiro, Codex, Cursor, and Copilot read it directly. It has the commands, the rules, and the checks to do before a change is done. The detailed architecture moved to `docs/ARCHITECTURE.md`. A test checks that each path, command, and SEC rule that `AGENTS.md` names exists. Before, `docs/CLAUDE.md` and `.kiro/steering/CLAUDE.md` were two copies that did not agree (#135) ([#166])
 - Text fields and selects show focus with a softer glow, at 15% instead of 50% of the theme's focus color. Their solid 1 px border in the focus color stays and gives the 3:1 contrast that a focus indicator needs ([#162])
 
 #### Fixed
@@ -360,6 +360,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#166]: https://github.com/praveenc/local-llm-ui/pull/166
 [#165]: https://github.com/praveenc/local-llm-ui/pull/165
 [#162]: https://github.com/praveenc/local-llm-ui/pull/162
 [#161]: https://github.com/praveenc/local-llm-ui/pull/161
