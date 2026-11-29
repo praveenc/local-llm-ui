@@ -12,6 +12,7 @@ import {
   BookmarkPlus,
   Copy,
   Loader2,
+  Pencil,
   RefreshCw,
   Square,
   StopCircle,
@@ -97,6 +98,7 @@ import { FittedContainer } from '../layout';
 import { ChatErrorAlert } from './ChatErrorAlert';
 import { ChatNotice, ChatNoticeStack, ChatNoticeText } from './ChatNotice';
 import { ContextIndicator } from './ContextIndicator';
+import { EditMessageForm } from './EditMessageForm';
 import { InferenceSettings } from './InferenceSettings';
 import { MCPToolsIndicator } from './MCPToolsIndicator';
 import { ModelSelectorButton } from './ModelSelectorButton';
@@ -333,6 +335,7 @@ const ChatContainer = ({
     regenerate,
     retryLast,
     forkAndSend,
+    editAndResend,
     rateMessage,
     stopGeneration,
     clearMessages,
@@ -349,6 +352,27 @@ const ChatContainer = ({
   if (!error && dismissedError !== null) setDismissedError(null);
 
   const isLoading = status === 'streaming' || status === 'submitted';
+
+  // The user message that is open in the editor, by id. A reply that starts closes it, and an id
+  // that is not in the chat (another chat opened) shows no editor.
+  const [editingId, setEditingId] = useState<string | null>(null);
+  if (isLoading && editingId !== null) setEditingId(null);
+  // Kiro keeps its own history, so a Kiro chat cannot change an earlier turn (D12)
+  const canEditMessages = !isLoading && !messages.some((m) => m.model?.provider === 'kiro');
+  // The message whose Edit button gets the focus back after a cancel. An effect sets it, because
+  // the button shows again only after the render that closes the editor.
+  const focusEditButtonOf = useRef<string | null>(null);
+  /** Closes the editor and puts the focus back on the message's Edit button */
+  const closeEditor = (messageId: string) => {
+    focusEditButtonOf.current = messageId;
+    setEditingId(null);
+  };
+  useEffect(() => {
+    const messageId = focusEditButtonOf.current;
+    if (editingId !== null || !messageId) return;
+    focusEditButtonOf.current = null;
+    document.querySelector<HTMLElement>(`[data-edit-message="${messageId}"]`)?.focus();
+  }, [editingId]);
 
   // The harness's agent and other session options (K9), picked by ACP category, not by id
   const {
@@ -583,10 +607,36 @@ const ChatContainer = ({
                             {message.role === 'user' && files.length > 0 && (
                               <MessageFiles files={files} />
                             )}
-                            {onlyFiles ? null : showAvatar ? (
+                            {editingId === message.id ? (
+                              <EditMessageForm
+                                initialText={getTextContent(message)}
+                                removedCount={messages.length - index - 1}
+                                hasFiles={files.length > 0}
+                                onCancel={() => closeEditor(message.id)}
+                                onSend={(text) => {
+                                  setEditingId(null);
+                                  void editAndResend(index, text);
+                                }}
+                              />
+                            ) : onlyFiles ? null : message.role === 'user' ? (
                               <div className="flex items-start justify-end gap-2">
+                                {canEditMessages && (
+                                  <MessageAction
+                                    tooltip="Edit"
+                                    label="Edit message"
+                                    data-edit-message={message.id}
+                                    onClick={() => setEditingId(message.id)}
+                                    // Beside the bubble, so it adds no height. Shown on hover and
+                                    // focus, so the transcript stays quiet; always on touch
+                                    className="mt-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none"
+                                  >
+                                    <Pencil className="size-4" />
+                                  </MessageAction>
+                                )}
                                 {content}
-                                <MessageAvatar initials={avatarInitials} className="mt-0.5" />
+                                {showAvatar && (
+                                  <MessageAvatar initials={avatarInitials} className="mt-0.5" />
+                                )}
                               </div>
                             ) : (
                               content

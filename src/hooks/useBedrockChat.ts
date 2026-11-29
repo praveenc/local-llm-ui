@@ -147,6 +147,11 @@ interface UseBedrockChatReturn {
   /** Resend the last user message after a failed reply */
   retryLast: () => Promise<void>;
   forkAndSend: (messageIndex: number, content: string) => Promise<void>;
+  /**
+   * Replaces the text of a user message and sends it again with its files. The messages after
+   * it are deleted first. Not for a Kiro chat: Kiro keeps its own history (D12).
+   */
+  editAndResend: (messageIndex: number, content: string) => Promise<void>;
   /** Thumbs up or down on a message; the same rating again clears it */
   rateMessage: (messageId: string, feedback: MessageFeedback) => Promise<void>;
   stopGeneration: () => void;
@@ -1045,50 +1050,30 @@ export function useBedrockChat({
     ]
   );
 
-  // Regenerate response
-  const regenerate = useCallback(
-    async (assistantMessageIndex: number) => {
+  /**
+   * Sends the user message at `userIndex` again with `content` and the message's files, after it
+   * deletes that message and everything after it. sendMessage adds the user message again, so the
+   * chat holds it once and sends it once. A send that cannot run (a file that the model cannot
+   * read) is refused before the delete, so it never loses the turn.
+   */
+  const resendFrom = useCallback(
+    async (userIndex: number, content: string, action: string) => {
       if (isRunningStatus(status) || !selectedModel || !activeConversationId) return;
-      const messages = shownMessages;
-
-      // Find the user message that preceded this assistant message
-      let userMessageIndex = -1;
-      for (let i = assistantMessageIndex - 1; i >= 0; i--) {
-        if (messages[i].role === 'user') {
-          userMessageIndex = i;
-          break;
-        }
-      }
-
-      if (userMessageIndex === -1) {
-        console.error('Could not find user message to regenerate from');
-        return;
-      }
-
-      const userContent = getTextContent(messages[userMessageIndex]);
+      const message = shownMessages[userIndex];
+      if (message?.role !== 'user') return;
       // The same files go again (D-G)
-      const userFiles = filesOf(messages[userMessageIndex]);
-      const history = messages.slice(0, userMessageIndex);
-      // Decide before the delete: a send that cannot run must not lose the turn
-      const blocked = resendBlockReason(
-        selectedModel,
-        userContent,
-        messages[userMessageIndex],
-        'regenerate this reply'
-      );
+      const files = filesOf(message);
+      const history = shownMessages.slice(0, userIndex);
+      const blocked = resendBlockReason(selectedModel, content, message, action);
       if (blocked) {
         toast.error(blocked);
         return;
       }
-
-      // Drop the user message and everything after it (DB sequences are 1-based): sendMessage
-      // adds the user message again, so the chat holds it once and sends it once
-      await deleteMessagesFromSequence(activeConversationId, userMessageIndex + 1);
+      // DB sequences are 1-based
+      await deleteMessagesFromSequence(activeConversationId, userIndex + 1);
       replyStore.dismiss(activeConversationId);
       setMessages(history);
-
-      // Re-send the user message with its files
-      await sendMessage(userContent, userFiles, { conversationId: activeConversationId, history });
+      await sendMessage(content, files, { conversationId: activeConversationId, history });
     },
     [
       status,
@@ -1100,42 +1085,52 @@ export function useBedrockChat({
     ]
   );
 
+  // Regenerate a reply: send the user message before it again
+  const regenerate = useCallback(
+    async (assistantMessageIndex: number) => {
+      let userIndex = -1;
+      for (let i = assistantMessageIndex - 1; i >= 0; i--) {
+        if (shownMessages[i].role === 'user') {
+          userIndex = i;
+          break;
+        }
+      }
+      if (userIndex === -1) {
+        console.error('Could not find user message to regenerate from');
+        return;
+      }
+      await resendFrom(
+        userIndex,
+        getTextContent(shownMessages[userIndex]),
+        'regenerate this reply'
+      );
+    },
+    [shownMessages, resendFrom]
+  );
+
   // Resend the last user message after a failed reply, with its files (D-G)
   const retryLast = useCallback(async () => {
-    if (isRunningStatus(status) || !selectedModel || !activeConversationId) return;
-    const messages = shownMessages;
     let lastUserIndex = -1;
-    messages.forEach((m, i) => {
+    shownMessages.forEach((m, i) => {
       if (m.role === 'user') lastUserIndex = i;
     });
     if (lastUserIndex === -1) return;
-    const content = getTextContent(messages[lastUserIndex]);
-    const files = filesOf(messages[lastUserIndex]);
-    const history = messages.slice(0, lastUserIndex);
-    // Decide before the delete: a send that cannot run must not lose the turn
-    const blocked = resendBlockReason(
-      selectedModel,
-      content,
-      messages[lastUserIndex],
+    await resendFrom(
+      lastUserIndex,
+      getTextContent(shownMessages[lastUserIndex]),
       'send this message again'
     );
-    if (blocked) {
-      toast.error(blocked);
-      return;
-    }
-    // Drop the failed turn (DB sequences are 1-based) so it is not sent twice
-    await deleteMessagesFromSequence(activeConversationId, lastUserIndex + 1);
-    replyStore.dismiss(activeConversationId);
-    setMessages(history);
-    await sendMessage(content, files, { conversationId: activeConversationId, history });
-  }, [
-    status,
-    selectedModel,
-    activeConversationId,
-    shownMessages,
-    deleteMessagesFromSequence,
-    sendMessage,
-  ]);
+  }, [shownMessages, resendFrom]);
+
+  // Edit a user message: its new text goes with its files, and the replies after it are deleted
+  const editAndResend = useCallback(
+    async (messageIndex: number, content: string) => {
+      // Kiro keeps its own history, so a Kiro chat cannot change an earlier turn (D12)
+      if (shownMessages.some((m) => m.model?.provider === 'kiro')) return;
+      await resendFrom(messageIndex, content, 'send this message');
+    },
+    [shownMessages, resendFrom]
+  );
 
   // Copy the conversation up to and including messageIndex into a new
   // conversation, switch to it, and send content there
@@ -1222,6 +1217,7 @@ export function useBedrockChat({
     regenerate,
     retryLast,
     forkAndSend,
+    editAndResend,
     rateMessage,
     stopGeneration,
     clearMessages,
