@@ -391,8 +391,9 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
             <p className="text-xs text-muted-foreground sm:mr-auto">
               Tip: type / at the start of the message box to use a saved prompt.
             </p>
+            {/* "Done", not "Close": the X button is already "Close" */}
             <Button variant="outline" onClick={handleClose}>
-              Close
+              Done
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -426,7 +427,7 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
             <AlertTriangle className="h-4 w-4" />
             <span>This action cannot be undone.</span>
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button variant="outline" onClick={handleCancelDelete}>
               Cancel
             </Button>

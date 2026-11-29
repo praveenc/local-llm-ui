@@ -36,6 +36,7 @@ Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 t
 - Preferences save on change. Switches, selects, and the theme save at once. Typed values save 700 ms after typing stops, and on blur, Enter, or close. The footer shows "Saved".
 - A validation error shows "Not saved" and never stores a broken setting.
 - Check that a new label does not clash with an existing accessible name: the footer button is "Done" because the X button is already "Close".
+- Dialog footers: one primary (filled) button, at the right end. The other buttons are `outline`. Put a utility action (Copy) apart on the left with `sm:mr-auto`, and give it text, not only an icon, in a row of text buttons. Never set `sm:gap-0` on `DialogFooter`: its `gap-2` is the only space between the buttons. `src/components/ui/__tests__/dialog-footer.test.ts` fails on it.
 - Text in the UI: short, sentence case, plain verbs ("Running…", "Search chats", "Done").
 
 ## Accessibility
