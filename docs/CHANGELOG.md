@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.6.0] - 2026-11-29
+
+PR numbers link to GitHub.
+
+Version 1.6.0 lets you choose the providers that the app uses, edit one of your messages and send it again, and show only the free OpenRouter models. It also shows chat errors as cards that look like the toasts, right above the chat input, keeps the instructions for coding agents in one `AGENTS.md`, and fixes the focus ring of fields and buttons in all themes.
+
+**Upgrade notes.**
+
+- The dev server now keeps your choice of providers in `~/.local-llm-ui/providers.json`. The first time that you open the app after the upgrade, the app turns on all providers and writes this file. It does not show the first-run screen, and your API keys, chats, and preferences do not change.
+- A provider that a later version adds starts off. Turn it on in **Preferences → Providers**.
+- For contributors: `docs/CLAUDE.md` and `.kiro/steering/CLAUDE.md` are gone. The instructions for coding agents are in `AGENTS.md` at the root, and the architecture is in `docs/ARCHITECTURE.md`.
+
 ### 2026-11
 
 #### Added
@@ -462,7 +474,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.5.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.6.0...HEAD
+[1.6.0]: https://github.com/praveenc/local-llm-ui/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/praveenc/local-llm-ui/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/praveenc/local-llm-ui/compare/v1.3.0...v1.4.0
 [1.3.0]: https://github.com/praveenc/local-llm-ui/compare/v1.2.0...v1.3.0
