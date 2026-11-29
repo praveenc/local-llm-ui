@@ -195,6 +195,7 @@
 /*
  * Rosé Pine Dawn. Source: rosepinetheme.com/palette.
  * Pine is the primary here: Rose does not reach 3:1 contrast on the Dawn base.
+ * The focus ring is Pine too (5.6:1 on the base), as in every theme: the ring is the primary.
  */
 :root[data-theme='rose-pine'] {
   --background: #faf4ed;
@@ -215,7 +216,7 @@
   --destructive-foreground: #fffaf3;
   --border: #dfdad9;
   --input: #cecacd;
-  --ring: #907aa9;
+  --ring: #286983;
   --chart-1: #d7827e;
   --chart-2: #907aa9;
   --chart-3: #56949f;
@@ -228,7 +229,7 @@
   --sidebar-accent: #f2e9e1;
   --sidebar-accent-foreground: #464261;
   --sidebar-border: #dfdad9;
-  --sidebar-ring: #907aa9;
+  --sidebar-ring: #286983;
   /* Accent: Pine, the primary. Status: Pine and Gold deepened to 4.5:1 */
   --status-ok: #286983;
   --status-warn: #8f5713;
@@ -254,7 +255,7 @@
   --destructive-foreground: #191724;
   --border: #2e2b42;
   --input: #403d52;
-  --ring: #c4a7e7;
+  --ring: #ebbcba;
   --chart-1: #ebbcba;
   --chart-2: #c4a7e7;
   --chart-3: #9ccfd8;
@@ -267,7 +268,7 @@
   --sidebar-accent: #26233a;
   --sidebar-accent-foreground: #e0def4;
   --sidebar-border: #2e2b42;
-  --sidebar-ring: #c4a7e7;
+  --sidebar-ring: #ebbcba;
   --status-ok: #9ccfd8;
   --status-warn: #f6c177;
 }
