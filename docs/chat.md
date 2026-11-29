@@ -127,7 +127,7 @@ The chat shows the quote as an indented block. **Send to Fork** needs a selected
 
 To change one of your messages and send it again:
 
-1. Put the pointer on your message, and click the pencil icon (**Edit message**) to the left of it. On a touch screen, the icon is always visible.
+1. Put the pointer on your message. Two icons show under it: **Copy message** and the pencil icon, **Edit message**. Click the pencil icon. On a touch screen, the icons are always visible.
 2. Change the text.
 3. Click **Send**, or push **Enter**. Push **Shift+Enter** for a new line. Push **Escape** or click **Cancel** to keep the message as it is.
 
@@ -135,7 +135,7 @@ To change one of your messages and send it again:
 
 **Send** is off while the text is the same. To get a new answer to the same message, click **Regenerate** under the reply.
 
-You cannot edit a message in a Kiro chat. Kiro keeps its own copy of the chat, so an earlier message cannot change. You also cannot edit while a reply is running.
+You cannot edit a message in a Kiro chat. Kiro keeps its own copy of the chat, so an earlier message cannot change. You also cannot edit while a reply is running. **Copy message** works in every chat.
 
 ## Rate a reply
 
