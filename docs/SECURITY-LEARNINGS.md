@@ -169,6 +169,21 @@ env: { ...getSafeEnv(), ...config.env }
 
 **Accepted risk**: `read` returns the secrets of the files to the page of the app for the keys that it selects. Anyone who can open the app can call it, and learn the servers and their values from these eight files. Keep the dev server on `localhost` and share it only through an authenticated tunnel (SEC-13, SEC-23). A server that the user imports can start any program when the user turns it on (SEC-23).
 
+### SEC-25: The Provider Choice File and the Provider Gate
+
+**Risk**: A route that writes a file in the home folder can be called by another website, or can write a file that the user did not ask for. A provider that the user turned off must not get requests, also when a page or a stale tab sends them.
+
+**Rules** (`server/provider-settings.ts`, `server/providers-proxy.ts`, `src/utils/providerSelection.ts`):
+
+- **One fixed file.** `~/.local-llm-ui/providers.json`, from `os.homedir()`. The browser sends no path. The folder is 0700 and the file is 0600 (`ensurePrivateDir`, as for SEC-21). A write goes to a temp file in the same folder, then a `rename`, one write at a time.
+- **No keys.** The file has `{ "version": 1, "enabled": [...] }` and nothing else. The API keys stay in the browser preferences.
+- **Strict request, loose file.** `POST /api/providers` takes JSON of at most 1 KB with `{ enabled }`. Every entry must be a known provider id, and at least one must be there. Else the answer is `400`. The file reader drops unknown ids. A file that is not a regular file, belongs to another user, is larger than 1 KB, does not parse, has another version, or has no known id counts as "not set up".
+- **Same-origin guard.** The plugin runs after `apiGuardPlugin` (SEC-13) and has no `enforce`. A cross-site page gets `403`, and a body that is not JSON gets `415`. `GET /api/providers` only reads. Another method gets `405` with `Allow: GET, POST`.
+- **The gate.** The same middleware runs before every provider proxy and before `server.proxy`. It maps each route prefix to one provider (`routeProvider`) and answers `403` for a provider that is off. `/api/aisdk` serves three providers, so the gate reads the `provider` query parameter, and the Groq and Cerebras chat route refuses a body that names another provider than the query. `/api/bedrock-aisdk/mcp-status` serves the MCP check of the whole app, so the gate lets it through. While the file is not set up, every provider is on.
+- **Logs.** The log names a reason and a provider id or a count. It never shows a path or the file content.
+
+**Accepted risk**: the server keeps the last read in memory. A change to the file by hand while the dev server runs applies only after a restart.
+
 ### SEC-10: Connection Timeout and Process Cleanup (LOW)
 
 **Risk**: An MCP server that does not answer blocks a chat request. A server process that the app does not close keeps running, with the user's rights, after nothing uses it.
@@ -636,6 +651,7 @@ Items identified but not yet implemented (long-term):
 | 2026-11-27 | Chat proxies and body limits (SEC-22) | 6 (no validation before the MCP start and the SSE headers; no abort when the browser leaves; uncapped error text; no limit on the logout body and the plain proxies; the limit counted characters) | 6 of 6 |
 | 2026-11-27 | MCP command allowlist removed (SEC-23) | 3 (the check lowercased the command and the spawn did not; the command was not trimmed for the spawn; argument and URL errors showed their values) | 3 of 3 |
 | 2026-11-27 | Import of MCP servers from other tools (SEC-24) | 16 in two reviews (a URL query or user info in an argument, also after `--flag=`, reached the scan; `-e` values, header values, and a password with a raw `/`, `?`, or `#` were not masked; `Not now` stored key text; broken entries merged into one row; the scan had the host path of a command and of path arguments; a file that grew during the read; Cancel and an unmounted panel during the read; the "Already added" check missed a `~/` path; the read body counted characters on this base; and 2 nits) | 12 of 16 fixed, 1 documented (the "same server" compare uses masked values), 3 left as nits |
+| 2026-11-28 | Provider choice file and provider gate (SEC-25) | 0 (new route: same-origin guard, 1 KB body, fixed path, no keys in the file) | — |
 
 ---
 
@@ -648,6 +664,8 @@ server/
 ├── mcp-command.ts          # MCP: find the program of a stdio server on PATH (SEC-23)
 ├── mcp-import.ts           # MCP import: the fixed list of other tools' files, scan (no values) and read (selected servers) (SEC-24)
 ├── mcp-import-proxy.ts     # MCP import: POST /api/mcp/import/scan and /read, body limits, no path from the browser (SEC-24)
+├── provider-settings.ts    # Provider choice: ~/.local-llm-ui/providers.json, 0600, atomic write, no keys (SEC-25)
+├── providers-proxy.ts      # Provider choice: GET and POST /api/providers, and the gate of the provider routes (SEC-25)
 ├── kiro-proxy.ts           # Kiro routes (uses security.ts)
 ├── acp/                    # Generic ACP layer: agent process, process groups, permissions (no harness names)
 ├── kiro/                   # Kiro harness: kiro-cli commands, sign-in, chat route, approvals

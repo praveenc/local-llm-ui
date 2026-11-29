@@ -21,7 +21,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 
 ## Features
 
-- **One app for many providers:** Chat with local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Find each model in one searchable list. When no model is ready, a checklist of the providers tells you what is missing.
+- **One app for many providers:** Chat with local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Turn on only the providers that you use. Find each model in one searchable list. When no model is ready, a checklist of the providers tells you what is missing.
 - **Kiro agent:** Chat with Kiro through the Kiro CLI on your computer. Pick the agent and the options for each chat, choose the folder for new Kiro chats, and continue the Kiro sessions that you started in the terminal.
 - **Streaming answers:** See replies as they stream, and see what the model did before it answered (thinking, web searches, tool calls). Set the thinking effort from Off to XHigh.
 - **Usage and cost:** See the tokens, time, and cost of each reply (or the Kiro credits), and how full the context window is.
@@ -62,8 +62,9 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
    ```
 
 3. Open `http://localhost:5173` in your browser.
-4. Click the model picker in the chat input and select a model.
-5. Type a message and push **Enter**.
+4. On the first start, turn on the providers that you use and click **Continue**. To change them later, open **Preferences → Providers**. See [Turn providers on and off](docs/providers.md#turn-providers-on-and-off).
+5. Click the model picker in the chat input and select a model.
+6. Type a message and push **Enter**.
 
 > [!NOTE]
 > Always start the app with `npm run dev`. The provider proxies run inside the Vite development server. `npm run preview` serves only the static files, so chats do not work there.
