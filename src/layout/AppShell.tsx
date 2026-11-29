@@ -9,6 +9,7 @@ import { useAllModels } from '../hooks/useAllModels';
 import type { UnifiedModel } from '../hooks/useAllModels';
 import { useConversationMutations } from '../hooks/useConversationMutations';
 import { useKiroStatus } from '../hooks/useKiroStatus';
+import { useProviderSelection } from '../hooks/useProviderSelection';
 import { useResolvedVisualMode } from '../hooks/useResolvedVisualMode';
 import { conversationService } from '../services';
 import { setFallbackReplyOpener } from '../services/replyNotices';
@@ -35,6 +36,7 @@ import {
   savePreferences,
 } from '../utils/preferences';
 import type { Provider, UserPreferences } from '../utils/preferences';
+import { effectivePreferredProvider } from '../utils/providerSelection';
 import { effortForModel, getDefaultThinkingEffort } from '../utils/thinkingEffort';
 import type { ThinkingEffort } from '../utils/thinkingEffort';
 import { loadMaxToolSteps, saveMaxToolSteps } from '../utils/toolSteps';
@@ -44,12 +46,24 @@ import {
   resolveWebSearch,
 } from '../utils/webSearch';
 import { AppLayout } from './AppLayout';
+import { ProviderSetup } from './ProviderSetup';
 
 const toModelRef = (message?: { modelId: string; provider: Provider }): ModelRef | undefined =>
   message ? { id: message.modelId, provider: message.provider } : undefined;
 
+/**
+ * Reads the provider choice first (SEC-25): the first-run screen when there is none, else the app
+ * with the providers that are on. Nothing fetches a model before the choice is known.
+ */
 export default function AppShell() {
-  // Checks kiro-cli at launch, so Preferences can show it at once
+  const { data: selection } = useProviderSelection();
+  if (!selection) return <div className="min-h-svh bg-background" aria-busy="true" />;
+  if (!selection.configured) return <ProviderSetup />;
+  return <AppMain enabledProviders={selection.enabled} />;
+}
+
+function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }) {
+  // Checks kiro-cli at launch, so Preferences can show it at once (only while Kiro is on)
   useKiroStatus();
   const [maxTokens, setMaxTokens] = useState<number>(4096);
   // Max tool steps is kept across sessions
@@ -82,6 +96,11 @@ export default function AppShell() {
 
   // Load user preferences
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(() => loadPreferences());
+  // The stored default provider when it is on, else the first provider that is on
+  const preferredProvider = effectivePreferredProvider(
+    userPreferences.preferredProvider,
+    enabledProviders
+  );
 
   // Unified model selection
   const [selectedModel, setSelectedModel] = useState<UnifiedModel | null>(null);
@@ -89,7 +108,7 @@ export default function AppShell() {
     providers,
     isLoading: isLoadingOtherModels,
     isKiroLoading,
-  } = useAllModels(userPreferences);
+  } = useAllModels(userPreferences, enabledProviders);
 
   // Web search: the user's choice for the open chat, or null to follow the preference. The state
   // comes from the live preferences, so a new key or default shows at once. A model that cannot
@@ -184,9 +203,21 @@ export default function AppShell() {
     [requestModel]
   );
 
+  // On mount, and when a provider is turned on or off: a model of a provider that is off is
+  // dropped, and a new chat takes the default model again
+  const enabledKey = enabledProviders.join(',');
+  const [seenEnabledKey, setSeenEnabledKey] = useState(enabledKey);
+  if (seenEnabledKey !== enabledKey) {
+    setSeenEnabledKey(enabledKey);
+    if (selectedModel && !enabledProviders.includes(selectedModel.provider)) {
+      setSelectedModel(null);
+    }
+  }
   useEffect(() => {
-    requestDefaultModel(loadPreferences().preferredProvider);
-  }, [requestDefaultModel]);
+    const enabled = enabledKey.split(',') as Provider[];
+    // A chat that is open keeps its model: the pending default applies only to a new chat
+    requestDefaultModel(effectivePreferredProvider(loadPreferences().preferredProvider, enabled));
+  }, [requestDefaultModel, enabledKey]);
 
   // The scheme drawn now: for 'system', the OS scheme, followed live. Apply it with the
   // color theme on mount and whenever either changes
@@ -211,7 +242,7 @@ export default function AppShell() {
     if (clearHistoryRef.current) {
       clearHistoryRef.current();
     }
-    requestDefaultModel(userPreferences.preferredProvider);
+    requestDefaultModel(preferredProvider);
   };
 
   const handleSelectConversation = (id: string) => {
@@ -268,7 +299,11 @@ export default function AppShell() {
       // A new default provider replaces the model last picked in the chat input
       clearLastSelectedModel();
       // Apply it now, unless a conversation is open (it keeps its model)
-      if (activeConversationId === null) requestDefaultModel(preferences.preferredProvider);
+      if (activeConversationId === null) {
+        requestDefaultModel(
+          effectivePreferredProvider(preferences.preferredProvider, enabledProviders)
+        );
+      }
     }
   };
 
@@ -322,8 +357,9 @@ export default function AppShell() {
           avatarInitials={userPreferences.avatarInitials}
           onInsertPromptRef={insertPromptRef}
           onOpenPreferences={() => openPreferences('providers')}
-          defaultProvider={userPreferences.preferredProvider}
+          defaultProvider={preferredProvider}
           autoSelectNote={autoSelectNote}
+          enabledProviders={enabledProviders}
         />
       </div>
       <PreferencesDialog

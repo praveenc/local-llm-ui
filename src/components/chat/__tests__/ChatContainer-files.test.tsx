@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -206,6 +206,21 @@ describe('ChatContainer files', () => {
     expect(screen.queryByText('report.pdf')).not.toBeInTheDocument();
   });
 
+  it('shows a refused file as a toast-style card that you can dismiss', async () => {
+    render(chatElement(groq, client));
+    fireEvent.drop(form(), {
+      dataTransfer: { types: ['Files'], files: [file('report.pdf', 'application/pdf')] },
+    });
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('bg-popover', 'w-[356px]');
+    // Right above the chat input, not at the top where the toasts show
+    const input = screen.getByRole('textbox', { name: 'Message' });
+    expect(alert.compareDocumentPosition(input) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(alert.closest('form')).toBeNull();
+    fireEvent.click(within(alert).getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+  });
+
   it('refuses a pasted SVG with the reason', async () => {
     render(chatElement(bedrock, client));
     const svg = file('logo.svg', 'image/svg+xml');
@@ -252,8 +267,10 @@ describe('ChatContainer files', () => {
     rerender(chatElement(groq, client));
     await screen.findByText(/This model cannot read report.pdf/);
     expect(fileError()).not.toHaveTextContent(/logo\.svg/);
+    // A blocked file stays until it is removed or the model changes: no Dismiss
+    expect(within(fileError()!).queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
     expect(fileError()).toHaveTextContent(
-      /^File ErrorThis model cannot read report\.pdf\. Remove it or pick a different model to send\.$/
+      /^File errorThis model cannot read report\.pdf\. Remove it or pick a different model to send\.$/
     );
   });
 

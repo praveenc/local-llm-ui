@@ -95,7 +95,12 @@ describe('chat proxies with files', () => {
   });
 
   it.each(['groq', 'cerebras'])('%s: the .md file in the text', async (provider) => {
-    const reply = await post(createAISDKProxy(), '/api/aisdk/chat', body([MD], { provider }), KEY);
+    const reply = await post(
+      createAISDKProxy(),
+      `/api/aisdk/chat?provider=${provider}`,
+      body([MD], { provider }),
+      KEY
+    );
     expect(reply.status).toBe(200);
     expect(sentUser()?.content).toBe(`Look\n\n${mdBlock}`);
   });
@@ -103,7 +108,7 @@ describe('chat proxies with files', () => {
   it.each(['groq', 'cerebras'])('%s: a PNG is a 400 before the stream', async (provider) => {
     const reply = await post(
       createAISDKProxy(),
-      '/api/aisdk/chat',
+      `/api/aisdk/chat?provider=${provider}`,
       body([PNG, MD], { provider }),
       KEY
     );

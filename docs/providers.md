@@ -11,6 +11,7 @@ This guide tells you how to connect Local LLM UI to each model provider.
 - [Amazon Bedrock](#amazon-bedrock)
 - [Kiro](#kiro)
 - [Providers with an API key](#providers-with-an-api-key)
+- [Turn providers on and off](#turn-providers-on-and-off)
 
 You need at least one provider. Local providers need no API key. Cloud providers need an API key or AWS credentials.
 
@@ -84,3 +85,28 @@ Anthropic, OpenRouter, Groq, Cerebras, and Bedrock Mantle use an API key:
 The app keeps the keys in your browser, with your other preferences. Each key is in one place only, so a key that you change or remove in **Preferences** changes everywhere.
 
 For Anthropic, the model picker shows the models that your key can use, with Anthropic's names. The app gets this list from Anthropic. If the app cannot get the list, the picker shows Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, and Claude Haiku 5.5.
+
+## Turn providers on and off
+
+The app uses only the providers that you turn on. A provider that is off is not in the model picker, the "Connect a model to start" checklist, or the **Default provider** list. The app does not ask it for models, and the server refuses its routes.
+
+**First start.** When you open the app for the first time, it shows **Choose your providers**. Ollama and LM Studio are on. Turn on the providers that you use, then click **Continue**. Turn on at least one provider.
+
+**Change the choice.** Open **Preferences → Providers**. Each provider has a switch:
+
+- Turn a switch off to turn the provider off. The provider moves to **Turned off**.
+- Turn a switch on in **Turned off** to use the provider again.
+
+The change applies at once. You do not have to reload the page. You cannot turn off the last provider that is on.
+
+**What the app keeps.** When you turn off a provider, the app keeps its API key and your default provider. When you turn the provider on again, they apply again. While your default provider is off, new chats use the first provider that is on (Ollama, LM Studio, Amazon Bedrock, Kiro, then the providers with an API key).
+
+**Where the choice is.** The dev server stores the choice in `~/.local-llm-ui/providers.json`, so it applies in every browser on this computer and stays when you clear the site data. The file has the provider names only, never an API key:
+
+```json
+{ "version": 1, "enabled": ["ollama", "anthropic"] }
+```
+
+The names are `ollama`, `lmstudio`, `bedrock`, `kiro`, `anthropic`, `bedrock-mantle`, `cerebras`, `groq`, and `openrouter`. To show **Choose your providers** again, stop the dev server, delete the file, and clear the site data of the app. If you edit the file, stop the dev server first: the server reads the file once.
+
+**Upgrade.** If you used an older version of the app in this browser, the app turns on all providers and writes the file. It does not show **Choose your providers**. A provider that a later version adds starts off: turn it on in **Preferences → Providers**.

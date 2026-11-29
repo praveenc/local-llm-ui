@@ -327,3 +327,32 @@ describe('useAllModels', () => {
     });
   });
 });
+
+describe('useAllModels with providers turned off (SEC-25)', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('runs no query for a provider that is off, even with its key set', async () => {
+    localStorage.clear();
+    const prefs = { ...loadPreferences(), groqApiKey: 'gsk-1', anthropicApiKey: 'sk-ant-1' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useAllModels(prefs, ['ollama', 'anthropic']), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() =>
+      expect(result.current.providers.find((p) => p.provider === 'ollama')?.status).toBe('success')
+    );
+    expect(result.current.providers.map((p) => p.provider).sort()).toEqual(['anthropic', 'ollama']);
+    expect(anthropicGetModels).toHaveBeenCalled();
+    expect(groqGetModels).not.toHaveBeenCalled();
+    expect(bedrockGetModels).not.toHaveBeenCalled();
+    expect(kiroGetModels).not.toHaveBeenCalled();
+    const keys = client
+      .getQueryCache()
+      .findAll({ queryKey: ['all-models'] })
+      .map((query) => query.queryKey[1]);
+    expect(keys.sort()).toEqual(['anthropic', 'ollama']);
+  });
+});

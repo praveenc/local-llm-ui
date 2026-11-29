@@ -6,6 +6,7 @@ import type { ProviderModels } from '../../hooks/useAllModels';
 import { KIRO_SIGN_IN_MESSAGE } from '../../services/kiro';
 import { isProviderConfigured } from '../../utils/preferences';
 import type { Provider, UserPreferences } from '../../utils/preferences';
+import { ALL_PROVIDERS } from '../../utils/providerSelection';
 import { API_KEY_PROVIDERS } from '../sidebar/providerOptions';
 
 export type ProviderAction =
@@ -66,11 +67,15 @@ export function getProviderHelp(provider: ProviderModels): ProviderHelp {
   }
 }
 
-/** API key providers with no key yet; they are not probed, so they are not in the model list */
+/**
+ * API key providers that are on and have no key yet; they are not probed, so they are not in the
+ * model list. A provider that is off is never listed.
+ */
 export function getProvidersWithoutKey(
-  preferences: UserPreferences
+  preferences: UserPreferences,
+  enabled: readonly Provider[] = ALL_PROVIDERS
 ): { value: Provider; label: string }[] {
-  return API_KEY_PROVIDERS.filter((p) => !isProviderConfigured(preferences, p.value)).map(
-    ({ value, label }) => ({ value, label })
-  );
+  return API_KEY_PROVIDERS.filter(
+    (p) => enabled.includes(p.value) && !isProviderConfigured(preferences, p.value)
+  ).map(({ value, label }) => ({ value, label }));
 }

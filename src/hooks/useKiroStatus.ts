@@ -2,7 +2,9 @@
  * useKiroStatus Hook
  *
  * The state of kiro-cli on the computer that runs the app. The query runs at launch and when the
- * window gets focus again. `refresh` asks the server to check again, without its cache.
+ * window gets focus again. `refresh` asks the server to check again, without its cache. While
+ * Kiro is off (Preferences → Providers), the query does not run and the status is undefined, so
+ * the sessions and the usage hooks stay off too.
  */
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -10,6 +12,7 @@ import { useCallback, useState } from 'react';
 
 import { kiroService } from '../services';
 import type { KiroFolderSetting, KiroStatusResponse } from '../utils/kiroSettings';
+import { useEnabledProviders } from './useProviderSelection';
 
 export const KIRO_STATUS_QUERY_KEY = ['kiro-status'] as const;
 
@@ -34,7 +37,8 @@ export function useKiroStatus(): UseKiroStatusResult {
   const queryClient = useQueryClient();
   const [isRefreshing, setIsRefreshing] = useState(false);
 
-  const { data } = useQuery(kiroStatusQueryOptions);
+  const kiroOn = useEnabledProviders().includes('kiro');
+  const { data } = useQuery({ ...kiroStatusQueryOptions, enabled: kiroOn });
 
   const refresh = useCallback(async () => {
     setIsRefreshing(true);
@@ -56,5 +60,6 @@ export function useKiroStatus(): UseKiroStatusResult {
     [queryClient]
   );
 
-  return { status: data, refresh, isRefreshing, setFolder };
+  // A status cached while Kiro was on does not count while it is off
+  return { status: kiroOn ? data : undefined, refresh, isRefreshing, setFolder };
 }

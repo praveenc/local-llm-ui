@@ -38,4 +38,14 @@ describe('ProviderChecklist', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add key' }));
     expect(onOpenPreferences).toHaveBeenCalled();
   });
+
+  it('lists only the API key providers that are on in the No key yet row', () => {
+    render(<ProviderChecklist providers={providers} enabledProviders={['ollama', 'groq']} />);
+    expect(screen.getByText('No key yet: Groq.')).toBeInTheDocument();
+  });
+
+  it('has no API key row when no API key provider is on', () => {
+    render(<ProviderChecklist providers={providers} enabledProviders={['ollama', 'bedrock']} />);
+    expect(screen.queryByText('API key providers')).not.toBeInTheDocument();
+  });
 });

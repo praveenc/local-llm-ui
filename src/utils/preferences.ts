@@ -87,6 +87,18 @@ export const loadPreferences = (): UserPreferences => {
 };
 
 /**
+ * True when this browser has saved preferences: the app ran here before. Reads only whether the
+ * entry exists, never its content.
+ */
+export const hasStoredPreferences = (): boolean => {
+  try {
+    return localStorage.getItem(STORAGE_KEY) !== null;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Save user preferences to localStorage
  */
 export const PREFERENCES_CHANGED_EVENT = 'preferences-changed';

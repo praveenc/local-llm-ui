@@ -23,6 +23,7 @@ import { fileAccepts } from '../utils/attachments';
 import type { FileAccepts } from '../utils/attachments';
 import { PROVIDER_API_KEY_FIELDS } from '../utils/preferences';
 import type { Provider, UserPreferences } from '../utils/preferences';
+import { ALL_PROVIDERS } from '../utils/providerSelection';
 import { kiroStatusQueryOptions } from './useKiroStatus';
 
 export interface UnifiedModel {
@@ -119,7 +120,14 @@ function shouldLogProviderError(provider: Provider, err: unknown): boolean {
   return true;
 }
 
-function getProvidersToFetch(preferences: UserPreferences): Provider[] {
+/**
+ * The providers to probe: the ones that are on, and of those with a key, only the ones whose key
+ * is set
+ */
+export function getProvidersToFetch(
+  preferences: UserPreferences,
+  enabled: readonly Provider[] = ALL_PROVIDERS
+): Provider[] {
   const providersToFetch: Provider[] = ['bedrock'];
 
   if (hasConfiguredValue(preferences.bedrockMantleApiKey)) {
@@ -145,7 +153,7 @@ function getProvidersToFetch(preferences: UserPreferences): Provider[] {
   // Kiro answers with no models when Kiro CLI is missing, so its group stays hidden
   providersToFetch.push('lmstudio', 'ollama', 'kiro');
 
-  return providersToFetch;
+  return providersToFetch.filter((provider) => enabled.includes(provider));
 }
 
 type KeyedProvider = 'bedrock-mantle' | 'groq' | 'cerebras' | 'anthropic' | 'openrouter';
@@ -237,7 +245,11 @@ async function fetchProviderModels(
  * Each provider is probed in its own query, so a fast provider shows its models (and a slow one
  * shows "Checking...") instead of the whole list waiting for the slowest probe.
  */
-export function useAllModels(preferences: UserPreferences): UseAllModelsResult {
+export function useAllModels(
+  preferences: UserPreferences,
+  /** The providers that are on; a provider that is off gets no query (SEC-25) */
+  enabledProviders: readonly Provider[] = ALL_PROVIDERS
+): UseAllModelsResult {
   const keyState = useMemo(
     () => ({
       bedrockMantleEnabled: hasConfiguredValue(preferences.bedrockMantleApiKey),
@@ -257,7 +269,7 @@ export function useAllModels(preferences: UserPreferences): UseAllModelsResult {
     ]
   );
 
-  const providersToFetch = getProvidersToFetch(preferences);
+  const providersToFetch = getProvidersToFetch(preferences, enabledProviders);
 
   const queries = useQueries({
     queries: providersToFetch.map((provider) => ({

@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils';
 
 import type { ProviderModels } from '../../hooks/useAllModels';
 import { loadPreferences } from '../../utils/preferences';
+import type { Provider } from '../../utils/preferences';
 import { ProviderActionButton } from './ProviderActionButton';
 import { getProviderHelp, getProvidersWithoutKey } from './providerHelp';
 
@@ -17,14 +18,17 @@ interface ProviderChecklistProps {
   providers: ProviderModels[];
   isLoading?: boolean;
   onOpenPreferences?: () => void;
+  /** The providers that are on; one that is off has no row. Unset: all of them. */
+  enabledProviders?: readonly Provider[];
 }
 
 export function ProviderChecklist({
   providers,
   isLoading,
   onOpenPreferences,
+  enabledProviders,
 }: ProviderChecklistProps) {
-  const withoutKey = getProvidersWithoutKey(loadPreferences());
+  const withoutKey = getProvidersWithoutKey(loadPreferences(), enabledProviders);
   const hasModels = providers.some((p) => p.models.length > 0);
 
   return (

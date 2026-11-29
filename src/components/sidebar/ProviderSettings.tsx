@@ -2,7 +2,9 @@
  * ProviderSettings
  *
  * Default provider choice and API keys in one list. A provider that needs an API key
- * can become the default only after its key is set.
+ * can become the default only after its key is set. Each provider has an on/off switch (SEC-25):
+ * a provider that is off leaves the Default provider list and shows in "Turned off". Its key
+ * stays in the preferences.
  */
 import { Check } from 'lucide-react';
 
@@ -19,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { Switch } from '@/components/ui/switch';
 import { cn } from '@/lib/utils';
 
 import type { KiroSignIn } from '../../hooks/useKiroSignIn';
@@ -27,6 +30,7 @@ import type { KiroStatus } from '../../utils/kiroStatus';
 import { PROVIDER_API_KEY_FIELDS, isProviderConfigured } from '../../utils/preferences';
 import type { KiroSignInPreference } from '../../utils/preferences';
 import type { ApiKeyField, Provider, UserPreferences } from '../../utils/preferences';
+import { ALL_PROVIDERS, effectivePreferredProvider } from '../../utils/providerSelection';
 import {
   THINKING_EFFORT_PROVIDERS,
   defaultThinkingEffortOptions,
@@ -44,6 +48,7 @@ import {
   KIRO_PROVIDER,
   MANTLE_REGIONS,
   NO_KEY_PROVIDERS,
+  providerOptions,
 } from './providerOptions';
 import type { ProviderOption } from './providerOptions';
 
@@ -61,11 +66,47 @@ interface ProviderSettingsProps {
     /** The folder for new Kiro chats saved: the footer says "Saved" too */
     onFolderSaved?: () => void;
   };
+  /** The providers that are on. Unset: all of them. */
+  enabledProviders?: readonly Provider[];
+  /** Turns a provider on or off; unset hides the switches */
+  onToggleProvider?: (provider: Provider, on: boolean) => void;
+  /** A change of the provider choice is on its way to the server */
+  isSavingProviders?: boolean;
 }
 
-export function ProviderSettings({ preferences, onUpdate, kiro }: ProviderSettingsProps) {
+export function ProviderSettings({
+  preferences,
+  onUpdate,
+  kiro,
+  enabledProviders = ALL_PROVIDERS,
+  onToggleProvider,
+  isSavingProviders,
+}: ProviderSettingsProps) {
   const [editing, setEditing] = useState<Provider | null>(null);
   const [kiroPanel, setKiroPanel] = useState<KiroPanelMode>('closed');
+  const isOn = (provider: Provider) => enabledProviders.includes(provider);
+  // The stored default stays when its provider is off; the list shows the one that is used
+  const defaultProvider = effectivePreferredProvider(
+    preferences.preferredProvider,
+    enabledProviders
+  );
+  const localOn = NO_KEY_PROVIDERS.filter((option) => isOn(option.value));
+  const keyedOn = API_KEY_PROVIDERS.filter((option) => isOn(option.value));
+  const off = providerOptions(ALL_PROVIDERS.filter((provider) => !isOn(provider)));
+  // Kiro shows its full row only when kiro-cli is there; else a row with the switch only
+  const kiroOn = isOn('kiro');
+  const kiroRowShown = kiroOn && !!kiro?.status && kiro.status.state !== 'not-installed';
+
+  /** The on/off switch of a provider; the last provider that is on cannot be turned off */
+  const toggle = (option: ProviderOption) =>
+    onToggleProvider && (
+      <ProviderSwitch
+        option={option}
+        on={isOn(option.value)}
+        disabled={isSavingProviders || (isOn(option.value) && enabledProviders.length === 1)}
+        onChange={(on) => onToggleProvider(option.value, on)}
+      />
+    );
 
   const handleProviderChange = (value: string) => {
     // Kiro cannot be the default until you sign in: open the sign-in and keep the choice
@@ -81,7 +122,7 @@ export function ProviderSettings({ preferences, onUpdate, kiro }: ProviderSettin
 
   // Default thinking effort, shown on the selected provider's row
   const thinkingRow = (option: ProviderOption) =>
-    option.value === preferences.preferredProvider && (
+    option.value === defaultProvider && (
       <DefaultThinkingRow
         option={option}
         value={getDefaultThinkingEffort(preferences.thinkingEffortByProvider, option.value)}
@@ -93,6 +134,46 @@ export function ProviderSettings({ preferences, onUpdate, kiro }: ProviderSettin
         }
       />
     );
+
+  // The Kiro row, or only its switch when kiro-cli is not there
+  const kiroRows = (
+    <>
+      {kiroOn && kiro && !kiroRowShown && onToggleProvider && (
+        <SwitchOnlyRow
+          option={KIRO_PROVIDER}
+          status={kiro.status ? 'Kiro CLI not found' : 'Checking…'}
+          toggle={toggle(KIRO_PROVIDER)}
+        />
+      )}
+      {kiroRowShown && kiro && (
+        <KiroRow
+          {...kiro}
+          panel={kiroPanel}
+          onPanelChange={setKiroPanel}
+          saved={preferences.kiroSignIn}
+          isDefault={defaultProvider === 'kiro'}
+          toggle={toggle(KIRO_PROVIDER)}
+          onRemember={(pref) => onUpdate('kiroSignIn', pref)}
+          thinking={
+            <>
+              {thinkingRow(KIRO_PROVIDER)}
+              <KiroSessionsChoice
+                signedIn={kiro.status?.state === 'signed-in'}
+                value={preferences.showKiroSessions}
+                onChange={(show) => onUpdate('showKiroSessions', show)}
+              />
+              <KiroChatDefaults
+                signedIn={kiro.status?.state === 'signed-in'}
+                defaultAgent={preferences.kiroDefaultAgent}
+                onDefaultAgentChange={(id) => onUpdate('kiroDefaultAgent', id)}
+                onFolderSaved={kiro.onFolderSaved}
+              />
+            </>
+          }
+        />
+      )}
+    </>
+  );
 
   return (
     <div className="space-y-4">
@@ -107,141 +188,186 @@ export function ProviderSettings({ preferences, onUpdate, kiro }: ProviderSettin
 
       <RadioGroup
         aria-label="Default provider"
-        value={preferences.preferredProvider}
+        value={defaultProvider}
         onValueChange={handleProviderChange}
         className="gap-4"
       >
-        <ProviderGroup title="AWS and local">
-          {NO_KEY_PROVIDERS.map((option) => (
-            <Fragment key={option.value}>
-              <ProviderRow
-                option={option}
-                status={<span className="text-xs text-muted-foreground">{option.detail}</span>}
-              >
-                {thinkingRow(option)}
-              </ProviderRow>
-              {/* Alphabetical: Kiro comes after Amazon Bedrock */}
-              {option.value === 'bedrock' && kiro && (
-                <KiroRow
-                  {...kiro}
-                  panel={kiroPanel}
-                  onPanelChange={setKiroPanel}
-                  saved={preferences.kiroSignIn}
-                  isDefault={preferences.preferredProvider === 'kiro'}
-                  onRemember={(pref) => onUpdate('kiroSignIn', pref)}
-                  thinking={
-                    <>
-                      {thinkingRow(KIRO_PROVIDER)}
-                      <KiroSessionsChoice
-                        signedIn={kiro.status?.state === 'signed-in'}
-                        value={preferences.showKiroSessions}
-                        onChange={(show) => onUpdate('showKiroSessions', show)}
-                      />
-                      <KiroChatDefaults
-                        signedIn={kiro.status?.state === 'signed-in'}
-                        defaultAgent={preferences.kiroDefaultAgent}
-                        onDefaultAgentChange={(id) => onUpdate('kiroDefaultAgent', id)}
-                        onFolderSaved={kiro.onFolderSaved}
-                      />
-                    </>
+        {(localOn.length > 0 || kiroOn) && (
+          <ProviderGroup title="AWS and local">
+            {/* Alphabetical: Kiro comes after Amazon Bedrock */}
+            {!isOn('bedrock') && kiroRows}
+            {localOn.map((option) => (
+              <Fragment key={option.value}>
+                <ProviderRow
+                  option={option}
+                  status={<span className="text-xs text-muted-foreground">{option.detail}</span>}
+                  toggle={toggle(option)}
+                >
+                  {thinkingRow(option)}
+                </ProviderRow>
+                {option.value === 'bedrock' && kiroRows}
+              </Fragment>
+            ))}
+          </ProviderGroup>
+        )}
+
+        {keyedOn.length > 0 && (
+          <ProviderGroup title="API key providers">
+            {keyedOn.map((option) => {
+              const field = PROVIDER_API_KEY_FIELDS[option.value] as ApiKeyField;
+              const hasKey = isProviderConfigured(preferences, option.value);
+              const isEditing = editing === option.value;
+              const panelId = `provider-${option.value}-key-panel`;
+
+              return (
+                <ProviderRow
+                  key={option.value}
+                  option={option}
+                  disabled={!hasKey}
+                  status={
+                    hasKey ? (
+                      <span className="flex items-center gap-1 text-xs text-status-ok">
+                        <Check className="h-3 w-3" aria-hidden />
+                        Key set
+                      </span>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">No key</span>
+                    )
                   }
-                />
-              )}
-            </Fragment>
-          ))}
-        </ProviderGroup>
+                  action={
+                    <Button
+                      type="button"
+                      variant={hasKey || isEditing ? 'ghost' : 'outline'}
+                      size="sm"
+                      className="h-7 w-16"
+                      aria-expanded={isEditing}
+                      aria-controls={panelId}
+                      aria-label={`${isEditing ? 'Done' : hasKey ? 'Edit key' : 'Add key'} (${option.label})`}
+                      onClick={() => setEditing(isEditing ? null : option.value)}
+                    >
+                      {isEditing ? 'Done' : hasKey ? 'Edit' : 'Add key'}
+                    </Button>
+                  }
+                  toggle={toggle(option)}
+                >
+                  {isEditing && (
+                    <div id={panelId} className="space-y-3 border-t bg-muted/40 py-3 pl-10 pr-3">
+                      <div className="space-y-1.5">
+                        <Label htmlFor={`provider-${option.value}-key`}>
+                          {option.label} API key
+                        </Label>
+                        <SecretInput
+                          id={`provider-${option.value}-key`}
+                          autoFocus
+                          value={preferences[field] || ''}
+                          onChange={(e) => onUpdate(field, e.target.value.trim())}
+                          placeholder="Paste your API key"
+                        />
+                        {option.keyUrl && (
+                          <p className="text-xs text-muted-foreground">
+                            Get a key at{' '}
+                            <a
+                              href={option.keyUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-primary hover:underline"
+                            >
+                              {new URL(option.keyUrl).host}
+                            </a>
+                          </p>
+                        )}
+                      </div>
 
-        <ProviderGroup title="API key providers">
-          {API_KEY_PROVIDERS.map((option) => {
-            const field = PROVIDER_API_KEY_FIELDS[option.value] as ApiKeyField;
-            const hasKey = isProviderConfigured(preferences, option.value);
-            const isEditing = editing === option.value;
-            const panelId = `provider-${option.value}-key-panel`;
-
-            return (
-              <ProviderRow
-                key={option.value}
-                option={option}
-                disabled={!hasKey}
-                status={
-                  hasKey ? (
-                    <span className="flex items-center gap-1 text-xs text-status-ok">
-                      <Check className="h-3 w-3" aria-hidden />
-                      Key set
-                    </span>
-                  ) : (
-                    <span className="text-xs text-muted-foreground">No key</span>
-                  )
-                }
-                action={
-                  <Button
-                    type="button"
-                    variant={hasKey || isEditing ? 'ghost' : 'outline'}
-                    size="sm"
-                    className="h-7 w-16"
-                    aria-expanded={isEditing}
-                    aria-controls={panelId}
-                    aria-label={`${isEditing ? 'Done' : hasKey ? 'Edit key' : 'Add key'} (${option.label})`}
-                    onClick={() => setEditing(isEditing ? null : option.value)}
-                  >
-                    {isEditing ? 'Done' : hasKey ? 'Edit' : 'Add key'}
-                  </Button>
-                }
-              >
-                {isEditing && (
-                  <div id={panelId} className="space-y-3 border-t bg-muted/40 py-3 pl-10 pr-3">
-                    <div className="space-y-1.5">
-                      <Label htmlFor={`provider-${option.value}-key`}>{option.label} API key</Label>
-                      <SecretInput
-                        id={`provider-${option.value}-key`}
-                        autoFocus
-                        value={preferences[field] || ''}
-                        onChange={(e) => onUpdate(field, e.target.value.trim())}
-                        placeholder="Paste your API key"
-                      />
-                      {option.keyUrl && (
-                        <p className="text-xs text-muted-foreground">
-                          Get a key at{' '}
-                          <a
-                            href={option.keyUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-primary hover:underline"
+                      {option.value === 'bedrock-mantle' && (
+                        <div className="space-y-1.5">
+                          <Label htmlFor="provider-mantle-region">Region</Label>
+                          <Select
+                            value={preferences.bedrockMantleRegion || 'us-west-2'}
+                            onValueChange={(v) => onUpdate('bedrockMantleRegion', v)}
                           >
-                            {new URL(option.keyUrl).host}
-                          </a>
-                        </p>
+                            <SelectTrigger id="provider-mantle-region">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {MANTLE_REGIONS.map((region) => (
+                                <SelectItem key={region.value} value={region.value}>
+                                  {region.label}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
                       )}
                     </div>
-
-                    {option.value === 'bedrock-mantle' && (
-                      <div className="space-y-1.5">
-                        <Label htmlFor="provider-mantle-region">Region</Label>
-                        <Select
-                          value={preferences.bedrockMantleRegion || 'us-west-2'}
-                          onValueChange={(v) => onUpdate('bedrockMantleRegion', v)}
-                        >
-                          <SelectTrigger id="provider-mantle-region">
-                            <SelectValue />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {MANTLE_REGIONS.map((region) => (
-                              <SelectItem key={region.value} value={region.value}>
-                                {region.label}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                      </div>
-                    )}
-                  </div>
-                )}
-                {thinkingRow(option)}
-              </ProviderRow>
-            );
-          })}
-        </ProviderGroup>
+                  )}
+                  {thinkingRow(option)}
+                </ProviderRow>
+              );
+            })}
+          </ProviderGroup>
+        )}
       </RadioGroup>
+
+      {onToggleProvider && off.length > 0 && (
+        <ProviderGroup title="Turned off">
+          {off.map((option) => (
+            <SwitchOnlyRow
+              key={option.value}
+              option={option}
+              status="Off"
+              muted
+              toggle={toggle(option)}
+            />
+          ))}
+        </ProviderGroup>
+      )}
+    </div>
+  );
+}
+
+function ProviderSwitch({
+  option,
+  on,
+  disabled,
+  onChange,
+}: {
+  option: ProviderOption;
+  on: boolean;
+  disabled?: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  return (
+    <Switch
+      checked={on}
+      disabled={disabled}
+      aria-label={`Use ${option.label}`}
+      onCheckedChange={onChange}
+    />
+  );
+}
+
+/** A provider row with no radio: a provider that is off, or Kiro with no kiro-cli */
+function SwitchOnlyRow({
+  option,
+  status,
+  muted,
+  toggle,
+}: {
+  option: ProviderOption;
+  status: string;
+  muted?: boolean;
+  toggle: ReactNode;
+}) {
+  return (
+    <div className="flex min-h-11 items-center gap-3 px-3 py-2">
+      <img
+        src={option.icon}
+        alt=""
+        className={cn('h-4 w-4', option.mono && 'dark:invert', muted && 'opacity-50')}
+      />
+      <span className={cn('flex-1 text-sm', muted && 'text-muted-foreground')}>{option.label}</span>
+      <span className="text-xs text-muted-foreground">{status}</span>
+      {toggle}
     </div>
   );
 }
@@ -263,6 +389,8 @@ type KiroRowProps = NonNullable<ProviderSettingsProps['kiro']> & {
   onRemember: (preference: KiroSignInPreference) => void;
   /** The Default thinking row, when Kiro is the default provider, and the sessions choice */
   thinking?: ReactNode;
+  /** The on/off switch */
+  toggle?: ReactNode;
 };
 
 /** The Kiro row: shows whether kiro-cli is installed, up to date, and signed in */
@@ -278,6 +406,7 @@ function KiroRow({
   isDefault,
   onRemember,
   thinking,
+  toggle,
 }: KiroRowProps) {
   if (!status || status.state === 'not-installed') return null;
   const signedIn = status.state === 'signed-in';
@@ -347,6 +476,7 @@ function KiroRow({
         </span>
       }
       action={action}
+      toggle={toggle}
     >
       <div className="break-words border-t bg-muted/40 py-2 pl-10 pr-3 text-xs text-muted-foreground">
         <KiroDetail status={status} refresh={refresh} isRefreshing={isRefreshing} />
@@ -437,10 +567,12 @@ interface ProviderRowProps {
   disabled?: boolean;
   status: ReactNode;
   action?: ReactNode;
+  /** The on/off switch, at the end of the row */
+  toggle?: ReactNode;
   children?: ReactNode;
 }
 
-function ProviderRow({ option, disabled, status, action, children }: ProviderRowProps) {
+function ProviderRow({ option, disabled, status, action, toggle, children }: ProviderRowProps) {
   const id = `provider-${option.value}`;
   return (
     <div>
@@ -462,6 +594,7 @@ function ProviderRow({ option, disabled, status, action, children }: ProviderRow
         </Label>
         {status}
         {action}
+        {toggle}
       </div>
       {children}
     </div>

@@ -14,6 +14,7 @@ import { handleMantleRequest } from './server/mantle-proxy.ts';
 import { createMCPImportProxy } from './server/mcp-import-proxy.ts';
 import { createOllamaAISDKProxy } from './server/ollama-aisdk-proxy.ts';
 import { createOpenRouterAISDKProxy } from './server/openrouter-aisdk-proxy.ts';
+import { createProvidersProxy } from './server/providers-proxy.ts';
 import { PLAIN_PROXY_BODY_LIMIT, apiGuardPlugin, limitStreamedBody } from './server/security.ts';
 
 // No script-src or style-src: the dev server and the pre-paint script in index.html need inline code
@@ -38,6 +39,14 @@ export default defineConfig({
     apiGuardPlugin(),
     tailwindcss(),
     react(),
+    // The provider choice (GET and POST /api/providers) and the gate of the provider routes: a
+    // provider that is off gets a 403 (SEC-25). Before every provider proxy and server.proxy
+    {
+      name: 'providers-proxy',
+      configureServer(server) {
+        server.middlewares.use(createProvidersProxy());
+      },
+    },
     // Bedrock proxy for AWS SDK integration
     {
       name: 'bedrock-proxy',

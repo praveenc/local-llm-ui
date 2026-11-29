@@ -490,7 +490,8 @@ export function useBedrockChat({
             headers['X-Mantle-Api-Key'] = apiKey;
             headers['X-Mantle-Region'] = prefs.bedrockMantleRegion || 'us-west-2';
           } else if (provider === 'groq' || provider === 'cerebras') {
-            endpoint = '/api/aisdk/chat';
+            // The provider in the query too: the server's provider gate reads it (SEC-25)
+            endpoint = `/api/aisdk/chat?provider=${provider}`;
             const apiKey = provider === 'groq' ? prefs.groqApiKey : prefs.cerebrasApiKey;
             if (!apiKey) {
               throw new Error(

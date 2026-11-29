@@ -293,6 +293,12 @@ export function createAISDKProxy(): Connect.NextHandleFunction {
       sendJsonError(res, 400, 'Invalid provider');
       return;
     }
+    // The provider gate checked the query parameter; the body must name the same provider (SEC-25)
+    const queryProvider = new URL(req.url, 'http://localhost').searchParams.get('provider');
+    if (queryProvider !== body.provider) {
+      sendJsonError(res, 400, 'The provider in the query and the body must match');
+      return;
+    }
     const request: ChatRequest = { ...body, provider: body.provider };
 
     // Groq and Cerebras read text files only (D-A c); another type is a 400

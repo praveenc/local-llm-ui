@@ -22,7 +22,6 @@ import { toast } from 'sonner';
 
 import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 
 import type { MessageUsage, Provider } from '../../db/types';
@@ -96,6 +95,7 @@ import {
 import { WorkRow } from '../ai-elements/work-row';
 import { FittedContainer } from '../layout';
 import { ChatErrorAlert } from './ChatErrorAlert';
+import { ChatNotice, ChatNoticeStack, ChatNoticeText } from './ChatNotice';
 import { ContextIndicator } from './ContextIndicator';
 import { InferenceSettings } from './InferenceSettings';
 import { MCPToolsIndicator } from './MCPToolsIndicator';
@@ -196,6 +196,8 @@ interface BedrockChatContainerProps {
   defaultProvider?: Provider;
   /** One line saying a model was picked automatically */
   autoSelectNote?: string;
+  /** The providers that are on; the first-run checklist lists only these */
+  enabledProviders?: readonly Provider[];
 }
 
 /** The file types that a model reads: from the model list, else from the provider table */
@@ -300,11 +302,14 @@ const ChatContainer = ({
   onOpenPreferences,
   defaultProvider,
   autoSelectNote,
+  enabledProviders,
 }: BedrockChatContainerProps) => {
   const [inputValue, setInputValue] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [activeQuote, setActiveQuote] = useState<QuoteSelection | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // The error that the user closed; a different error shows again
+  const [dismissedError, setDismissedError] = useState<string | null>(null);
   const messagesRef = useRef<HTMLDivElement>(null);
   const promptTextareaRef = useRef<HTMLTextAreaElement>(null);
 
@@ -340,6 +345,8 @@ const ChatContainer = ({
     enableWebSearch: !isKiro && (webSearch?.send ?? false),
     onConversationChange,
   });
+  // A new request clears the error: the same text after a retry shows again
+  if (!error && dismissedError !== null) setDismissedError(null);
 
   const isLoading = status === 'streaming' || status === 'submitted';
 
@@ -527,26 +534,6 @@ const ChatContainer = ({
 
   return (
     <>
-      {error && (
-        <ChatErrorAlert
-          error={error}
-          onRetry={
-            selectedModel && externalConversationId && !lastReplySavedAsFailed
-              ? () => void retryLast()
-              : undefined
-          }
-          onChangeModel={() => setPickerOpen(true)}
-        />
-      )}
-      {(fileError || blockedFiles.length > 0) && (
-        <Alert variant="destructive" className="mb-4">
-          <AlertTitle>File Error</AlertTitle>
-          {fileError && <AlertDescription>{fileError}</AlertDescription>}
-          {blockedFiles.length > 0 && (
-            <AlertDescription>{blockedFilesMessage(selectedModel, blockedFiles)}</AlertDescription>
-          )}
-        </Alert>
-      )}
       <StreamStatusAnnouncer isLoading={isLoading} hasError={Boolean(error)} />
       <div className="relative flex flex-col h-full">
         <FittedContainer>
@@ -714,8 +701,39 @@ const ChatContainer = ({
               providers={providers}
               isLoadingModels={isLoadingModels}
               onOpenPreferences={onOpenPreferences}
+              enabledProviders={enabledProviders}
             />
           )}
+          {/* Right above the chat input, apart from the toasts at the top */}
+          <ChatNoticeStack>
+            {error && error !== dismissedError && (
+              <ChatErrorAlert
+                error={error}
+                onRetry={
+                  selectedModel && externalConversationId && !lastReplySavedAsFailed
+                    ? () => void retryLast()
+                    : undefined
+                }
+                onChangeModel={() => setPickerOpen(true)}
+                onDismiss={() => setDismissedError(error)}
+              />
+            )}
+            {(fileError || blockedFiles.length > 0) && (
+              <ChatNotice
+                title="File error"
+                // A blocked file stays blocked until you remove it or change the model, so only a
+                // refused file (that also leaves after 5 s) can be closed
+                onDismiss={blockedFiles.length === 0 ? () => setFileError(null) : undefined}
+              >
+                {fileError && <ChatNoticeText>{fileError}</ChatNoticeText>}
+                {blockedFiles.length > 0 && (
+                  <ChatNoticeText>
+                    {blockedFilesMessage(selectedModel, blockedFiles)}
+                  </ChatNoticeText>
+                )}
+              </ChatNotice>
+            )}
+          </ChatNoticeStack>
           <PromptInput
             onSubmit={handleSubmit}
             onError={handleFileError}
@@ -897,11 +915,13 @@ const EmptyHeader = ({
   providers,
   isLoadingModels,
   onOpenPreferences,
+  enabledProviders,
 }: {
   selectedModel: UnifiedModel | null;
   providers: ProviderModels[];
   isLoadingModels?: boolean;
   onOpenPreferences?: () => void;
+  enabledProviders?: readonly Provider[];
 }) =>
   selectedModel ? (
     <h2 className="mx-auto text-center text-2xl font-semibold text-foreground">
@@ -913,6 +933,7 @@ const EmptyHeader = ({
         providers={providers}
         isLoading={isLoadingModels}
         onOpenPreferences={onOpenPreferences}
+        enabledProviders={enabledProviders}
       />
     </div>
   );

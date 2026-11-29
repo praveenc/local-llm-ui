@@ -26,7 +26,7 @@ vi.mock('../mcp-manager.ts', () => ({ getMCPTools: mcpSpy }));
 
 const { createAISDKProxy } = await import('../aisdk-proxy');
 
-const PATH = '/api/aisdk/chat';
+const PATH = '/api/aisdk/chat?provider=groq';
 const KEY = { 'X-Api-Key': 'test-key' };
 const body = (extra: Record<string, unknown> = {}) => ({
   provider: 'groq',
@@ -78,6 +78,13 @@ describe('Groq and Cerebras chat proxy', () => {
   it('answers 400 for a provider that it does not serve', async () => {
     const reply = await post(createAISDKProxy(), PATH, body({ provider: 'openai' }), KEY);
     expect([reply.status, JSON.parse(reply.body)]).toEqual([400, { error: 'Invalid provider' }]);
+  });
+
+  it('answers 400 when the query names another provider than the body (SEC-25)', async () => {
+    const reply = await post(createAISDKProxy(), '/api/aisdk/chat?provider=cerebras', body(), KEY);
+    expect(reply.status).toBe(400);
+    expect(JSON.parse(reply.body).error).toMatch(/must match/);
+    expect(mcpSpy).not.toHaveBeenCalled();
   });
 
   it('answers 401 JSON with no SSE headers when the key is missing', async () => {
