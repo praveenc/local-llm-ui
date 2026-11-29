@@ -1,0 +1,153 @@
+# AGENTS.md
+
+Instructions for coding agents (Claude Code, Kiro, Codex, Cursor, Copilot, and others) and for the people who work with them. This file is the only copy of the shared instructions:
+
+- Claude Code reads it through `CLAUDE.md`, which has one line: `@AGENTS.md`.
+- Kiro and the other tools read this file directly.
+- Rules for one tool or one scope go in that tool's own place, not here. For example, `.kiro/steering/ui-ux-guidelines.md` has the UI rules.
+- Personal rules (your git setup, your AWS profile) go in `CLAUDE.local.md` (Git ignores it) or in your user-level agent config. Do not put them here.
+
+Keep this file short. It loads into every agent session. Put long explanations in `docs/` and link to them.
+
+## Project
+
+Local LLM UI is a React chat app for 9 model providers: Ollama, LM Studio, Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras, and Kiro (Kiro CLI 3 over the Agent Client Protocol). Stack: TypeScript (strict), React 19, Vite 8, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, Dexie (IndexedDB), the AI SDK, and Vitest.
+
+How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that you change before you change it.
+
+## Setup and run
+
+- Node.js 22.12 or later. Run `npm install`. It runs only `husky` (the Git hooks). There is no postinstall step.
+- Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are Vite middleware in `vite.config.ts`. There is no production server.
+- `npm run preview` serves static files only. Chats do not work there.
+- AWS credentials for Bedrock come from the usual AWS chain. See `.env.example`.
+- The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`). Tests must never read or write the real folder (see [Tests](#tests)).
+
+## Commands
+
+Use the `make` targets. They keep the output short.
+
+```bash
+make check                      # lint + all tests
+make fix                        # Prettier + ESLint fixes
+make build                      # type check + production build
+make check VERBOSE=1            # full output, to debug a failure
+make build TAIL_LINES=5         # less output
+npm test -- path/to/file.test.ts  # one test file
+npm run dev                     # the app, for a manual check
+```
+
+## Before you say that a change is done
+
+1. Run `make check` and `make build`. Both must pass. If a test fails, give its name and its output. Do not hide a failure, and do not skip a test to make the run pass.
+2. Add or update tests for the behavior that you changed.
+3. Update the docs that the change affects (see [Docs to update](#docs-to-update)).
+4. Add an entry to `docs/CHANGELOG.md` for a change that a user can see.
+5. Say what you did not check. For example: "I did not test this in a browser."
+
+## Code map
+
+| Area | Where |
+|---|---|
+| App state, first-run gate | `src/layout/AppShell.tsx` |
+| Chat UI | `src/components/chat/` (`ChatContainer.tsx` is the root) |
+| Preferences dialog | `src/components/sidebar/PreferencesDialog.tsx`, `ProviderSettings.tsx` |
+| Model lists of all providers | `src/hooks/useAllModels.ts`, `src/services/` |
+| Chat stream of all providers | `src/hooks/useBedrockChat.ts`, `src/utils/replyStore.ts` |
+| Server proxies | `server/`, registered in `vite.config.ts` |
+| Same-origin guard, body limits | `server/security.ts` |
+| Kiro (ACP) | `server/acp/` (generic), `server/kiro/` (Kiro adapter) |
+| Code shared by browser and server | `src/utils/` |
+| Stored chats | `src/db/schema.ts`, `src/services/conversationService.ts` |
+| Preferences and API keys | `src/utils/preferences.ts` |
+
+## Rules
+
+### Security
+
+The app runs on the user's computer with the user's rights. Read [docs/SECURITY-LEARNINGS.md](docs/SECURITY-LEARNINGS.md) before you change a route, the MCP code, or a file on disk.
+
+- Keep API keys only in the preferences (`local-llm-ui-preferences` in `localStorage`). Do not add another place that stores a key: not a file, not a service, not a log.
+- Every `/api` route goes behind `apiGuardPlugin` (SEC-13). Keep it the first plugin. Do not add another `enforce: 'pre'` plugin. Keep `server.cors` off.
+- Use `POST` for a route that changes state. A `GET` must only read.
+- Read a body with `readBodyWithLimit` and a small limit (SEC-07). Check the JSON with a parser in `src/utils/` before you use a field (SEC-22).
+- Never take a file path from the browser. The server uses fixed paths under `os.homedir()`.
+- A file that the server writes: folder 0700, file 0600, a temp file and then `rename` (see `server/provider-settings.ts`).
+- Errors and logs give a reason. They never show a key, a file's content, an argument value, or a host path.
+- A new security rule gets the next SEC number in `docs/SECURITY-LEARNINGS.md`, a row in its Audit History table, and a line in its File Structure list.
+
+### Code
+
+- TypeScript strict. No `any`. Use `import type` for types. Use the `@/` alias for `src/` in browser code.
+- `src/utils/` is shared by the browser and the server. Do not import DOM or Node APIs there.
+- `vite.config.ts` loads `server/` and the `src/utils/` files that the server imports. In these files, write relative imports with the `.ts` extension (`'../db/types.ts'`). Vite's native config loader warns about an import with no extension.
+- UI: use shadcn/ui (`src/components/ui/`) and the theme tokens. All 8 theme variants must work. Read `.kiro/steering/ui-ux-guidelines.md` before UI work.
+- The app does not send `temperature` or `top_p`. Do not add them.
+- `src/db/types.ts` has the `Provider` type. `ALL_PROVIDERS` in `src/utils/providerSelection.ts` is the list of all providers.
+
+### Add a provider
+
+Change all of these, or the new provider is only partly there:
+
+- `src/db/types.ts` (`Provider`) and `src/utils/providerSelection.ts` (`ALL_PROVIDERS`).
+- `src/components/sidebar/providerOptions.ts` (label and icon) and `src/hooks/useAllModels.ts` (`PROVIDER_NAMES`, the service).
+- `src/hooks/useBedrockChat.ts` (the chat route) and `src/utils/attachments.ts` (`PROVIDER_TABLE`, the files that it reads).
+- `src/utils/preferences.ts` (`PROVIDER_API_KEY_FIELDS`), if it needs a key. `src/utils/thinkingEffort.ts` (`THINKING_EFFORT_PROVIDERS`), if it takes a thinking effort.
+- `server/providers-proxy.ts` (`ROUTE_PROVIDERS`), so that the provider gate covers its routes. Its proxy plugin in `vite.config.ts`.
+- `docs/providers.md`, `docs/ARCHITECTURE.md`, and the README.
+
+A user who already has `~/.local-llm-ui/providers.json` gets the new provider turned off. Say this in the changelog.
+
+### Add an `/api` route
+
+- Put it in a plugin after `apiGuardPlugin`, with no `enforce`.
+- Follow the [Security](#security) rules.
+- If the route belongs to one provider, add its prefix to `ROUTE_PROVIDERS` in `server/providers-proxy.ts`.
+- Test it through `createApiGuard()` and a real HTTP server, as `server/__tests__/provider-settings.test.ts` does. Test a cross-site request (403), a body that is not JSON (415), and a body over the limit (413).
+
+## Tests
+
+- Vitest. Put tests in a `__tests__/` folder next to the code.
+- The default environment is jsdom. A server test starts with `// @vitest-environment node`.
+- A server test that touches the home folder injects a temporary home, as `createProviderSettings({ home })` does. A test that starts a real Vite server sets `HOME` to a temporary folder (see `server/__tests__/api-guard.test.ts`). Then the real `~/.local-llm-ui/` cannot change the result.
+- A component that calls a TanStack Query hook needs a `QueryClientProvider`. Many component tests render without one. Pass the data as a prop, or mock the hook, as `src/components/sidebar/__tests__/PreferencesDialog.test.tsx` does.
+- Test the behavior that a user sees: roles and accessible names (`getByRole('button', { name: 'Retry' })`), not class names.
+- A test for a bug must fail without the fix. Check this one time before you finish.
+
+## Docs to update
+
+| When you change | Update |
+|---|---|
+| What a user sees or does | `README.md` (only if a feature or a step changes), the guide in `docs/` |
+| A provider | `docs/providers.md` |
+| A route, a hook, a module | `docs/ARCHITECTURE.md`, and `docs/development.md` if a route changes |
+| A security rule | `docs/SECURITY-LEARNINGS.md` |
+| UI rules | `.kiro/steering/ui-ux-guidelines.md`, `docs/UIUX-IMPROVEMENTS.md` |
+| Anything that a user can see | `docs/CHANGELOG.md` |
+| Rules for agents | this file |
+
+Changelog: add the entry under `## [Unreleased]`, then the month (`### 2026-11`), then `#### Added`, `Changed`, `Removed`, or `Fixed`. Say what changed for the user, and what was wrong before for a fix. End with the PR link, for example `([#165])`, and add the link line at the bottom of the file.
+
+## Writing
+
+Write docs, code comments, commit messages, and pull requests in ASD-STE100 Simplified Technical English:
+
+- Use short sentences, one instruction or one fact in each sentence.
+- Use the active voice and the present tense.
+- Use one word for one thing. Use the UI's own words for buttons and fields, in **bold** in user docs.
+- Give the reason for a rule.
+
+## Git and pull requests
+
+- Do not commit or push unless the user asks.
+- Name a branch by its type: `feat/`, `fix/`, `refactor/`, `docs/`, `test/`, or `chore/`. For example `feat/provider-selection`.
+- Use Conventional Commits: `feat(providers): add a choice of active providers`. Keep the subject under 72 characters. Write the body in ASD-STE100.
+- Do not add AI signatures: no `Co-authored-by` lines for an AI, no "Generated with" lines, no session links. The commit author is the person who submits the change.
+- Do not skip the pre-commit hook (`--no-verify`). It runs ESLint and Prettier on the staged files.
+- Never commit secrets, `.env` files, or files under `~/.local-llm-ui/`.
+- Open pull requests with `gh pr create`. Use these sections in the description:
+  - **Summary**: what changes and why.
+  - **Changes**: each file or area, and what changes in it.
+  - **Tests**: the commands that you ran, with the results, and what you did not run.
+  - **Notes**: decisions, limits, and follow-up work.
+- The maintainer merges with a merge commit, not a squash. Keep each commit whole: it must build and pass the tests.

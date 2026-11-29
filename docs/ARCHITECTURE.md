@@ -1,37 +1,20 @@
-# CLAUDE.md
+# Architecture
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+How Local LLM UI works: the provider services, the server proxies, the stored data, and the main components and hooks. Read the part that you change before you change it. The rules for agents and contributors are in [AGENTS.md](../AGENTS.md).
 
-## Project Overview
+[← Back to README](../README.md)
 
-Local LLM UI is a React chat interface for interacting with multiple LLM providers: Ollama, LM Studio, Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras, and Kiro (Kiro CLI 3 over the Agent Client Protocol; see `docs/KIRO-PROVIDER.md`). Built with TypeScript, Vite, shadcn/ui (Radix primitives + Tailwind CSS), and Dexie.js for client-side persistence.
+## Contents
 
-## Commands
+- [Provider Services (browser)](#provider-services-browser)
+- [Provider Choice (SEC-25)](#provider-choice-sec-25)
+- [Server Proxies](#server-proxies-viteconfigts--server)
+- [Data Persistence](#data-persistence-dexiejsindexeddb)
+- [Component Structure](#component-structure)
+- [Key Hooks](#key-hooks)
+- [Provider-Specific Notes](#provider-specific-notes)
 
-```bash
-# Development
-npm run dev              # Start dev server (http://localhost:5173)
-npm run build            # TypeScript check + production build
-
-# Quality
-npm run lint             # ESLint check
-npm run lint:fix         # ESLint auto-fix
-npm run format           # Prettier format
-
-# Testing
-npm run test             # Watch mode
-npm run test:run         # Single run
-npm run test:ui          # With Vitest UI
-npm test -- path/file.test.ts  # Single test file
-
-# Make shortcuts (quiet output)
-make check               # lint + test:run
-make fix                 # format + lint:fix
-```
-
-## Architecture
-
-### Provider Services (browser)
+## Provider Services (browser)
 
 `src/services/*.ts` list the models of each provider (`getModels()`). `useAllModels.ts` calls them in parallel. The chat does not go through these services: `useBedrockChat.ts` posts to the provider's server proxy and reads one SSE format from all of them (`content`, `reasoning`, `toolCall`, `toolResult`, `metadata`, `error`).
 
@@ -40,23 +23,29 @@ make fix                 # format + lint:fix
 | `ollama.ts` | Ollama | `/api/ollama/api/tags` |
 | `lmstudio.ts` | LM Studio | `/api/lmstudio-sdk/models`, then `/api/lmstudio/v1/models` |
 | `bedrock.ts` | Amazon Bedrock | `/api/bedrock/models` |
-| `mantle.ts` | Bedrock Mantle | `/api/mantle/models` |
-| `aisdk.ts` | Groq, Cerebras, Anthropic | `/api/aisdk/models` (Anthropic: static list) |
+| `mantle.ts` | Bedrock Mantle | `/api/mantle/models` with the key and the Region in `X-Mantle-Api-Key` and `X-Mantle-Region` |
+| `aisdk.ts` | Groq, Cerebras, Anthropic | `/api/aisdk/models?provider=…` with the key in `X-Api-Key`. Anthropic: a live list from Anthropic `GET /v1/models` (at most 5 pages, `display_name` as the name); each upstream call has a 10 s timeout. On any failure the browser uses a static fallback list (Anthropic: the 4 latest Claude models) |
 | `openrouter.ts` | OpenRouter | `/api/openrouter/models` |
 | `kiro.ts` | Kiro | `POST /api/kiro/models` (a POST: a load can start Kiro CLI), `POST /api/kiro/sessions` and `/open` (the Kiro sessions section), `/api/kiro/status`, sign-in and sign-out, `POST /api/kiro/usage` (account credits) |
 
-### Provider Choice (SEC-25)
+The provider API keys are only in the preferences (`local-llm-ui-preferences`). `useAllModels.ts` passes each key to `getModels({ apiKey })`; the services keep no copy. `src/utils/legacyApiKeys.ts` (`migrateLegacyApiKeys`, called in `src/main.tsx`) moves keys from the older `localStorage` entries once. Do not add another place that stores a key.
+
+## Provider Choice (SEC-25)
 
 The user turns providers on and off. The dev server stores the list in `~/.local-llm-ui/providers.json` (`{ "version": 1, "enabled": [...] }`, no keys; `server/provider-settings.ts`, 0700 folder, 0600 file, temp file and `rename`). `server/providers-proxy.ts` serves `GET /api/providers` (`{ configured, enabled }`) and `POST /api/providers` (`{ enabled }`, 1 KB, known ids only, at least one), and it is the gate of the provider routes: a route of a provider that is off gets `403` (`routeProvider`; `/api/aisdk` uses the `provider` query, and its chat body must name the same provider; `/api/bedrock-aisdk/mcp-status` is not gated). The plugin comes right after `react()` in `vite.config.ts`, before every proxy. The schema and parsers are in `src/utils/providerSelection.ts` (`ALL_PROVIDERS`, `effectivePreferredProvider`).
 
 In the browser, `src/hooks/useProviderSelection.ts` reads the choice once (`useProviderSelection`, only in AppShell) and other views read the cache (`useEnabledProviders`, never fetches; all on with no cache). AppShell renders nothing before the choice is known, `ProviderSetup` (`src/layout/ProviderSetup.tsx`) when there is no file and no `local-llm-ui-preferences`, and else the app. With no file but saved preferences (an upgrade), `loadProviderSelection` stores all providers with no screen. `useAllModels(preferences, enabled)` runs no query for a provider that is off, `useKiroStatus` does not run while Kiro is off (so sessions and usage stay off), the checklist lists only providers that are on, and Preferences → Providers has a switch on each row and a **Turned off** group. The stored `preferredProvider` and the keys are kept; while the default provider is off, the app uses `effectivePreferredProvider`.
 
-### Server Proxies (vite.config.ts → server/)
+## Server Proxies (vite.config.ts → server/)
 
-Vite middleware keeps credentials and SDK calls on the server. Each chat proxy uses the AI SDK `streamText` with the shared tool loop (`tool-loop.ts`), web search tool (`web-search.ts`), and MCP tools (`mcp-manager.ts`). Shared helpers: `security.ts` (`apiGuardPlugin`, the same-origin guard for every `/api` route: keep it the first plugin, add no other `enforce: 'pre'` plugin that serves `/api`, keep `server.cors` off, and add no `GET` that changes state; CORS, body limit, token cap, `endStreamWithError`), `think-tags.ts` (splits inline `<think>` tags into reasoning for Ollama and LM Studio).
+Vite middleware keeps credentials and SDK calls on the server. Each chat proxy uses the AI SDK `streamText` with the shared tool loop (`tool-loop.ts`), web search tool (`web-search.ts`), and MCP tools (`mcp-manager.ts`). Shared helpers: `security.ts` (`apiGuardPlugin`, the same-origin guard for every `/api` route: keep it the first plugin, add no other `enforce: 'pre'` plugin that serves `/api`, keep `server.cors` off, and add no `GET` that changes state; CORS, body limit in bytes (`readBodyWithLimit`), token cap, `endStreamWithError`; for each chat proxy `readChatRequest` (body limit, JSON, and the field checks of SEC-22, called before any key check, MCP start, or SSE header), `startEventStream` (SSE headers, right before the stream loop), `abortOnClose` (stops the provider call when the browser closes the response), and `capErrorText` / `sendJsonError` (error text at most 500 characters); `limitStreamedBody` (16 KB on the plain `/api/ollama` and `/api/lmstudio` proxies)), `think-tags.ts` (splits inline `<think>` tags into reasoning for Ollama and LM Studio).
 
 - `/api/bedrock` (models), `/api/bedrock-aisdk` (chat, MCP status) → AWS SDK
-- MCP servers (`server/mcp-manager.ts`): one start for each server id and config, the SDK init timeout (15 s, it ends the process), the last 4 KB of each child's stderr in the error text and a copy in the terminal (`[MCP <name>]`), and a client that leaves the cache when its process stops. `POST /api/bedrock-aisdk/mcp-status` takes `closeOthers: true` and closes servers that are off or no longer in the list. The browser checks on page load, when Preferences closes (`MCP_SERVERS_CHECK_EVENT`), when the MCP popover opens, and with the **Check** button (`src/components/sidebar/MCPServerCheck.tsx`), never while the user types. It sends only complete servers (`checkableServers` in `src/utils/mcpServers.ts`; `fetchMCPServerStatus` in `src/services/mcpStatus.ts`)
+- MCP servers (`server/mcp-manager.ts`): a local server's command is any program name or a full path that starts with `/` or `~/` (no allowlist, no relative path; SEC-01, SEC-23). The shape rule and the argument check are in `src/utils/mcpCommand.ts` (shared with the form's `validateMCPServerConfig`); `server/mcp-command.ts` (`resolveCommand`) finds the program on the child's `PATH` (the user's `PATH` wins), expands `~/` with `os.homedir()`, and the manager spawns that resolved path. Errors never show an argument value, a URL query, or the resolved host path. One start for each server id and config, the SDK init timeout (15 s, it ends the process), the last 4 KB of each child's stderr in the error text and a copy in the terminal (`[MCP <name>]`), and a client that leaves the cache when its process stops. `POST /api/bedrock-aisdk/mcp-status` takes `closeOthers: true` and closes servers that are off or no longer in the list. The browser checks on page load, when Preferences closes (`MCP_SERVERS_CHECK_EVENT`), when the MCP popover opens, and with the **Check** button (`src/components/sidebar/MCPServerCheck.tsx`), never while the user types. It sends only complete servers (`checkableServers` in `src/utils/mcpServers.ts`; `fetchMCPServerStatus` in `src/services/mcpStatus.ts`)
+- MCP import (`server/mcp-import.ts`, routes in `server/mcp-import-proxy.ts`, a Vite plugin after `apiGuardPlugin`, no `enforce`; SEC-24): the **Import** line of the MCP Servers tab reads the MCP config files of other tools. The browser never sends a path: `importFiles()` is the fixed list (Kiro, Pi, Claude Code `~/.claude.json` top-level `mcpServers` only, Cursor, Claude Desktop, Gemini CLI, Devin Desktop, Windsurf; Codex is not read) under `os.homedir()`. A file must be a regular file after links, at most 4 MB (`MAX_IMPORT_FILE_BYTES`), strict `JSON.parse`; names go through `Object.hasOwn` and `isSafeServerName`. Both routes are `POST` only (405 for another method, 404 for another `/api/mcp/*` path), and every error is short JSON with no path and no value.
+  - `POST /api/mcp/import/scan` (body at most 1 KB) returns, for each file, the tool, the file as `~/…`, a status (`ok`, `missing`, `too-large`, `unreadable`), and each server with no secret value: masked arguments (`maskArguments`: flags with key, token, secret, or password in the name, `-e`/`--env` and `--header`/`-H` values, and the query, fragment, and user info of any `scheme://` URL), the URL without query, env and header names only, the command and path arguments in the home folder as `~/…`, a `${…}` count, and `blocked` (the reason that the app cannot run it: `cannotRunReason` plus the SEC-03 rule from the exported `validateUrlSecurity`). It also has `homeHash` (`shortHash` of the home folder; none when the home folder is `/`). A server key is `tool:revision:name`, and the revision is a hash of the scan view.
+  - `POST /api/mcp/import/read` (body at most 16 KB, `{ keys }`: 1 to 100 strings of at most 300 characters) reads the files again and returns the selected servers as `MCPServerConfig` with their values and `enabled: false`. It skips a server that is gone, changed, or blocked, with a reason. This is the only place where values leave the server.
+  - The browser side: `src/services/mcpImport.ts` (`scanMCPImport`, `readMCPImport`), `src/components/sidebar/MCPServerImport.tsx` (the line and the list), and the scan on mount in `MCPServerSettings.tsx`. Imported servers go through the normal preferences save, off. **Not now** stores `shortHash` values of the "same server" keys in `preferences.mcpImportDismissed` (`string[]`, default `[]`), never key text. After **Not now**, the line counts and names only the rows with a hash that is not stored (`newImportRows`); **Import** lists all of them. `validateMCPServerConfig` also refuses an argument with shell characters, and env value fields are password fields.
 - `/api/mantle` → Bedrock Mantle (OpenAI-compatible, no AI SDK)
 - `/api/anthropic`, `/api/openrouter`, `/api/aisdk` (Groq, Cerebras) → API key in `X-Api-Key`
 - `/api/ollama-aisdk`, `/api/lmstudio-aisdk` → local servers through the AI SDK (Ollama provider, OpenAI-compatible provider)
@@ -75,17 +64,17 @@ Vite middleware keeps credentials and SDK calls on the server. Each chat proxy u
   - `POST /api/kiro/usage` returns the account plan and credits (`server/kiro/usage.ts`, parser in `src/utils/kiroUsage.ts`). It calls `_kiro/account/getUsage`, keeps the result 5 min for each account (a call stores its result only when its account is still the current one), and does not start Kiro CLI when the status says signed out. A POST: it can start Kiro CLI.
   - `POST /api/kiro/settings` sets the folder for new Kiro chats: `{ workspaceDir: string | null }` (JSON, 4 KB at most; `null` is the default `~/.local-llm-ui/kiro`). The server checks the real path (exists, a folder, owned, writable, not `/`, the home folder, a system folder, or a settings folder) and stores it in `~/.local-llm-ui/kiro-settings.json` (mode 600). The chat body never has a folder (SEC-16, SEC-21). `server/kiro/settings.ts`, shared checks in `src/utils/kiroSettings.ts`. It never starts Kiro CLI.
 
-Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort.ts`, `toolSteps.ts`, `webSearch.ts`, `mediaTypes.ts`, `errorMessage.ts`, `kiroStatus.ts`, `kiroLogin.ts`, `kiroModels.ts`, `kiroChat.ts`, `kiroPermissions.ts`, `kiroSessions.ts`, `sessionOptions.ts`, `kiroSettings.ts`). Keep these free of DOM and Node imports.
+Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort.ts`, `toolSteps.ts`, `webSearch.ts`, `mediaTypes.ts`, `errorMessage.ts`, `kiroStatus.ts`, `kiroLogin.ts`, `kiroModels.ts`, `kiroChat.ts`, `kiroPermissions.ts`, `kiroSessions.ts`, `sessionOptions.ts`, `kiroSettings.ts`, `mcpCommand.ts`, `mcpImport.ts`, `providerSelection.ts`). Keep these free of DOM and Node imports.
 
-### Data Persistence (Dexie.js/IndexedDB)
+## Data Persistence (Dexie.js/IndexedDB)
 
-- `src/db/schema.ts` - Database schema (conversations, messages, savedPrompts). Version 3 adds the index `kiro.sessionId` on conversations (K7)
-- `src/services/conversationService.ts` - Conversation CRUD
+- `src/db/schema.ts` - Database schema (conversations, messages, savedPrompts). Version 3 adds the index `kiro.sessionId` on conversations (K7). Version 4 adds the table `attachments` (`id, messageId, conversationId`) with the bytes of attached files; a message keeps only the file metadata (`name`, `format`, `sizeBytes`, `kept`)
+- `src/services/conversationService.ts` - Conversation CRUD. `addMessage(input, files)` writes the message and its file rows in one transaction; when the file write fails or the 500 MB cap is reached, it saves the message with the metadata only (`kept: false`), so the text is never lost. Delete and fork delete or copy the file rows
 - `src/services/kiroImport.ts` - Import a Kiro session as a conversation, and add the turns that were made in the terminal
 - `src/services/kiroSyncs.ts` - The sync of one chat with Kiro: `prepareKiroSend` (before each Kiro send, also with the section off, it asks the open route with `ifUpdatedAfter` and adds the new turns first) and the open check, queued per chat with `trackKiroSync`. A chat with no turn count gets one count-only recount on open
 - `src/services/promptsService.ts` - Saved prompts operations
 
-### Component Structure
+## Component Structure
 
 - `src/layout/AppShell.tsx` - Main orchestrator, manages state
 - `src/layout/AppLayout.tsx` - Layout wrapper with sidebar
@@ -96,7 +85,7 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 - `src/components/sidebar/Sidebar.tsx` - Conversation list, saved prompts, preferences
 - `src/components/ui/` - shadcn/ui components
 
-### Key Hooks
+## Key Hooks
 
 - `useAllModels.ts` - Aggregates models from all providers
 - `useBedrockChat.ts` - Chat state and streaming for every provider. The state of a running reply is not in the hook: it lives in `src/utils/replyStore.ts`, keyed by conversation id, so a reply keeps running when you open another chat. A run writes only through its own handle, and every database write of a reply uses the reply's own conversation id.
@@ -106,16 +95,8 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 - `useKiroSessions.ts` - The Kiro sessions list (focus and 60 s refresh), import, and the sync of terminal turns on open (`syncKiroChatOnOpen`, only while the section is on and Kiro is signed in)
 - `useSessionOptions.ts` - The agent and options of the open chat: lists from the last snapshot, values from the conversation (`kiro.options`), the picks that no reply has applied yet (kept in the conversation as `kiroPicks`, so they survive a reload), and for a new chat the default agent from `preferences.kiroDefaultAgent`. `refreshLists()` asks for the default lists again for a chat with no Kiro session
 
-## Code Conventions
-
-- **Commits**: Conventional Commits (`feat(scope):`, `fix(scope):`, `refactor(scope):`)
-- **Components**: shadcn/ui (Radix UI + Tailwind), functional with hooks
-- **TypeScript**: Strict mode, avoid `any`, use type imports (`import type { T }`)
-- **Path alias**: `@/` maps to `src/`
-- **Pre-commit**: Husky runs lint-staged (ESLint + Prettier)
-
 ## Provider-Specific Notes
 
 - **Sampling parameters**: The app does not send `temperature` or `top_p` (UI or proxies). Claude 4.7+ rejects them ("`temperature` is deprecated for this model"); all models use their own defaults
-- **Bedrock document upload**: PDF, TXT, HTML, MD, CSV, DOC(X), XLS(X); max 4.5MB per file
+- **Attached files**: one rule in `src/utils/attachments.ts` for the browser and the server: the file kinds (images png, jpeg, gif, webp only; PDF; Office; text and code), which provider reads which kind (`PROVIDER_TABLE`, `fileAccepts`), the limits (4.5 MB a file, 20 images and 5 other files a message, 7.5 MB in total), and the reasons in words. Ollama, LM Studio, and OpenRouter read images only for models whose model list reports vision (`ModelInfo.vision` → `UnifiedModel.accepts`). `server/model-messages.ts` (`toModelMessages`) turns the request messages into AI SDK messages for one provider: native file parts where the provider reads them, text files as `<file name="…">` blocks in the message text, and a `400` before the stream for a file that the provider cannot take. Mantle and Kiro take no files. OpenRouter always gets a `file-parser` plugin for a PDF (`native` for a model with `file` in its modalities, else the free `cloudflare-ai`), so OpenRouter never runs its paid OCR
 - **LM Studio**: Turn on JIT Loading in the LM Studio server settings; the app does not load models itself

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Changed
 
+- The instructions for coding agents are now in one file, `AGENTS.md` at the root of the repository. Claude Code reads it through `CLAUDE.md`, which imports it. Kiro, Codex, Cursor, and Copilot read it directly. It has the commands, the rules, and the checks to do before a change is done. The detailed architecture moved to `docs/ARCHITECTURE.md`. A test checks that each path, command, and SEC rule that `AGENTS.md` names exists. Before, `docs/CLAUDE.md` and `.kiro/steering/CLAUDE.md` were two copies that did not agree (#135)
 - Text fields and selects show focus with a softer glow, at 15% instead of 50% of the theme's focus color. Their solid 1 px border in the focus color stays and gives the 3:1 contrast that a focus indicator needs ([#162])
 
 #### Fixed
