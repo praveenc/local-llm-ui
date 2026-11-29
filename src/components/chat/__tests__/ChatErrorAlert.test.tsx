@@ -72,4 +72,27 @@ describe('ChatErrorAlert', () => {
     expect(toastError).toHaveBeenCalledWith('Copy failed');
     consoleError.mockRestore();
   });
+
+  it('is drawn like a toast, with no red', () => {
+    render(<ChatErrorAlert error="Payment required" />);
+    const alert = screen.getByRole('alert');
+    // The values that sonner's own styles draw: the popover surface and text, the toast width
+    expect(alert).toHaveClass(
+      'bg-popover',
+      'text-popover-foreground',
+      'border-border',
+      'w-[356px]'
+    );
+    expect(alert).not.toHaveClass('text-destructive');
+    expect(screen.getByText('Payment required')).toHaveClass('text-popover-foreground/80');
+  });
+
+  it('closes with Dismiss, and has no Dismiss without a handler', () => {
+    const onDismiss = vi.fn();
+    const { rerender } = render(<ChatErrorAlert error="Payment required" onDismiss={onDismiss} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(onDismiss).toHaveBeenCalled();
+    rerender(<ChatErrorAlert error="Payment required" />);
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).not.toBeInTheDocument();
+  });
 });
