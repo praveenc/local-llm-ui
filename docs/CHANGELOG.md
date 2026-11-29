@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Fixed
 
+- In Rosé Pine, the focus ring of fields and buttons now has the theme's own color: teal (Pine) in Rosé Pine Dawn, and Rose in the dark variant. Before, it was purple (Iris). In Dawn, the focused border of a field is now easier to see: 3.77:1 against the unfocused border, before 2.34:1
 - The keyboard focus ring of buttons and the color theme picker is now solid. Before, it was drawn at half opacity, and in most themes it was below the 3:1 contrast that a focus indicator needs ([#160])
 - The chat input shows focus with a solid 1 px line in the theme's focus color and a soft glow, the same as the other fields. Before, the line was at half opacity, below 3:1 in all light themes and in Cosmic Night dark ([#161], [#162])
 

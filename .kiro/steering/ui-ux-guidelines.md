@@ -43,6 +43,7 @@ Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 t
 - Icon buttons at least 16 px icons and 44 px touch targets, with a visible focus ring.
 - Buttons and the theme picker show focus with a solid 3 px ring: `focus-visible:ring-ring`. They have no border that changes, so the ring is the only focus signal, and it must be 3:1 against the page (WCAG 1.4.11).
 - Fields (input, textarea, select, and `InputGroup`, also the chat input card) show focus with a 1 px solid `border-ring` and a soft 3 px halo of `ring-ring/15`. The solid border gives the 3:1. The halo only softens the look, so do not make the border faded (`primary/50`) or remove it. A solid 3 px ring on a field looks too heavy.
+- In every theme variant, `--ring` is the primary color, and `--sidebar-ring` is `--sidebar-primary`. A focus ring in another color does not match the theme. `src/styles/__tests__/theme-ring.test.ts` checks this.
 - Never use `ring-ring/50`. The shadcn/ui templates use it, so `npx shadcn add` or an update of a component brings it back. `src/components/ui/__tests__/focus-ring.test.ts` fails on it. After you add or update a component, change each hit to the style above. Keep the `--ring` tokens and the `aria-invalid:ring-destructive/20` and `/40` classes as they are.
 - Floating buttons must not cover text. Give them their own strip, as the scroll-to-bottom button has.
 - Stop pulses and other loops when reduced motion is on.
