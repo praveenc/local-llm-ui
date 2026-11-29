@@ -21,6 +21,7 @@ import { openrouterService } from '../services/openrouter';
 import type { KiroModelMeta, ModelInfo } from '../services/types';
 import { fileAccepts } from '../utils/attachments';
 import type { FileAccepts } from '../utils/attachments';
+import { isOpenRouterFreeModel } from '../utils/openrouterModels';
 import { PROVIDER_API_KEY_FIELDS } from '../utils/preferences';
 import type { Provider, UserPreferences } from '../utils/preferences';
 import { ALL_PROVIDERS } from '../utils/providerSelection';
@@ -326,6 +327,13 @@ export function useAllModels(
           providerName: PROVIDER_NAMES[provider],
           models: [],
           status: 'loading',
+        };
+      }
+      // Free models only: a filter of the loaded list, so the switch needs no new fetch
+      if (provider === 'openrouter' && preferences.openrouterFreeOnly) {
+        return {
+          ...query.data,
+          models: query.data.models.filter((model) => isOpenRouterFreeModel(model.id)),
         };
       }
       return query.data;

@@ -356,3 +356,39 @@ describe('useAllModels with providers turned off (SEC-25)', () => {
     expect(keys.sort()).toEqual(['anthropic', 'ollama']);
   });
 });
+
+describe('useAllModels with OpenRouter free models only', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it('lists only the free OpenRouter models, and the switch needs no new fetch', async () => {
+    localStorage.clear();
+    openrouterGetModels.mockReset();
+    openrouterGetModels.mockResolvedValue([
+      { modelId: 'meta-llama/llama-3.3-70b-instruct', modelName: 'Llama 3.3 70B' },
+      { modelId: 'meta-llama/llama-3.3-70b-instruct:free', modelName: 'Llama 3.3 70B (free)' },
+      { modelId: 'openrouter/free', modelName: 'Free Models Router' },
+    ]);
+    const base = { ...loadPreferences(), openrouterApiKey: 'or-key' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result, rerender } = renderHook(
+      ({ freeOnly }: { freeOnly: boolean }) =>
+        useAllModels({ ...base, openrouterFreeOnly: freeOnly }, ['openrouter']),
+      {
+        initialProps: { freeOnly: true },
+        wrapper: ({ children }) => (
+          <QueryClientProvider client={client}>{children}</QueryClientProvider>
+        ),
+      }
+    );
+    const openrouterIds = () =>
+      result.current.providers.find((p) => p.provider === 'openrouter')?.models.map((m) => m.id);
+
+    await waitFor(() =>
+      expect(openrouterIds()).toEqual(['meta-llama/llama-3.3-70b-instruct:free', 'openrouter/free'])
+    );
+
+    rerender({ freeOnly: false });
+    expect(openrouterIds()).toHaveLength(3);
+    expect(openrouterGetModels).toHaveBeenCalledTimes(1);
+  });
+});
