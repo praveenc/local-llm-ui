@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added
 
-- Edit one of your messages and send it again. Put the pointer on the message and click the pencil icon. **Send** deletes all the messages below it, and the selected model answers the edited message. Before you send, the editor says how many messages it deletes, because you cannot undo this. The files of the message stay with it. You cannot edit a message in a Kiro chat, because Kiro keeps its own copy of the chat
+- Edit one of your messages and send it again. Put the pointer on the message and click the pencil icon. **Send** deletes all the messages below it, and the selected model answers the edited message. Before you send, the editor says how many messages it deletes, because you cannot undo this. The files of the message stay with it. You cannot edit a message in a Kiro chat, because Kiro keeps its own copy of the chat ([#169])
 - **Free models only** for OpenRouter. Turn it on under OpenRouter in **Preferences → Providers**, after you add the key. The model picker then lists only OpenRouter's free models: the models whose id ends in `:free`, and **Free Models Router** (`openrouter/free`). The switch applies at once. When you turn it on, a paid OpenRouter model that is selected is dropped, so your next message does not cost money. The model picker also shows a **Free** tag on each free OpenRouter model, and you can type `free` in its search to find them ([#167])
 - Choose the providers that the app uses. On the first start, the app shows **Choose your providers**, with Ollama and LM Studio on. Later, use the switch of each provider in **Preferences → Providers**. A provider that is off moves to **Turned off**. It is not in the model picker, the "Connect a model to start" list, or the **Default provider** list. The app does not ask it for models, and the server refuses its routes. The app keeps its API key and your default provider, so they apply again when you turn it on. The dev server stores the choice in `~/.local-llm-ui/providers.json`, so it applies in every browser on the computer. The file has no API keys. If you used an earlier version in this browser, all providers stay on and the app does not show the first-run screen ([#165])
 
@@ -363,6 +363,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#169]: https://github.com/praveenc/local-llm-ui/pull/169
 [#168]: https://github.com/praveenc/local-llm-ui/pull/168
 [#167]: https://github.com/praveenc/local-llm-ui/pull/167
 [#166]: https://github.com/praveenc/local-llm-ui/pull/166
