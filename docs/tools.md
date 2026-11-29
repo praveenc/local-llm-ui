@@ -25,7 +25,7 @@ Free plans can change. Look at the pricing page of each provider for the current
 
 ![The Web Search tab of Preferences with keys for Brave Search and Exa, and Brave Search as the primary provider.](../.github/images/preferences-web-search.png)
 
-The globe button shows only when a provider has a key. Web search is then on in each new chat, and the button says **Search**. To turn web search off for one chat, click the button. The next new chat, or a chat that you open from the sidebar, starts with web search on again. To start each chat with web search off, turn off **Search the web by default** in **Preferences → Web Search**.
+The globe button shows only when a provider has a key. Web search is then on in each new chat, and the button shows a filled circle in the theme color. Its tooltip says **Web search enabled**. To turn web search off for one chat, click the button. The next new chat, or a chat that you open from the sidebar, starts with web search on again. To start each chat with web search off, turn off **Search the web by default** in **Preferences → Web Search**.
 
 Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
 

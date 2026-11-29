@@ -10,12 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
-import {
-  TOOLS_UNSUPPORTED_TEXT,
-  composerActive,
-  composerChip,
-  composerIconButton,
-} from './composerStyles';
+import { TOOLS_UNSUPPORTED_TEXT, composerActive, composerIconButton } from './composerStyles';
 
 interface WebSearchToggleProps {
   enabled: boolean;
@@ -52,8 +47,10 @@ export function WebSearchToggle({
             variant="ghost"
             size="sm"
             className={cn(
-              // On: a chip that says "Search", so the state is in words, not only in colour
-              on ? cn(composerChip, composerActive) : composerIconButton,
+              // An icon, as the MCP button. On: a filled circle (a shape, not only a colour), and
+              // the tooltip and `aria-pressed` say the state in words
+              composerIconButton,
+              on && composerActive,
               !toolsSupported && 'cursor-default opacity-50 hover:bg-transparent'
             )}
             disabled={disabled}
@@ -66,7 +63,6 @@ export function WebSearchToggle({
             }}
           >
             <Globe className="h-4 w-4" />
-            {on && <span>Search</span>}
           </Button>
         </TooltipTrigger>
         <TooltipContent>

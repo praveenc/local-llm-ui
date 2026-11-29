@@ -15,7 +15,7 @@ Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 t
 
 - **The answer comes first.** Controls step back. The theme tint is only on links, the open conversation, and the send button. The user's messages, the avatar, inline code, and code-block frames use neutral grey.
 - **One concept, one place.** Thinking, searches, and tool calls show only in the work row above the answer. Put later features there too (coding steps, tool approvals) or in the context popover. Do not add new cards or modal dialogs to the chat column.
-- **State in words.** Colour must not carry meaning alone: the web search chip says "Search", and a failed step is red and also says "failed".
+- **State in words.** Colour must not carry meaning alone: a toggle that is on (web search) shows a filled circle, a shape and not only a colour, and its tooltip and `aria-pressed` give the state in words. A failed step is red and also says "failed".
 - **What a reply shows must survive a reload.** Store it with the message in a compact form (see `src/utils/toolResults.ts`).
 - **Every running state must end.** Each proxy sends `tool-error`. A tool with no result when the reply ends is marked failed. No spinner may run forever.
 - **Numbers must be right, or hidden.** Context fill is the input of the last step of the last reply. Cost is the sum of all steps. Show cost only when the price is known. Use the real context window of each model.

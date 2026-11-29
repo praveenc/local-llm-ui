@@ -202,11 +202,12 @@ describe('ChatContainer', () => {
       expect(chatOptions.current.enableWebSearch).toBe(false);
     });
 
-    it('shows the Search chip when on, sends search, and toggles through the callback', () => {
+    it('shows the globe on when on, sends search, and toggles through the callback', () => {
       const onToggleWebSearch = vi.fn();
       renderChat({ selectedModel: ollamaModel, webSearch: on, onToggleWebSearch });
       const globe = screen.getByRole('button', { name: 'Web search' });
-      expect(globe).toHaveTextContent('Search');
+      // An icon only, as the MCP button
+      expect(globe).toHaveTextContent(/^$/);
       expect(globe).toHaveAttribute('aria-pressed', 'true');
       expect(chatOptions.current.enableWebSearch).toBe(true);
       fireEvent.click(globe);
