@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.0] - 2026-11-29
+
+PR numbers link to GitHub.
+
+Version 1.7.0 brings saved prompts into the chat. Type `/` in the message box or click the new **Saved prompts** button to use a prompt, save one of your messages with **Save as prompt**, and import prompts from Markdown or text files. It also shows web search as an icon only, stops duplicate prompts, and spaces the buttons of four dialogs.
+
+**Upgrade notes.**
+
+- No action is necessary. Your saved prompts, chats, and preferences do not change.
+- The **+** menu item **Save as prompt** is now **Save text as prompt**. The web search button no longer says **Search** when it is on: it shows a filled circle in the theme color.
+- Below a chat input width of 448 px (phones), the right-side toolbar buttons of a chat that is not a Kiro chat move to a second row, because the **Saved prompts** button adds one control.
+
 ### 2026-11
 
 #### Added
@@ -495,7 +507,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.6.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.0...HEAD
+[1.7.0]: https://github.com/praveenc/local-llm-ui/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/praveenc/local-llm-ui/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/praveenc/local-llm-ui/compare/v1.4.0...v1.5.0
 [1.4.0]: https://github.com/praveenc/local-llm-ui/compare/v1.3.0...v1.4.0
