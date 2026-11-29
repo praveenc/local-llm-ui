@@ -112,7 +112,7 @@ describe('ChatContainer', () => {
     expect(bottom.className).not.toContain('min-h-[calc(3lh+1.5rem)]');
   });
 
-  it('has no Clear chat or Save prompt button; Save as prompt is in the + menu', async () => {
+  it('has no Clear chat or Save prompt button; Save text as prompt is in the + menu', async () => {
     const user = userEvent.setup();
     renderChat({
       selectedModel: {
@@ -126,10 +126,13 @@ describe('ChatContainer', () => {
     expect(screen.queryByRole('button', { name: 'Save prompt' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Add photos or files' }));
-    expect(await screen.findByRole('menuitem', { name: 'Save as prompt' })).toHaveAttribute(
+    expect(await screen.findByRole('menuitem', { name: 'Save text as prompt' })).toHaveAttribute(
       'aria-disabled',
       'true'
     );
+    // Saved prompts has its own button in the toolbar, so the menu has no item with a near name
+    expect(screen.queryByRole('menuitem', { name: 'Saved prompts' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saved prompts' })).toBeInTheDocument();
   });
 
   it('shows the usage of a saved chat when no model is selected', async () => {
@@ -438,12 +441,12 @@ describe('ChatContainer toolbar in a narrow chat input (#147)', () => {
     return footer;
   };
 
-  it('keeps one row: the footer does not wrap and the left group can shrink', () => {
+  it('lets the left group shrink, and never wraps the footer above the narrow width', () => {
     renderChat({ selectedModel: model });
     const footer = footerOf();
     expect(footer).not.toHaveClass('flex-wrap');
-    expect(footer).not.toHaveClass('@max-md:flex-wrap');
-    expect(footer).not.toHaveAttribute('data-crowded');
+    // Saved prompts, MCP tools, and Inference settings: three right-side controls
+    expect(footer).toHaveAttribute('data-crowded', 'true');
     const left = screen.getByRole('button', { name: /Claude Haiku 5\.5/ }).parentElement;
     expect(left).toHaveClass('min-w-0', 'shrink');
     expect(left).not.toHaveClass('flex-wrap');

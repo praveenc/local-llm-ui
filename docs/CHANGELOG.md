@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11
+
+#### Added
+
+- Saved prompts in the chat. Type `/` at the start of the message box to open a list of your saved prompts above the chat input. Type more of a name or a category to filter the list. Push the Up and Down arrow keys to select a prompt, and Enter or Tab to put it in the message box, in place of the `/` text. Push Esc to close the list and keep the text ([#171])
+- **Saved prompts** button in the chat input toolbar, next to web search and MCP tools. It opens a list of your saved prompts with a search field. Click a prompt to put it after the text in the chat input. **Manage prompts** at the bottom opens the Saved Prompts dialog ([#171])
+- **Save as prompt** under each of your messages, next to **Copy** and **Edit**. It is also there in a Kiro chat. The item in the **+** menu of the chat input is now **Save text as prompt** ([#171])
+- **Import** in the Saved Prompts dialog. Select one or more Markdown (`.md`, `.markdown`) or text (`.txt`) files, and each file becomes a prompt in the `imported` category. The name is the `title` of the file's front matter, or else the file name. The front matter is not part of the prompt. A file that is only one fenced code block gives the text in the block. The app skips a file of another type, a file larger than 256 KB, a file with no text, and a file with the text of a saved prompt, and the message names each skipped file and the reason. The files stay in the browser: the app does not send them to the server ([#171])
+
+#### Changed
+
+- The web search button shows only the globe icon, as the MCP button. When search is on, the button has a filled circle in the theme color, and its tooltip says **Web search enabled**. Before, the button said **Search**, and the toolbar had less space ([#171])
+
+#### Fixed
+
+- A saved prompt that you insert more than one time is not added again to the chat input. Before, each insert added the same text again ([#171])
+- You cannot save the same text as two prompts. The Save Prompt dialog names the saved prompt that has the text, and **Save** is off. Before, each save added a copy ([#171])
+
 ## [1.6.0] - 2026-11-29
 
 PR numbers link to GitHub.
@@ -375,6 +393,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#171]: https://github.com/praveenc/local-llm-ui/pull/171
 [#169]: https://github.com/praveenc/local-llm-ui/pull/169
 [#168]: https://github.com/praveenc/local-llm-ui/pull/168
 [#167]: https://github.com/praveenc/local-llm-ui/pull/167

@@ -17,7 +17,11 @@ interface SavePromptDialogProps {
 }
 
 export function SavePromptDialog({ open, onOpenChange, text }: SavePromptDialogProps) {
-  const { categories } = useSavedPrompts();
+  const { prompts, categories } = useSavedPrompts();
+  // A text is saved one time: the dialog names the prompt that has it, and Save is off
+  const savedAs = text.trim()
+    ? prompts.find((prompt) => prompt.content.trim() === text.trim())?.name
+    : undefined;
   const { savePrompt } = usePromptMutations();
 
   const handleSave = async (name: string, category: string) => {
@@ -37,6 +41,7 @@ export function SavePromptDialog({ open, onOpenChange, text }: SavePromptDialogP
       onDismiss={() => onOpenChange(false)}
       promptContent={text}
       existingCategories={categories}
+      savedAs={savedAs}
       onSave={handleSave}
     />
   );

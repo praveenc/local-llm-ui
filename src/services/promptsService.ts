@@ -3,6 +3,13 @@
  */
 import { db } from '../db';
 import type { CreateSavedPromptInput, SavedPrompt } from '../db';
+import {
+  IMPORTED_PROMPT_CATEGORY,
+  PROMPT_FILE_MAX_BYTES,
+  type PromptImportResult,
+  isPromptFileName,
+  parsePromptFile,
+} from '../utils/promptImport';
 
 class PromptsService {
   /**
@@ -11,6 +18,11 @@ class PromptsService {
   async savePrompt(
     input: Omit<CreateSavedPromptInput, 'createdAt' | 'updatedAt'>
   ): Promise<string> {
+    // One prompt for one text (the Save Prompt dialog says this before you click Save)
+    const content = input.content.trim();
+    const same = (await db.savedPrompts.toArray()).find((p) => p.content.trim() === content);
+    if (same) throw new Error(`This text is already saved as "${same.name}"`);
+
     const now = new Date();
     const id = crypto.randomUUID();
 
@@ -93,6 +105,63 @@ class PromptsService {
    */
   async deletePrompt(id: string): Promise<void> {
     await db.savedPrompts.delete(id);
+  }
+
+  /**
+   * Save each Markdown or text file as a prompt in the "imported" category. A file that is not a
+   * prompt (another type, too large, no text) or that has the text of a saved prompt is skipped,
+   * with the reason. The files stay in the browser: nothing goes to the server.
+   */
+  async importFiles(files: readonly File[]): Promise<PromptImportResult> {
+    const saved = new Set((await db.savedPrompts.toArray()).map((p) => p.content.trim()));
+    const result: PromptImportResult = { imported: [], skipped: [] };
+    const prompts: SavedPrompt[] = [];
+    const now = Date.now();
+
+    for (const file of files) {
+      const skip = (reason: PromptImportResult['skipped'][number]['reason']) =>
+        result.skipped.push({ fileName: file.name, reason });
+      if (!isPromptFileName(file.name)) {
+        skip('type');
+        continue;
+      }
+      if (file.size > PROMPT_FILE_MAX_BYTES) {
+        skip('size');
+        continue;
+      }
+      let text: string;
+      try {
+        text = await file.text();
+      } catch {
+        skip('read');
+        continue;
+      }
+      const parsed = parsePromptFile(file.name, text);
+      if (!parsed.ok) {
+        skip(parsed.reason);
+        continue;
+      }
+      // The same text twice, also in this import, is one prompt
+      if (saved.has(parsed.content)) {
+        skip('duplicate');
+        continue;
+      }
+      saved.add(parsed.content);
+      // One millisecond apart, so that the list (newest first) shows the files in their order
+      const createdAt = new Date(now - prompts.length);
+      prompts.push({
+        id: crypto.randomUUID(),
+        name: parsed.name,
+        content: parsed.content,
+        category: IMPORTED_PROMPT_CATEGORY,
+        createdAt,
+        updatedAt: createdAt,
+      });
+      result.imported.push(parsed.name);
+    }
+
+    if (prompts.length > 0) await db.savedPrompts.bulkAdd(prompts);
+    return result;
   }
 
   /**

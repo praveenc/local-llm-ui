@@ -72,7 +72,7 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 - `src/services/conversationService.ts` - Conversation CRUD. `addMessage(input, files)` writes the message and its file rows in one transaction; when the file write fails or the 500 MB cap is reached, it saves the message with the metadata only (`kept: false`), so the text is never lost. Delete and fork delete or copy the file rows
 - `src/services/kiroImport.ts` - Import a Kiro session as a conversation, and add the turns that were made in the terminal
 - `src/services/kiroSyncs.ts` - The sync of one chat with Kiro: `prepareKiroSend` (before each Kiro send, also with the section off, it asks the open route with `ifUpdatedAfter` and adds the new turns first) and the open check, queued per chat with `trackKiroSync`. A chat with no turn count gets one count-only recount on open
-- `src/services/promptsService.ts` - Saved prompts operations
+- `src/services/promptsService.ts` - Saved prompts operations. `importFiles(files)` reads Markdown and text files in the browser and saves them in one `bulkAdd` (category `imported`). The rules (file types, the 256 KB limit, front matter, one fenced block) are in `src/utils/promptImport.ts`. A file with the text of a saved prompt is skipped
 
 ## Component Structure
 
@@ -92,6 +92,8 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 - `useReplies.ts` - `useReply(id)` and `useReplyActivity()` read the reply store with `useSyncExternalStore` (the reply of the open chat, and the sidebar words "Replying…" and "Waiting for your answer"). The toast rules are in `src/utils/replyNotice.ts` (`REPLY_NOTICE_RULES`), and `src/services/replyNotices.ts` shows the toast (the **Open** action only for a chat that is not on screen)
 - `useConversation.ts`, `useConversations.ts` - Conversation state/CRUD
 - `useSavedPrompts.ts` - Saved prompts with Dexie reactive queries
+- `useSavedPromptMenu.ts` - The `/` menu of the message box (`src/components/chat/SavedPromptMenu.tsx`, a popover anchored on the chat input). The focus stays in the message box: it gets the arrow keys, Enter, Tab, and Escape before `PromptInputTextarea`, which skips a key that the menu used (`defaultPrevented`). The filter rules are in `src/utils/promptMenu.ts`
+- `src/components/chat/SavedPromptsButton.tsx` - The **Saved prompts** button of the chat input toolbar: a `cmdk` list with the same filter as the `/` menu, and **Manage prompts** (the Saved Prompts dialog). `ChatContainer` inserts a prompt after the text, and skips a prompt that the text already has. `promptsService.savePrompt` refuses a text that a saved prompt already has
 - `useKiroSessions.ts` - The Kiro sessions list (focus and 60 s refresh), import, and the sync of terminal turns on open (`syncKiroChatOnOpen`, only while the section is on and Kiro is signed in)
 - `useSessionOptions.ts` - The agent and options of the open chat: lists from the last snapshot, values from the conversation (`kiro.options`), the picks that no reply has applied yet (kept in the conversation as `kiroPicks`, so they survive a reload), and for a new chat the default agent from `preferences.kiroDefaultAgent`. `refreshLists()` asks for the default lists again for a chat with no Kiro session
 

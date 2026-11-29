@@ -28,7 +28,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 - **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. Import the servers that you already set up in other tools.
 - **Documents and images:** Attach images, PDFs, and text files to the models that can read them.
 - **Private by default:** Keep all chats in your browser (IndexedDB). No account is necessary.
-- **Your workflow:** Search and rename chats, save prompts, ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant.
+- **Your workflow:** Search and rename chats, save prompts and import them from Markdown or text files (type `/` in the chat input to use one), ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant.
 
 ## Installation
 

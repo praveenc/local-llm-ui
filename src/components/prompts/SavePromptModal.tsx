@@ -1,4 +1,4 @@
-import { Loader2 } from 'lucide-react';
+import { Info, Loader2 } from 'lucide-react';
 
 import type { FormEvent } from 'react';
 import { useRef, useState } from 'react';
@@ -22,6 +22,8 @@ interface SavePromptModalProps {
   onSave: (name: string, category: string) => Promise<void>;
   promptContent: string;
   existingCategories?: string[];
+  /** The name of the saved prompt with the same text: Save is off */
+  savedAs?: string;
 }
 
 export function SavePromptModal({
@@ -30,6 +32,7 @@ export function SavePromptModal({
   onSave,
   promptContent,
   existingCategories = [],
+  savedAs,
 }: SavePromptModalProps) {
   const [name, setName] = useState('');
   const [category, setCategory] = useState('');
@@ -128,6 +131,19 @@ export function SavePromptModal({
               )}
             </div>
 
+            {savedAs && (
+              <p
+                id="prompt-saved-as"
+                role="status"
+                className="flex items-start gap-2 rounded-md border bg-muted/50 p-3 text-sm"
+              >
+                <Info className="mt-0.5 size-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span>
+                  This text is already saved as <strong>{savedAs}</strong>.
+                </span>
+              </p>
+            )}
+
             <div className="space-y-2">
               <Label>Prompt Preview</Label>
               <div className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground max-h-[100px] overflow-auto whitespace-pre-wrap font-mono">
@@ -140,7 +156,11 @@ export function SavePromptModal({
             <Button type="button" variant="outline" onClick={handleClose} disabled={isSaving}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isSaving}>
+            <Button
+              type="submit"
+              disabled={isSaving || Boolean(savedAs)}
+              aria-describedby={savedAs ? 'prompt-saved-as' : undefined}
+            >
               {isSaving ? (
                 <span className="flex items-center gap-2">
                   <Loader2 className="h-4 w-4 animate-spin" />

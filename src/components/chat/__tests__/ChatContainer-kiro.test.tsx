@@ -83,8 +83,15 @@ describe('ChatContainer with Kiro', () => {
     expect(screen.queryByRole('button', { name: /MCP tools/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Inference settings' })).not.toBeInTheDocument();
 
+    // Saved prompts is the only right-side control: the toolbar keeps one row (#147)
+    expect(screen.getByRole('button', { name: 'Saved prompts' })).toBeInTheDocument();
+    const footer = screen.getByRole('button', { name: 'Submit' }).parentElement;
+    expect(footer).not.toHaveAttribute('data-crowded');
+
     await user.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(await screen.findByRole('menuitem', { name: 'Save as prompt' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('menuitem', { name: 'Save text as prompt' })
+    ).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Add photos or files/ })).not.toBeInTheDocument();
   });
 

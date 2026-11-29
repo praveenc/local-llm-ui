@@ -27,6 +27,10 @@ const prompts: SavedPrompt[] = [
 // The mocked hook reads this state, so a test can change the list (a delete) and rerender
 const state = vi.hoisted(() => ({ prompts: [] as SavedPrompt[] }));
 const deletePrompt = vi.hoisted(() => vi.fn());
+const importFiles = vi.hoisted(() => vi.fn());
+const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+
+vi.mock('sonner', () => ({ toast }));
 
 vi.mock('../../../hooks', () => ({
   useSavedPrompts: () => ({
@@ -37,12 +41,15 @@ vi.mock('../../../hooks', () => ({
 }));
 
 vi.mock('../../../services', () => ({
-  promptsService: { deletePrompt },
+  promptsService: { deletePrompt, importFiles },
 }));
 
 beforeEach(() => {
   state.prompts = prompts;
   deletePrompt.mockReset();
+  importFiles.mockReset();
+  toast.success.mockReset();
+  toast.error.mockReset();
 });
 
 const setup = (withInsert = true) => {
@@ -98,14 +105,15 @@ describe('ViewPromptsModal Insert action', () => {
 });
 
 describe('ViewPromptsModal empty state', () => {
-  it('tells you to save a prompt from the + menu, not with a bookmark button', () => {
+  it('names the ways to save a prompt and the Import button', () => {
     setup();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'no prompt has this' } });
     expect(screen.getByText('No saved prompts')).toBeInTheDocument();
     expect(
-      screen.getByText('Type a prompt in the chat input, click +, and then click Save as prompt.')
+      screen.getByText(
+        'Click the bookmark under one of your messages, or click + in the chat input and then Save as prompt. To add prompts from Markdown or text files, click Import.'
+      )
     ).toBeInTheDocument();
-    expect(screen.queryByText(/bookmark/i)).not.toBeInTheDocument();
   });
 });
 
@@ -335,5 +343,46 @@ describe('ViewPromptsModal at 390 px (#149)', () => {
         'pointer-coarse:size-11'
       );
     }
+  });
+});
+
+describe('ViewPromptsModal import', () => {
+  const pick = (files: File[]) =>
+    fireEvent.change(screen.getByLabelText('Import prompt files'), { target: { files } });
+
+  it('takes Markdown and text files and says what it imported and skipped', async () => {
+    importFiles.mockResolvedValue({
+      imported: ['Table reading'],
+      skipped: [{ fileName: 'photo.png', reason: 'type' }],
+    });
+    setup();
+    expect(screen.getByLabelText('Import prompt files')).toHaveAttribute(
+      'accept',
+      '.md,.markdown,.txt,text/markdown,text/plain'
+    );
+    expect(screen.getByRole('button', { name: 'Import' })).toBeEnabled();
+
+    const files = [new File(['x'], 'Table reading.md'), new File(['x'], 'photo.png')];
+    pick(files);
+    expect(importFiles).toHaveBeenCalledWith(files);
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith('Imported 1 prompt', {
+        description: 'Skipped photo.png (not a .md or .txt file).',
+      })
+    );
+  });
+
+  it('shows an error when no file became a prompt', async () => {
+    importFiles.mockResolvedValue({
+      imported: [],
+      skipped: [{ fileName: 'a.md', reason: 'duplicate' }],
+    });
+    setup();
+    pick([new File(['x'], 'a.md')]);
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('No prompts imported', {
+        description: 'Skipped a.md (already saved).',
+      })
+    );
   });
 });
