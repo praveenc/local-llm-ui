@@ -128,6 +128,21 @@ describe('PreferencesDialog providers', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Saved');
   });
 
+  it('offers Free models only for OpenRouter once its key is set, and saves it at once', () => {
+    renderDialog({});
+    expect(screen.queryByRole('switch', { name: /Free models only/ })).not.toBeInTheDocument();
+
+    cleanup();
+    localStorage.clear();
+    const { onSave } = renderDialog({ openrouterApiKey: 'or-key' });
+    const freeOnly = screen.getByRole('switch', { name: /Free models only/ });
+    expect(freeOnly).not.toBeChecked();
+    fireEvent.click(freeOnly);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ openrouterFreeOnly: true }));
+    expect(stored().openrouterFreeOnly).toBe(true);
+    expect(stored().openrouterApiKey).toBe('or-key');
+  });
+
   it('enables a provider once its key is added in its row', () => {
     const { onSave } = renderDialog({ preferredProvider: 'bedrock' });
     const groq = screen.getByRole('radio', { name: /Groq/ });

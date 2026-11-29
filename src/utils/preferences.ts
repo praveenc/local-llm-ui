@@ -29,6 +29,8 @@ export interface UserPreferences extends WebSearchPreferences {
   cerebrasApiKey?: string;
   anthropicApiKey?: string;
   openrouterApiKey?: string;
+  /** The model picker lists only OpenRouter's free models. Absent: all of its models. */
+  openrouterFreeOnly?: boolean;
   // Web search keys and provider order: see WebSearchPreferences
   // MCP Servers
   mcpServers?: MCPServersMap;

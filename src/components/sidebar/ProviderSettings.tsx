@@ -301,6 +301,12 @@ export function ProviderSettings({
                     </div>
                   )}
                   {thinkingRow(option)}
+                  {option.value === 'openrouter' && hasKey && (
+                    <OpenRouterFreeOnlyRow
+                      value={preferences.openrouterFreeOnly === true}
+                      onChange={(on) => onUpdate('openrouterFreeOnly', on)}
+                    />
+                  )}
                 </ProviderRow>
               );
             })}
@@ -597,6 +603,31 @@ function ProviderRow({ option, disabled, status, action, toggle, children }: Pro
         {toggle}
       </div>
       {children}
+    </div>
+  );
+}
+
+/**
+ * OpenRouter: list only the free models (an id that ends in `:free`, and the `openrouter/free`
+ * router). The switch filters the loaded list, so it applies at once.
+ */
+function OpenRouterFreeOnlyRow({
+  value,
+  onChange,
+}: {
+  value: boolean;
+  onChange: (on: boolean) => void;
+}) {
+  const id = 'provider-openrouter-free-only';
+  return (
+    <div className="flex items-center gap-3 border-t bg-muted/40 py-2 pl-10 pr-3">
+      <Label htmlFor={id} className="flex-1 text-xs font-normal">
+        Free models only
+        <span className="block text-muted-foreground">
+          The model picker shows only the models that OpenRouter offers at no cost.
+        </span>
+      </Label>
+      <Switch id={id} checked={value} onCheckedChange={onChange} />
     </div>
   );
 }

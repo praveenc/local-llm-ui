@@ -28,6 +28,7 @@ import {
   pickLocalModel,
 } from '../utils/modelSelection';
 import type { ModelRef, PendingModel } from '../utils/modelSelection';
+import { isOpenRouterFreeModel } from '../utils/openrouterModels';
 import {
   clearLastSelectedModel,
   loadLastSelectedModel,
@@ -203,21 +204,30 @@ function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }
     [requestModel]
   );
 
-  // On mount, and when a provider is turned on or off: a model of a provider that is off is
-  // dropped, and a new chat takes the default model again
+  // On mount, when a provider is turned on or off, and when the OpenRouter free-only switch
+  // changes: a model that is no longer listed is dropped, and a new chat takes the default model
+  // again. A paid OpenRouter model is dropped when free-only is on, so the next send is free.
   const enabledKey = enabledProviders.join(',');
-  const [seenEnabledKey, setSeenEnabledKey] = useState(enabledKey);
-  if (seenEnabledKey !== enabledKey) {
-    setSeenEnabledKey(enabledKey);
-    if (selectedModel && !enabledProviders.includes(selectedModel.provider)) {
+  const freeOnly = userPreferences.openrouterFreeOnly === true;
+  const modelListKey = `${enabledKey}|${freeOnly ? 'free' : 'all'}`;
+  const [seenModelListKey, setSeenModelListKey] = useState(modelListKey);
+  if (seenModelListKey !== modelListKey) {
+    setSeenModelListKey(modelListKey);
+    if (
+      selectedModel &&
+      (!enabledProviders.includes(selectedModel.provider) ||
+        (freeOnly &&
+          selectedModel.provider === 'openrouter' &&
+          !isOpenRouterFreeModel(selectedModel.id)))
+    ) {
       setSelectedModel(null);
     }
   }
   useEffect(() => {
-    const enabled = enabledKey.split(',') as Provider[];
+    const enabled = modelListKey.split('|')[0].split(',') as Provider[];
     // A chat that is open keeps its model: the pending default applies only to a new chat
     requestDefaultModel(effectivePreferredProvider(loadPreferences().preferredProvider, enabled));
-  }, [requestDefaultModel, enabledKey]);
+  }, [requestDefaultModel, modelListKey]);
 
   // The scheme drawn now: for 'system', the OS scheme, followed live. Apply it with the
   // color theme on mount and whenever either changes
