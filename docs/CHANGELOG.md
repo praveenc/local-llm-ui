@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added
 
-- **Free models only** for OpenRouter. Turn it on under OpenRouter in **Preferences → Providers**, after you add the key. The model picker then lists only OpenRouter's free models: the models whose id ends in `:free`, and **Free Models Router** (`openrouter/free`). The switch applies at once. When you turn it on, a paid OpenRouter model that is selected is dropped, so your next message does not cost money
+- **Free models only** for OpenRouter. Turn it on under OpenRouter in **Preferences → Providers**, after you add the key. The model picker then lists only OpenRouter's free models: the models whose id ends in `:free`, and **Free Models Router** (`openrouter/free`). The switch applies at once. When you turn it on, a paid OpenRouter model that is selected is dropped, so your next message does not cost money ([#167])
 - Choose the providers that the app uses. On the first start, the app shows **Choose your providers**, with Ollama and LM Studio on. Later, use the switch of each provider in **Preferences → Providers**. A provider that is off moves to **Turned off**. It is not in the model picker, the "Connect a model to start" list, or the **Default provider** list. The app does not ask it for models, and the server refuses its routes. The app keeps its API key and your default provider, so they apply again when you turn it on. The dev server stores the choice in `~/.local-llm-ui/providers.json`, so it applies in every browser on the computer. The file has no API keys. If you used an earlier version in this browser, all providers stay on and the app does not show the first-run screen ([#165])
 
 #### Changed
@@ -361,6 +361,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#167]: https://github.com/praveenc/local-llm-ui/pull/167
 [#166]: https://github.com/praveenc/local-llm-ui/pull/166
 [#165]: https://github.com/praveenc/local-llm-ui/pull/165
 [#162]: https://github.com/praveenc/local-llm-ui/pull/162
