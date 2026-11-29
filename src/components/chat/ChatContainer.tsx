@@ -618,28 +618,46 @@ const ChatContainer = ({
                                   void editAndResend(index, text);
                                 }}
                               />
-                            ) : onlyFiles ? null : message.role === 'user' ? (
+                            ) : onlyFiles ? null : showAvatar ? (
                               <div className="flex items-start justify-end gap-2">
+                                {content}
+                                <MessageAvatar initials={avatarInitials} className="mt-0.5" />
+                              </div>
+                            ) : (
+                              content
+                            )}
+                            {message.role === 'user' && !onlyFiles && editingId !== message.id && (
+                              <MessageActions
+                                className={cn(
+                                  // Under the bubble, at its right edge (left of the avatar). The
+                                  // row keeps its place, so nothing moves when it shows, and it
+                                  // takes half of the gap to the next message.
+                                  '-mt-1 -mb-4 justify-end gap-0.5 compact:mt-0 compact:-mb-2',
+                                  showAvatar && 'pr-9 compact:pr-8',
+                                  // Shown on hover and focus, so the transcript stays quiet; always on touch
+                                  'opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none'
+                                )}
+                              >
+                                <MessageAction
+                                  tooltip="Copy"
+                                  label="Copy message"
+                                  className="size-7"
+                                  onClick={() => handleCopy(getTextContent(message))}
+                                >
+                                  <Copy className="size-3.5" />
+                                </MessageAction>
                                 {canEditMessages && (
                                   <MessageAction
                                     tooltip="Edit"
                                     label="Edit message"
+                                    className="size-7"
                                     data-edit-message={message.id}
                                     onClick={() => setEditingId(message.id)}
-                                    // Beside the bubble, so it adds no height. Shown on hover and
-                                    // focus, so the transcript stays quiet; always on touch
-                                    className="mt-1 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 motion-reduce:transition-none"
                                   >
-                                    <Pencil className="size-4" />
+                                    <Pencil className="size-3.5" />
                                   </MessageAction>
                                 )}
-                                {content}
-                                {showAvatar && (
-                                  <MessageAvatar initials={avatarInitials} className="mt-0.5" />
-                                )}
-                              </div>
-                            ) : (
-                              content
+                              </MessageActions>
                             )}
                           </Message>
                           {message.role === 'assistant' && !!message.filesNotResent && (

@@ -82,9 +82,19 @@ afterEach(() => {
 });
 
 describe('Edit a message', () => {
-  it('offers Edit on each of your messages, not on replies', () => {
+  it('offers Copy and Edit under each of your messages, not on replies', () => {
     renderChat();
     expect(editButtons()).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: 'Copy message' })).toHaveLength(2);
+    // Below the text of the message: after it in the page
+    const question = screen.getByText('first question');
+    expect(
+      question.compareDocumentPosition(editButtons()[0]) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(
+      editButtons()[0].compareDocumentPosition(screen.getByText('first answer')) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
   });
 
   it('opens the text in place, says what Send deletes, and sends the new text', () => {
@@ -134,10 +144,11 @@ describe('Edit a message', () => {
     expect(editor()).not.toHaveAccessibleDescription();
   });
 
-  it('has no Edit in a Kiro chat, or while a reply runs', () => {
+  it('has no Edit in a Kiro chat, or while a reply runs, but keeps Copy', () => {
     chat.messages = [text('u1', 'user', 'hello'), text('a1', 'assistant', 'hi', 'kiro')];
     const { unmount } = renderChat();
     expect(editButtons()).toHaveLength(0);
+    expect(screen.getByRole('button', { name: 'Copy message' })).toBeInTheDocument();
     unmount();
 
     chat.messages = TWO_TURNS;
