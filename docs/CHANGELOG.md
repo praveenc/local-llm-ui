@@ -9,8 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-11
 
+#### Added
+
+- Choose the providers that the app uses. On the first start, the app shows **Choose your providers**, with Ollama and LM Studio on. Later, use the switch of each provider in **Preferences → Providers**. A provider that is off moves to **Turned off**. It is not in the model picker, the "Connect a model to start" list, or the **Default provider** list. The app does not ask it for models, and the server refuses its routes. The app keeps its API key and your default provider, so they apply again when you turn it on. The dev server stores the choice in `~/.local-llm-ui/providers.json`, so it applies in every browser on the computer. The file has no API keys. If you used an earlier version in this browser, all providers stay on and the app does not show the first-run screen ([#165])
+
 #### Changed
 
+- **Request failed** and **File error** now look like the other toasts, and they show right above the chat input. Before, they were a red box across the top of the chat, and the toasts covered them. Both have **Dismiss**, except the line for a file that the selected model cannot read. That line stays until you remove the file or change the model ([#165])
+- The instructions for coding agents are now in one file, `AGENTS.md` at the root of the repository. Claude Code reads it through `CLAUDE.md`, which imports it. Kiro, Codex, Cursor, and Copilot read it directly. It has the commands, the rules, and the checks to do before a change is done. The detailed architecture moved to `docs/ARCHITECTURE.md`. A test checks that each path, command, and SEC rule that `AGENTS.md` names exists. Before, `docs/CLAUDE.md` and `.kiro/steering/CLAUDE.md` were two copies that did not agree (#135) ([#166])
 - Text fields and selects show focus with a softer glow, at 15% instead of 50% of the theme's focus color. Their solid 1 px border in the focus color stays and gives the 3:1 contrast that a focus indicator needs ([#162])
 
 #### Fixed
@@ -354,6 +360,8 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#166]: https://github.com/praveenc/local-llm-ui/pull/166
+[#165]: https://github.com/praveenc/local-llm-ui/pull/165
 [#162]: https://github.com/praveenc/local-llm-ui/pull/162
 [#161]: https://github.com/praveenc/local-llm-ui/pull/161
 [#160]: https://github.com/praveenc/local-llm-ui/pull/160

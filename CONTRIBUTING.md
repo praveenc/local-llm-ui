@@ -63,6 +63,12 @@ local-llm-ui/
 └── server/             # Server-side code (disabled)
 ```
 
+### Coding Agents
+
+If you use a coding agent (Claude Code, Kiro, Codex, Cursor, Copilot, or another), it reads [AGENTS.md](AGENTS.md). That file has the commands, the rules, and the definition of done for this repository. `CLAUDE.md` only imports it. The architecture is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+Put your personal agent rules in `CLAUDE.local.md` or in your user-level agent config. Git ignores `CLAUDE.local.md`. Change `AGENTS.md` only for rules that apply to everyone.
+
 ## How to Contribute
 
 ### Types of Contributions

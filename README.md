@@ -80,6 +80,8 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 | Find and rename chats, save prompts, and change the theme and display. | [Your workspace](docs/workspace.md) |
 | Fix missing models, connection errors, MCP server errors, and other problems. | [Troubleshooting](docs/troubleshooting.md) |
 | Commands to build, lint, and test, and how the app works (the server proxies and their routes). | [Development](docs/development.md) |
+| How the code works: the provider services, the server proxies, the stored data, and the main hooks. | [Architecture](docs/ARCHITECTURE.md) |
+| Commands, rules, and the definition of done for coding agents and contributors. | [AGENTS.md](AGENTS.md) |
 
 To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
