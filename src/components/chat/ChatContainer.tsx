@@ -196,6 +196,8 @@ interface BedrockChatContainerProps {
   defaultProvider?: Provider;
   /** One line saying a model was picked automatically */
   autoSelectNote?: string;
+  /** The providers that are on; the first-run checklist lists only these */
+  enabledProviders?: readonly Provider[];
 }
 
 /** The file types that a model reads: from the model list, else from the provider table */
@@ -300,6 +302,7 @@ const ChatContainer = ({
   onOpenPreferences,
   defaultProvider,
   autoSelectNote,
+  enabledProviders,
 }: BedrockChatContainerProps) => {
   const [inputValue, setInputValue] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
@@ -714,6 +717,7 @@ const ChatContainer = ({
               providers={providers}
               isLoadingModels={isLoadingModels}
               onOpenPreferences={onOpenPreferences}
+              enabledProviders={enabledProviders}
             />
           )}
           <PromptInput
@@ -897,11 +901,13 @@ const EmptyHeader = ({
   providers,
   isLoadingModels,
   onOpenPreferences,
+  enabledProviders,
 }: {
   selectedModel: UnifiedModel | null;
   providers: ProviderModels[];
   isLoadingModels?: boolean;
   onOpenPreferences?: () => void;
+  enabledProviders?: readonly Provider[];
 }) =>
   selectedModel ? (
     <h2 className="mx-auto text-center text-2xl font-semibold text-foreground">
@@ -913,6 +919,7 @@ const EmptyHeader = ({
         providers={providers}
         isLoading={isLoadingModels}
         onOpenPreferences={onOpenPreferences}
+        enabledProviders={enabledProviders}
       />
     </div>
   );

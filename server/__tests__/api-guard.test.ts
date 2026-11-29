@@ -252,6 +252,9 @@ describe('the guard on real Vite servers', () => {
         ...process.env,
         API_GUARD_UPSTREAM: `http://127.0.0.1:${(upstream.address() as AddressInfo).port}`,
         API_GUARD_ROOT: root,
+        // A home with no ~/.local-llm-ui/providers.json: every provider is on (SEC-25), and the
+        // user's own choice cannot change the result
+        HOME: root,
       },
       stdio: ['pipe', 'pipe', 'pipe'],
     });

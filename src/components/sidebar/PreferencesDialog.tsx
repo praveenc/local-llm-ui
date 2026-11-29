@@ -16,6 +16,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { useKiroSignIn } from '../../hooks/useKiroSignIn';
 import { useKiroStatus } from '../../hooks/useKiroStatus';
+import { useEnabledProviders, useSaveProviderSelection } from '../../hooks/useProviderSelection';
 import { useResolvedVisualMode } from '../../hooks/useResolvedVisualMode';
 import { kiroDefaultProviderError } from '../../utils/kiroStatus';
 import type { KiroStatus } from '../../utils/kiroStatus';
@@ -27,7 +28,13 @@ import {
   savePreferences,
   validateInitials,
 } from '../../utils/preferences';
-import type { ContentDensity, UserPreferences, VisualMode } from '../../utils/preferences';
+import type {
+  ContentDensity,
+  Provider,
+  UserPreferences,
+  VisualMode,
+} from '../../utils/preferences';
+import { PROVIDER_SELECTION_MESSAGES, normalizeProviders } from '../../utils/providerSelection';
 import { WEB_SEARCH_KEY_FIELDS } from '../../utils/webSearch';
 import { ColorThemePicker } from './ColorThemePicker';
 import { MCPServerSettings } from './MCPServerSettings';
@@ -81,6 +88,32 @@ export function PreferencesDialog({
     refresh: refreshKiro,
     isRefreshing: isRefreshingKiro,
   } = useKiroStatus();
+  // The provider choice is a server setting (SEC-25): a switch saves it at once
+  const enabledProviders = useEnabledProviders();
+  const saveProviderSelection = useSaveProviderSelection();
+  const [isSavingProviders, setIsSavingProviders] = useState(false);
+  const handleToggleProvider = async (provider: Provider, on: boolean) => {
+    const next = normalizeProviders(
+      on ? [...enabledProviders, provider] : enabledProviders.filter((p) => p !== provider)
+    );
+    if (next.length === 0) {
+      setProviderError(PROVIDER_SELECTION_MESSAGES.empty);
+      setStatus('not-saved');
+      return;
+    }
+    setIsSavingProviders(true);
+    try {
+      await saveProviderSelection(next);
+      setProviderError('');
+      setStatus('saved');
+    } catch (error) {
+      const reason = error instanceof Error ? ` ${error.message}` : '';
+      setProviderError(`Not saved.${reason}`);
+      setStatus('not-saved');
+    } finally {
+      setIsSavingProviders(false);
+    }
+  };
   // Set when you pick Kiro while signed out: it becomes the default when the sign-in that the app
   // started works. A sign-in in a terminal (then Check again) never changes the default.
   const makeKiroDefault = useRef(false);
@@ -248,6 +281,9 @@ export function PreferencesDialog({
               <ProviderSettings
                 preferences={preferences}
                 onUpdate={updatePreference}
+                enabledProviders={enabledProviders}
+                onToggleProvider={(provider, on) => void handleToggleProvider(provider, on)}
+                isSavingProviders={isSavingProviders}
                 kiro={{
                   status: kiroStatus,
                   refresh: refreshKiro,

@@ -19,6 +19,16 @@ vi.mock('../../../hooks/useKiroStatus', () => ({
   useKiroStatus: () => kiro,
 }));
 
+// The provider choice (SEC-25): every provider on unless a test turns some off
+const providerChoice = vi.hoisted(() => ({
+  enabled: [] as string[],
+  save: vi.fn(),
+}));
+vi.mock('../../../hooks/useProviderSelection', () => ({
+  useEnabledProviders: () => providerChoice.enabled,
+  useSaveProviderSelection: () => providerChoice.save,
+}));
+
 const kiroUsage = vi.hoisted(() => ({ value: undefined as KiroUsage | null | undefined }));
 vi.mock('../../../hooks/useKiroUsage', () => ({
   useKiroUsage: () => kiroUsage.value,
@@ -71,6 +81,27 @@ const renderDialog = (stored: Record<string, unknown>) => {
 };
 
 const stored = () => JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}');
+
+const ALL_ON = [
+  'ollama',
+  'lmstudio',
+  'bedrock',
+  'kiro',
+  'anthropic',
+  'bedrock-mantle',
+  'cerebras',
+  'groq',
+  'openrouter',
+];
+
+beforeEach(() => {
+  providerChoice.enabled = [...ALL_ON];
+  providerChoice.save.mockReset();
+  providerChoice.save.mockImplementation(async (enabled: string[]) => {
+    providerChoice.enabled = enabled;
+    return { configured: true, enabled };
+  });
+});
 
 describe('PreferencesDialog providers', () => {
   beforeEach(() => {
@@ -1133,5 +1164,74 @@ describe('PreferencesDialog tabs at 390 px (#148)', () => {
       'Display',
     ]);
     tabs.forEach((tab) => expect(tab).toHaveClass('pointer-coarse:min-h-11'));
+  });
+});
+
+describe('PreferencesDialog provider switches (SEC-25)', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    kiro.status = { state: 'not-installed' };
+  });
+
+  it('leaves a provider that is off out of the Default provider list and shows it as off', () => {
+    providerChoice.enabled = ['ollama', 'anthropic'];
+    renderDialog({ anthropicApiKey: 'sk-ant', groqApiKey: 'gsk' });
+    const radios = within(screen.getByRole('radiogroup', { name: 'Default provider' }))
+      .getAllByRole('radio')
+      .map((radio) => radio.getAttribute('value'));
+    expect(radios).toEqual(['ollama', 'anthropic']);
+    const off = screen.getByRole('group', { name: 'Turned off' });
+    expect(within(off).getByText('Groq')).toBeInTheDocument();
+    expect(within(off).getByRole('switch', { name: 'Use Groq' })).not.toBeChecked();
+    // The key stays in the preferences
+    expect(stored().groqApiKey).toBe('gsk');
+  });
+
+  it('turns a provider off and saves the choice to the server', async () => {
+    const { rerender } = renderDialog({});
+    fireEvent.click(screen.getByRole('switch', { name: 'Use Amazon Bedrock' }));
+    await waitFor(() => expect(providerChoice.save).toHaveBeenCalledTimes(1));
+    expect(providerChoice.save.mock.calls[0][0]).not.toContain('bedrock');
+    rerender();
+    expect(screen.queryByRole('radio', { name: /Amazon Bedrock/ })).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('Saved'));
+  });
+
+  it('turns a provider on again', async () => {
+    providerChoice.enabled = ['ollama'];
+    const { rerender } = renderDialog({});
+    fireEvent.click(screen.getByRole('switch', { name: 'Use LM Studio' }));
+    await waitFor(() => expect(providerChoice.save).toHaveBeenCalledWith(['ollama', 'lmstudio']));
+    rerender();
+    expect(screen.getByRole('radio', { name: /LM Studio/ })).toBeInTheDocument();
+  });
+
+  it('does not let you turn off the last provider', () => {
+    providerChoice.enabled = ['ollama'];
+    renderDialog({});
+    expect(screen.getByRole('switch', { name: 'Use Ollama' })).toBeDisabled();
+  });
+
+  it('shows the default from the first provider that is on when the stored one is off', () => {
+    providerChoice.enabled = ['lmstudio', 'groq'];
+    renderDialog({ preferredProvider: 'anthropic', anthropicApiKey: 'sk-ant' });
+    expect(screen.getByRole('radio', { name: /LM Studio/ })).toBeChecked();
+    // The stored default is kept, so it comes back when Anthropic is on again
+    expect(stored().preferredProvider).toBe('anthropic');
+  });
+
+  it('says Not saved when the server refuses the choice', async () => {
+    providerChoice.save.mockRejectedValueOnce(new Error('Could not read or save the providers'));
+    renderDialog({});
+    fireEvent.click(screen.getByRole('switch', { name: 'Use Groq' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Not saved. Could not read or save the providers'
+    );
+  });
+
+  it('keeps a Kiro switch when Kiro is on but kiro-cli is missing', () => {
+    renderDialog({});
+    expect(screen.getByRole('switch', { name: 'Use Kiro' })).toBeChecked();
+    expect(screen.getByText('Kiro CLI not found')).toBeInTheDocument();
   });
 });

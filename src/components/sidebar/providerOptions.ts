@@ -91,6 +91,15 @@ export const MANTLE_REGIONS = [
   { label: 'South America (São Paulo)', value: 'sa-east-1' },
 ];
 
+const ALL_OPTIONS: readonly ProviderOption[] = [
+  ...NO_KEY_PROVIDERS,
+  KIRO_PROVIDER,
+  ...API_KEY_PROVIDERS,
+];
+
+/** The options of these providers, in the order given */
+export const providerOptions = (providers: readonly Provider[]): ProviderOption[] =>
+  providers.flatMap((provider) => ALL_OPTIONS.find((p) => p.value === provider) ?? []);
+
 export const providerLabel = (provider: Provider): string =>
-  [...NO_KEY_PROVIDERS, KIRO_PROVIDER, ...API_KEY_PROVIDERS].find((p) => p.value === provider)
-    ?.label ?? provider;
+  ALL_OPTIONS.find((p) => p.value === provider)?.label ?? provider;
