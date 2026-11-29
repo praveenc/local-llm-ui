@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { ProviderModels } from '../../../hooks/useAllModels';
@@ -131,6 +131,45 @@ describe('ModelSelectorButton', () => {
     expect(screen.getByText('Kiro · Not signed in')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Sign in to Kiro' }));
     expect(onOpenPreferences).toHaveBeenCalledTimes(1);
+  });
+
+  it('tags the free OpenRouter models once, and finds them by "free"', async () => {
+    const openrouter = (id: string, name: string) => ({
+      id,
+      name,
+      provider: 'openrouter' as const,
+      providerName: 'OpenRouter',
+    });
+    render(
+      <ModelSelectorButton
+        providers={[
+          {
+            provider: 'openrouter',
+            providerName: 'OpenRouter',
+            status: 'success',
+            models: [
+              openrouter('google/gemma-4-31b-it:free', 'Google: Gemma 4 31B (free)'),
+              openrouter('openrouter/free', 'Free Models Router'),
+              openrouter('google/gemma-4-31b-it', 'Google: Gemma 4 31B'),
+            ],
+          },
+        ]}
+        selectedModel={null}
+        onSelectModel={vi.fn()}
+      />
+    );
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const rows = screen.getAllByRole('option');
+    // The name loses its "(free)", the tag says it once, and the tooltip keeps the full name
+    expect(rows[0]).toHaveTextContent(/^Google: Gemma 4 31BFree$/);
+    expect(within(rows[0]).getByTitle('Google: Gemma 4 31B (free)')).toBeInTheDocument();
+    expect(rows[1]).toHaveTextContent(/^Free Models RouterFree$/);
+    expect(rows[2]).toHaveTextContent(/^Google: Gemma 4 31B$/);
+
+    fireEvent.change(screen.getByPlaceholderText('Search models...'), {
+      target: { value: 'free' },
+    });
+    await waitFor(() => expect(screen.getAllByRole('option')).toHaveLength(2));
   });
 
   it('shows a short label with the profile, and finds a model by a name with a dot', async () => {

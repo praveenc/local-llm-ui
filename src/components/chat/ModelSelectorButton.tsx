@@ -13,6 +13,7 @@ import { cn } from '@/lib/utils';
 import { formatCreditRate } from '@/utils/kiroModels';
 import { modelLabel } from '@/utils/modelLabel';
 import { currentProvider, currentProviderFirst } from '@/utils/modelOrder';
+import { isOpenRouterFreeModel, withoutFreeSuffix } from '@/utils/openrouterModels';
 import type { Provider } from '@/utils/preferences';
 import { isModelPickerShortcut, modelPickerShortcutLabel } from '@/utils/shortcuts';
 
@@ -154,6 +155,9 @@ export function ModelSelectorButton({
             <ModelSelectorGroup key={provider.provider} heading={groupHeading(provider)}>
               {provider.models.map((model) => {
                 const detail = modelDetail(model);
+                // OpenRouter's free models get one Free tag; their name loses its "(free)"
+                const free = model.provider === 'openrouter' && isOpenRouterFreeModel(model.id);
+                const label = modelLabel(model).label;
                 return (
                   <ModelSelectorItem
                     key={`${model.provider}-${model.id}`}
@@ -164,6 +168,7 @@ export function ModelSelectorButton({
                       modelLabel(model).label,
                       model.providerName,
                       model.family ?? '',
+                      free ? 'free' : '',
                     ]}
                     onSelect={() => handleSelect(model)}
                     className="cursor-pointer items-start"
@@ -173,9 +178,16 @@ export function ModelSelectorButton({
                       className="mt-0.5 h-4 w-4"
                     />
                     <div className="min-w-0 flex-1">
-                      <ModelSelectorName title={model.name}>
-                        {modelLabel(model).label}
-                      </ModelSelectorName>
+                      <div className="flex min-w-0 items-center gap-1.5">
+                        <ModelSelectorName title={model.name}>
+                          {free ? withoutFreeSuffix(label) : label}
+                        </ModelSelectorName>
+                        {free && (
+                          <span className="shrink-0 rounded border px-1.5 text-[11px] leading-4 text-muted-foreground">
+                            Free
+                          </span>
+                        )}
+                      </div>
                       {detail && <p className="text-xs text-muted-foreground">{detail}</p>}
                     </div>
                     {selectedModel?.id === model.id &&

@@ -14,3 +14,10 @@ export const OPENROUTER_FREE_ROUTER = 'openrouter/free';
 
 export const isOpenRouterFreeModel = (modelId: string): boolean =>
   modelId.endsWith(':free') || modelId === OPENROUTER_FREE_ROUTER;
+
+/**
+ * OpenRouter's name of a free model without its trailing "(free)": the model picker shows a
+ * **Free** tag instead, so the word is not there twice. A name that is only "(free)" stays.
+ */
+export const withoutFreeSuffix = (name: string): string =>
+  name.replace(/\s*\(free\)\s*$/i, '').trim() || name;
