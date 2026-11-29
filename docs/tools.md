@@ -1,0 +1,99 @@
+# Tools
+
+This guide tells you how to let the model search the web and use tools from MCP servers.
+
+[← Back to README](../README.md)
+
+## Web search
+
+The globe button in the chat input lets the model search the web. Web search and MCP tools work with all providers, also the local ones (Ollama and LM Studio), if the model supports tool calls. If Ollama reports that a model cannot use tools, the app sends no tools to it, and the globe and MCP buttons say **This model cannot use tools**.
+
+You need an API key for one or more of these providers:
+
+| Provider | Free plan | Credit card | Get a key |
+|---|---|---|---|
+| Brave Search | $5 credit each month, about 1,000 searches | Necessary | [api-dashboard.search.brave.com](https://api-dashboard.search.brave.com/app/keys) |
+| Exa | $10 credit each month, about 1,400 searches | Not necessary | [dashboard.exa.ai](https://dashboard.exa.ai/api-keys) |
+| Tavily | 1,000 searches each month | Not necessary | [app.tavily.com](https://app.tavily.com) |
+
+Free plans can change. Look at the pricing page of each provider for the current limits.
+
+1. Open **Preferences → Web Search**.
+2. Click **Add key** next to a provider and paste the key.
+3. Under **Primary provider**, select the provider that the app tries first.
+4. Keep **Use the next provider when one fails** on. If the primary provider has no quota, is rate limited, or does not respond, the app tries the next provider that has a key.
+
+![The Web Search tab of Preferences with keys for Brave Search and Exa, and Brave Search as the primary provider.](../.github/images/preferences-web-search.png)
+
+The globe button shows only when a provider has a key. Web search is then on in each new chat, and the button says **Search**. To turn web search off for one chat, click the button. The next new chat, or a chat that you open from the sidebar, starts with web search on again. To start each chat with web search off, turn off **Search the web by default** in **Preferences → Web Search**.
+
+Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
+
+The model decides how many searches it makes. For a wide question, it often splits the question into several searches, one for each part. To limit this, lower **Max Tool Steps** or ask for one search in your message.
+
+## Max tool steps
+
+With web search or MCP tools on, the model can call tools several times before it answers. Each model call is one step. The last step always writes the answer. Thus the model can use tools in one step less than the limit.
+
+The limit is 2 to 25 steps. The default is 10. If a reply stops before it gives an answer, increase the limit. The app keeps your value after a page reload.
+
+## MCP servers
+
+MCP servers give the model access to external tools. The app supports local servers (stdio) and remote servers (HTTP and SSE).
+
+To add a server:
+
+1. Open **Preferences → MCP Servers**.
+2. Click **Local** for a stdio server or **Remote** for an HTTP or SSE server. If you have no servers yet, the buttons are **Add Local Server** and **Add Remote Server**.
+3. Fill in the form. A new server opens with the cursor in **Name**. A local server needs these fields:
+   - **Command**: the program that starts the server. Type a program name that is on `PATH`, for example `npx`, `uvx`, or `github-mcp-server`. Or type a full path that starts with `/` or `~/`, for example `~/.local/bin/my-server`. A path that starts with `~/` is in your home folder. The app does not accept a relative path such as `./server` or `bin/server`.
+   - **Arguments**: one argument in each field, with no quotes. For `npx -y @modelcontextprotocol/server-filesystem ~/notes`, type `-y`, then `@modelcontextprotocol/server-filesystem`, then the full path of the folder. The app does not use a shell, so it does not remove quotes, and it does not expand `~` or `$HOME`. The grey text in an empty field is only an example. Type a value in each field, or remove the field: the app does not start a server with an empty argument.
+   - **Environment Variables**: one variable in each row. Type the full value, with no quotes and no `$VAR`. The value field is a password field, so the value does not show on screen.
+
+   A remote server needs a URL and, if necessary, headers. A field whose value starts and ends with a quote shows a warning, because the quotes go to the server as part of the value.
+
+![The MCP Servers tab of Preferences with a local server and the form of a remote HTTP server.](../.github/images/preferences-mcp-servers.png)
+
+The MCP button in the chat input shows the connected servers and their tools. A server that cannot start shows the reason, with the last lines of its error output.
+
+The app starts a local server to check it at these times only: when the page loads, when you close Preferences, and when you open the MCP popover. It does not start a server while you type in the form. To check one server, open it in **Preferences → MCP Servers** and click **Check** at the end of its form. The result shows under the button, for example **Connected · 7 tools**, or the error. **Check** also works for a server that is off.
+
+For safety, the app starts a local server with no shell. It blocks shell characters in arguments, blocks private network addresses for remote servers, and does not share your environment variables with servers. A local server can be any program, and it runs with your user rights on the computer that runs `npm run dev`. Add only servers that you trust. Anyone who can open the app can add a server and start it, so share the app only through a tunnel that asks for a sign-in. For more data, see [docs/SECURITY-LEARNINGS.md](SECURITY-LEARNINGS.md).
+
+### Import servers from other tools
+
+If you already set up MCP servers in other tools, you do not need to type them again. The **MCP Servers** tab reads the MCP config files of these tools, on the computer that runs `npm run dev`:
+
+| Tool | File |
+|---|---|
+| Kiro | `~/.kiro/settings/mcp.json` |
+| Pi | `~/.pi/agent/mcp.json` |
+| Claude Code | `~/.claude.json` (only the servers of the file's own `mcpServers` list, not the lists of single projects) |
+| Cursor | `~/.cursor/mcp.json` |
+| Claude Desktop | `~/.config/Claude/claude_desktop_config.json` on Linux, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS |
+| Gemini CLI | `~/.gemini/settings.json` |
+| Devin Desktop | `~/.config/devin/mcp_config.json` |
+| Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+
+To import servers:
+
+1. Open **Preferences → MCP Servers**. When the files have servers that are not in the app, the tab shows a line, for example "3 servers in Kiro and Pi are not in this app". If you have no servers yet, the line shows in the empty box.
+2. Click **Import**. The tab shows the servers, grouped by tool.
+3. Select the servers that you want, or click **Select all**. A server that two tools have, with the same command and arguments or the same URL, shows once, with the text "Found in Kiro and Pi".
+4. Click **Import N servers**. The app reads the values of the selected servers from the files and adds the servers to the tab.
+
+Some rows have no checkbox:
+
+- **Already added** means that the app has this server. A server that is off counts too.
+- **Cannot run** and a reason means that the app cannot start the server. For example, the command is a relative path, an argument has shell characters, or the command or an argument uses `${…}` or `$VAR`. The app does not expand them.
+
+A row can also show a note, for example "1 value uses ${…}. The app passes it as text. Type the real value after the import." This note is for an environment value, a URL, or a header that has `${…}`. Open the server after the import and type the real value.
+
+Some details to know:
+
+- Imported servers are off. Turn on the ones that you want. A server that is off in the other tool is imported off too.
+- If the name of a server is the same as the name of a server that the app has, the new name has the tool at the end, for example `github (Kiro)`.
+- A file that is larger than 4 MB, or that is not valid JSON, shows "too large" or "could not read" under its tool. The app does not import from it.
+- Click **Not now** to hide the line and its **Import** button. The line shows again when a new server shows up in the files. It then counts only the new servers, and **Import** lists all the servers, also the ones that you hid.
+
+The app reads only the files in the table. You cannot type a different path. Before you click **Import N servers**, the app does not send a value of a server to the browser: the list shows the command, the arguments without the values of flags like `--token`, the URL without its query, and only the names of environment variables and headers. After the import, the values are in your browser preferences, like the values of a server that you type. For safety information, see [docs/SECURITY-LEARNINGS.md](SECURITY-LEARNINGS.md).
