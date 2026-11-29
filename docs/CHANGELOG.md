@@ -9,10 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-11
 
+#### Changed
+
+- Text fields and selects show focus with a softer glow, at 15% instead of 50% of the theme's focus color. Their solid 1 px border in the focus color stays and gives the 3:1 contrast that a focus indicator needs ([#162])
+
 #### Fixed
 
-- The keyboard focus ring of buttons, inputs, text areas, selects, and the color theme picker is now solid. Before, it was drawn at half opacity, and in most themes it was below the 3:1 contrast that a focus indicator needs ([#160])
-- The chat input shows focus with a 2 px solid line in the theme's focus color. Before, it had a border at half opacity and a faint outer glow, below the 3:1 contrast that a focus indicator needs in all light themes and in Cosmic Night dark ([#161])
+- The keyboard focus ring of buttons and the color theme picker is now solid. Before, it was drawn at half opacity, and in most themes it was below the 3:1 contrast that a focus indicator needs ([#160])
+- The chat input shows focus with a solid 1 px line in the theme's focus color and a soft glow, the same as the other fields. Before, the line was at half opacity, below 3:1 in all light themes and in Cosmic Night dark ([#161], [#162])
 
 ## [1.5.0] - 2026-11-28
 
@@ -350,6 +354,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#162]: https://github.com/praveenc/local-llm-ui/pull/162
 [#161]: https://github.com/praveenc/local-llm-ui/pull/161
 [#160]: https://github.com/praveenc/local-llm-ui/pull/160
 [#158]: https://github.com/praveenc/local-llm-ui/pull/158

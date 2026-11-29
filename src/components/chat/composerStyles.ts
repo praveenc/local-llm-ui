@@ -7,13 +7,12 @@
 /**
  * The bordered card around the textarea and toolbar: a border and no shadow. Its fill is
  * halfway between the card and the page (--composer), so it does not glow on a light page.
- * On focus, InputGroup sets `border-ring` and `ring-ring`, and `ring-1` makes the ring 1 px:
- * 2 px of solid --ring in total, at 3:1 or more against the page in every theme. A faded colour
- * (`primary/50`, `primary/10`) was below 3:1.
+ * On focus it uses the focus style of InputGroup, the same as the other fields: a 1 px solid
+ * `border-ring` (3:1 or more against the page in every theme) and a soft 3 px halo of
+ * `ring-ring/15`. A faded border (`primary/50`) was below 3:1.
  */
 export const composerCard = [
   'rounded-2xl border-border bg-composer shadow-none dark:bg-composer',
-  'has-[[data-slot=input-group-control]:focus-visible]:ring-1',
 ].join(' ');
 
 /**
