@@ -293,7 +293,7 @@ export function ConversationList({
             <AlertTriangle className="h-4 w-4" />
             <span>Once deleted, this conversation cannot be restored.</span>
           </div>
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter>
             <Button variant="outline" onClick={handleCancelDelete}>
               Cancel
             </Button>

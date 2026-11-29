@@ -22,6 +22,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Fixed
 
+- The buttons at the bottom of the View prompt, Save Prompt, Delete prompt, and Delete conversation dialogs touched on a wide screen. They now have space between them. In the View prompt dialog, **Copy** shows its name and is on the left, and **Insert into chat** is the only filled button. The footer button of the View prompt and Saved Prompts dialogs is now **Done**, because the X button is already **Close** ([#172])
 - A saved prompt that you insert more than one time is not added again to the chat input. Before, each insert added the same text again ([#171])
 - You cannot save the same text as two prompts. The Save Prompt dialog names the saved prompt that has the text, and **Save** is off. Before, each save added a copy ([#171])
 
@@ -393,6 +394,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#172]: https://github.com/praveenc/local-llm-ui/pull/172
 [#171]: https://github.com/praveenc/local-llm-ui/pull/171
 [#169]: https://github.com/praveenc/local-llm-ui/pull/169
 [#168]: https://github.com/praveenc/local-llm-ui/pull/168
