@@ -86,6 +86,8 @@ The app keeps the keys in your browser, with your other preferences. Each key is
 
 For Anthropic, the model picker shows the models that your key can use, with Anthropic's names. The app gets this list from Anthropic. If the app cannot get the list, the picker shows Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, and Claude Haiku 5.5.
 
+For OpenRouter, you can show only its free models. Anybody with an OpenRouter key can use these models at no cost. In **Preferences → Providers**, turn on **Free models only** under OpenRouter. The switch shows after you add the key. The model picker then lists only the models whose id ends in `:free`, and **Free Models Router** (`openrouter/free`). The router picks a free model for each request. The change applies at once. If the selected model is a paid OpenRouter model, the app drops it and selects the default model, so your next message is free. Free models have lower rate limits. See the [OpenRouter free models](https://openrouter.ai/models?max_price=0).
+
 ## Turn providers on and off
 
 The app uses only the providers that you turn on. A provider that is off is not in the model picker, the "Connect a model to start" checklist, or the **Default provider** list. The app does not ask it for models, and the server refuses its routes.
