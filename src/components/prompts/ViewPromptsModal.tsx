@@ -1,4 +1,5 @@
-import { AlertTriangle, CornerDownLeft, Eye, Search, Trash2 } from 'lucide-react';
+import { AlertTriangle, CornerDownLeft, Eye, Loader2, Search, Trash2, Upload } from 'lucide-react';
+import { toast } from 'sonner';
 
 import { useMemo, useRef, useState } from 'react';
 
@@ -41,6 +42,7 @@ import { cn } from '@/lib/utils';
 import type { SavedPrompt } from '../../db';
 import { useSavedPrompts } from '../../hooks';
 import { promptsService } from '../../services';
+import { PROMPT_FILE_ACCEPT, promptImportSummary } from '../../utils/promptImport';
 import { CopyToClipboard } from '../shared';
 import { ViewPromptDetailModal } from './ViewPromptDetailModal';
 
@@ -103,6 +105,32 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
   const goToPage = (next: number) => {
     setCurrentPage(Math.min(Math.max(1, next), totalPages));
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
+  };
+
+  // Import: the file dialog of the browser; the files are read in the browser
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const handleImportFiles = async (files: File[]) => {
+    if (files.length === 0) return;
+    setIsImporting(true);
+    try {
+      const result = await promptsService.importFiles(files);
+      const { title, description } = promptImportSummary(result);
+      if (result.imported.length > 0) {
+        // The new prompts are at the top of the list
+        setSearchText('');
+        setSelectedCategory('all');
+        setCurrentPage(1);
+        toast.success(title, { description });
+      } else {
+        toast.error(title, { description });
+      }
+    } catch (err) {
+      console.error('Failed to import prompts:', err);
+      toast.error('No prompts imported', { description: 'Cannot save the prompts.' });
+    } finally {
+      setIsImporting(false);
+    }
   };
 
   const handleViewPrompt = (prompt: SavedPrompt) => {
@@ -182,6 +210,34 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
                   ))}
                 </SelectContent>
               </Select>
+              <Button
+                variant="outline"
+                className="sm:ml-auto"
+                disabled={isImporting}
+                onClick={() => fileInputRef.current?.click()}
+              >
+                {isImporting ? (
+                  <Loader2 className="size-4 animate-spin" aria-hidden />
+                ) : (
+                  <Upload className="size-4" aria-hidden />
+                )}
+                Import
+              </Button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept={PROMPT_FILE_ACCEPT}
+                aria-label="Import prompt files"
+                className="hidden"
+                tabIndex={-1}
+                onChange={(event) => {
+                  const files = Array.from(event.target.files ?? []);
+                  // The same files can be picked again
+                  event.target.value = '';
+                  void handleImportFiles(files);
+                }}
+              />
             </div>
 
             {/* Prompts Table */}
@@ -204,7 +260,9 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
                         <div className="flex flex-col items-center gap-2">
                           <p className="font-medium">No saved prompts</p>
                           <p className="text-sm text-muted-foreground">
-                            Type a prompt in the chat input, click +, and then click Save as prompt.
+                            Click the bookmark under one of your messages, or click + in the chat
+                            input and then Save as prompt. To add prompts from Markdown or text
+                            files, click Import.
                           </p>
                         </div>
                       </TableCell>
@@ -329,7 +387,10 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
             )}
           </div>
 
-          <DialogFooter>
+          <DialogFooter className="gap-2 sm:items-center">
+            <p className="text-xs text-muted-foreground sm:mr-auto">
+              Tip: type / at the start of the message box to use a saved prompt.
+            </p>
             <Button variant="outline" onClick={handleClose}>
               Close
             </Button>

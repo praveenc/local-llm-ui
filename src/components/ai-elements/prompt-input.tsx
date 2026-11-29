@@ -850,6 +850,7 @@ export type PromptInputTextareaProps = ComponentProps<typeof InputGroupTextarea>
 
 export const PromptInputTextarea = ({
   onChange,
+  onKeyDown,
   className,
   placeholder = 'What would you like to know?',
   ...props
@@ -859,6 +860,9 @@ export const PromptInputTextarea = ({
   const [isComposing, setIsComposing] = useState(false);
 
   const handleKeyDown: KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
+    // The app's handler goes first; a key that it uses (as Enter in a menu) does not send
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
     if (e.key === 'Enter') {
       if (isComposing || e.nativeEvent.isComposing) {
         return;

@@ -33,17 +33,45 @@ An empty title is not saved. A rename does not move the chat to a different date
 
 ## Saved prompts
 
-To save a prompt:
+To save a prompt, do one of these steps:
 
-1. Type the prompt in the chat input.
-2. Click **+** in the chat input, then click **Save as prompt**.
-3. Give the prompt a name and, if you want, a category. Click **Save**.
+- Type the prompt in the chat input. Click **+** in the chat input, then click **Save text as prompt**.
+- Put the pointer on one of your messages, and click the bookmark icon (**Save as prompt**) under it.
 
-To use a saved prompt:
+Then give the prompt a name and, if you want, a category. Click **Save**. You can save a text one time only: if a saved prompt has the same text, the dialog gives its name and **Save** is off.
 
-1. Click **Saved Prompts** in the sidebar.
+To use a saved prompt from the chat input:
+
+1. Type `/` at the start of the empty message box. A list of your saved prompts opens above the chat input.
+2. To filter the list, type more of the prompt's name or category after the `/`. The list closes when no prompt matches, so a message that starts with `/` (for example a path) does not change.
+3. Push the Up and Down arrow keys to select a prompt, then push Enter or Tab. You can also click the prompt. The prompt text goes into the message box, in place of the `/` text. Edit it if necessary, then send it.
+
+Push Esc to close the list and keep your text. The list opens again after you delete the `/`.
+
+To use a saved prompt from the toolbar:
+
+1. Click the **Saved prompts** button (the bookmarks icon) in the chat input toolbar, next to the web search and MCP buttons.
+2. Type in **Search prompts** to filter the list by name or category.
+3. Click a prompt. The prompt text goes into the chat input. If the chat input already has text, the prompt goes after it. If the chat input already has the prompt, it is not added again.
+
+Click **Manage prompts** at the bottom of the list to open the Saved Prompts dialog.
+
+To use a saved prompt from the Saved Prompts dialog:
+
+1. Click **Saved Prompts** in the sidebar, or click **Manage prompts** in the list of the **Saved prompts** button.
 2. Find the prompt. You can search by name or content, and filter by category. The list shows 10 prompts on each page. To go to a different page, click **Previous**, **Next**, or a page number below the list. You can also push Tab to go to these buttons, and push Enter or Space.
 3. Click the **Insert into chat** button in the row. The prompt text goes into the chat input. If the chat input already has text, the prompt goes after it.
+
+To import prompts from files:
+
+1. In the Saved Prompts dialog, click **Import**.
+2. Select one or more Markdown (`.md`, `.markdown`) or text (`.txt`) files. Each file becomes one prompt in the `imported` category.
+   - The name is the `title` in the file's front matter (the `---` lines at the top, as Obsidian writes them), or else the file name without its extension.
+   - The front matter is not part of the prompt.
+   - If the whole file is one fenced code block, the prompt is the text in the block.
+3. A message tells you how many prompts the app imported. It names each file that it skipped, and the reason: a file of another type, a file larger than 256 KB, a file with no text, or a file with the same text as a saved prompt.
+
+The files stay in your browser. The app does not send them to the server.
 
 ## Themes and display
 

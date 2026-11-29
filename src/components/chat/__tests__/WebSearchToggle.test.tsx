@@ -46,11 +46,12 @@ describe('WebSearchToggle', () => {
     expect(screen.getByRole('button', { name: 'Web search' })).toBeDisabled();
   });
 
-  it('says Search in words when it is on, and shows only the icon when it is off', () => {
+  it('shows only the icon, on and off, as the MCP button', () => {
     const { rerender } = render(<WebSearchToggle enabled onToggle={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Web search' })).toHaveTextContent('Search');
+    // The text is the hidden name only: no "Search" chip
+    expect(screen.getByRole('button', { name: 'Web search' })).toHaveTextContent(/^$/);
     rerender(<WebSearchToggle enabled={false} onToggle={vi.fn()} />);
-    expect(screen.getByRole('button', { name: 'Web search' })).not.toHaveTextContent('Search');
+    expect(screen.getByRole('button', { name: 'Web search' })).toHaveTextContent(/^$/);
   });
 
   it('reports its state to assistive technology', () => {

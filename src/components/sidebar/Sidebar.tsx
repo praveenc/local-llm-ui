@@ -1,4 +1,4 @@
-import { FileText, Plus, Settings } from 'lucide-react';
+import { BookMarked, Plus, Settings } from 'lucide-react';
 
 import { useCallback, useEffect, useState } from 'react';
 
@@ -94,7 +94,7 @@ export function Sidebar({
           className="w-full justify-start gap-2 h-9 compact:h-8"
           onClick={() => setPromptsOpen(true)}
         >
-          <FileText className="h-4 w-4" />
+          <BookMarked className="h-4 w-4" />
           Saved Prompts
         </Button>
         <Button

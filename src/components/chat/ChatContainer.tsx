@@ -28,6 +28,8 @@ import { cn } from '@/lib/utils';
 import type { MessageUsage, Provider } from '../../db/types';
 import type { ProviderModels, UnifiedModel } from '../../hooks/useAllModels';
 import { useBedrockChat } from '../../hooks/useBedrockChat';
+import { useSavedPromptMenu } from '../../hooks/useSavedPromptMenu';
+import { useSavedPrompts } from '../../hooks/useSavedPrompts';
 import { useSessionOptions } from '../../hooks/useSessionOptions';
 import type { FilePart, ToolCallPart, UIMessage } from '../../types/ai-messages';
 import {
@@ -95,6 +97,7 @@ import {
 } from '../ai-elements/prompt-input';
 import { WorkRow } from '../ai-elements/work-row';
 import { FittedContainer } from '../layout';
+import { ViewPromptsModal } from '../prompts/ViewPromptsModal';
 import { ChatErrorAlert } from './ChatErrorAlert';
 import { ChatNotice, ChatNoticeStack, ChatNoticeText } from './ChatNotice';
 import { ContextIndicator } from './ContextIndicator';
@@ -106,6 +109,8 @@ import { ProviderChecklist } from './ProviderChecklist';
 import { QuoteRespondDialog } from './QuoteRespondDialog';
 import { type QuoteSelection, QuoteSelectionButton } from './QuoteSelectionButton';
 import { SavePromptDialog } from './SavePromptDialog';
+import { SavedPromptMenu } from './SavedPromptMenu';
+import { SavedPromptsButton } from './SavedPromptsButton';
 import { SessionAgentPicker } from './SessionAgentPicker';
 import { SessionOptionsMenu } from './SessionOptionsMenu';
 import { StreamStatusAnnouncer } from './StreamStatusAnnouncer';
@@ -402,7 +407,9 @@ const ChatContainer = ({
     observer.observe(el);
     return () => observer.disconnect();
   }, [isEmpty]);
-  const [savePromptOpen, setSavePromptOpen] = useState(false);
+  // The text that the Save Prompt dialog saves: the chat input's, or a message's
+  const [promptToSave, setPromptToSave] = useState<string | null>(null);
+  const [promptLibraryOpen, setPromptLibraryOpen] = useState(false);
 
   // Get context limits for current model. Kiro reports a percentage instead.
   const contextLimits =
@@ -414,9 +421,10 @@ const ChatContainer = ({
   // The right-side controls before the send button, in 44 px units (a chip with a name counts
   // two). More than two do not fit next to +, the model, and Thinking in a 390 px window.
   const rightControls =
+    1 + // Saved prompts
     (agentOption ? 2 : 0) +
     (otherOptions.length > 0 ? 1 : 0) +
-    (webSearch?.available && !isKiro ? 2 : 0) +
+    (webSearch?.available && !isKiro ? 1 : 0) +
     (isKiro ? 0 : 2) +
     (showContext ? 1 : 0);
   const narrowTwoRows = rightControls > 2;
@@ -445,18 +453,38 @@ const ChatContainer = ({
     };
   }, [onClearHistoryRef, clearMessages]);
 
+  // A saved prompt from the toolbar button or the Saved Prompts dialog goes after the text in
+  // the chat input. A prompt that the chat input already has is not added again.
+  const insertPromptText = useCallback((text: string) => {
+    setInputValue((prev) => {
+      if (!prev.trim()) return text;
+      if (prev.includes(text.trim())) return prev;
+      return `${prev.trimEnd()}\n\n${text}`;
+    });
+    // Wait for the modal to close before moving focus
+    setTimeout(() => promptTextareaRef.current?.focus(), 0);
+  }, []);
+
   // Let the sidebar put a saved prompt into the chat input
   useEffect(() => {
     if (!onInsertPromptRef) return;
-    onInsertPromptRef.current = (text: string) => {
-      setInputValue((prev) => (prev.trim() ? `${prev.trimEnd()}\n\n${text}` : text));
-      // Wait for the modal to close before moving focus
-      setTimeout(() => promptTextareaRef.current?.focus(), 0);
-    };
+    onInsertPromptRef.current = insertPromptText;
     return () => {
       onInsertPromptRef.current = null;
     };
-  }, [onInsertPromptRef]);
+  }, [onInsertPromptRef, insertPromptText]);
+
+  // "/" at the start of the message box opens the saved-prompt menu; a prompt takes the place
+  // of the "/" text
+  const { prompts: savedPrompts } = useSavedPrompts();
+  const promptMenu = useSavedPromptMenu({
+    value: inputValue,
+    prompts: savedPrompts,
+    onPick: (prompt) => {
+      setInputValue(prompt.content);
+      promptTextareaRef.current?.focus();
+    },
+  });
 
   const handleSubmit = async (message: {
     text: string;
@@ -646,6 +674,13 @@ const ChatContainer = ({
                                 >
                                   <Copy className="size-3.5" />
                                 </MessageAction>
+                                <MessageAction
+                                  tooltip="Save as prompt"
+                                  className="size-7"
+                                  onClick={() => setPromptToSave(getTextContent(message))}
+                                >
+                                  <BookmarkPlus className="size-3.5" />
+                                </MessageAction>
                                 {canEditMessages && (
                                   <MessageAction
                                     tooltip="Edit"
@@ -802,165 +837,185 @@ const ChatContainer = ({
               </ChatNotice>
             )}
           </ChatNoticeStack>
-          <PromptInput
-            onSubmit={handleSubmit}
-            onError={handleFileError}
-            // The file dialog shows the types that the model reads; a drop or a paste of
-            // another type is refused with the reason in words (D-B)
-            accept={acceptList(accepts) || undefined}
-            multiple
-            checkFiles={(incoming, current) => checkComposerFiles(selectedModel, incoming, current)}
-            className="@container w-full max-w-3xl mx-auto"
-            inputGroupClassName={composerCard}
-          >
-            <BlockedFilesWatch model={selectedModel} onChange={handleBlockedFiles} />
-            <PromptInputHeader className="px-3 pb-0 pt-3 empty:hidden">
-              <PromptInputAttachments className="p-0">
-                {(attachment) => (
-                  <PromptInputAttachment
-                    data={attachment}
-                    className="rounded-lg bg-muted/60 font-normal"
-                  />
-                )}
-              </PromptInputAttachments>
-            </PromptInputHeader>
-            <PromptInputTextarea
-              ref={promptTextareaRef}
-              value={inputValue}
-              onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
-                setInputValue(e.target.value)
-              }
-              placeholder={
-                selectedModel ? 'What would you like to know?' : 'Select a model to start chatting'
-              }
-              disabled={composerDisabled}
-              aria-label="Message"
-              aria-keyshortcuts="/"
-              title="Message (press / to focus)"
-              className={cn(
-                composerTextarea,
-                isEmpty ? composerTextareaEmpty : composerTextareaBottom
-              )}
-            />
-            <PromptInputFooter
-              data-crowded={narrowTwoRows || undefined}
-              className={cn(
-                'gap-y-1 px-3 pb-3 pt-1',
-                // A narrow chat input (below 448 px) keeps one row and lets the model label
-                // shrink; with more controls than fit, the right group takes a second row and
-                // the send button stays on the first (#147)
-                narrowTwoRows && '@max-md:flex-wrap'
-              )}
-            >
-              <PromptInputTools className="min-w-0 shrink gap-1">
-                <PromptInputActionMenu modal={false}>
-                  <PromptInputActionMenuTrigger
-                    className={composerIconButton}
-                    // A model that takes no file: the menu holds only Save as prompt
-                    aria-label={takesFiles ? 'Add photos or files' : 'More actions'}
-                  />
-                  <PromptInputActionMenuContent>
-                    {takesFiles && <PromptInputActionAddAttachments label="Add photos or files" />}
-                    <PromptInputActionMenuItem
-                      disabled={isLoading || !inputValue.trim()}
-                      onSelect={() => setSavePromptOpen(true)}
-                    >
-                      <BookmarkPlus className="mr-2 size-4" aria-hidden />
-                      Save as prompt
-                    </PromptInputActionMenuItem>
-                  </PromptInputActionMenuContent>
-                </PromptInputActionMenu>
-                <ModelSelectorButton
-                  providers={providers}
-                  selectedModel={selectedModel}
-                  onSelectModel={onSelectModel}
-                  isLoading={isLoadingModels}
-                  disabled={isLoading}
-                  onOpenPreferences={onOpenPreferences}
-                  defaultProvider={defaultProvider}
-                  open={pickerOpen}
-                  onOpenChange={setPickerOpen}
+          <SavedPromptMenu menu={promptMenu}>
+            <div className="w-full">
+              <PromptInput
+                onSubmit={handleSubmit}
+                onError={handleFileError}
+                // The file dialog shows the types that the model reads; a drop or a paste of
+                // another type is refused with the reason in words (D-B)
+                accept={acceptList(accepts) || undefined}
+                multiple
+                checkFiles={(incoming, current) =>
+                  checkComposerFiles(selectedModel, incoming, current)
+                }
+                className="@container w-full max-w-3xl mx-auto"
+                inputGroupClassName={composerCard}
+              >
+                <BlockedFilesWatch model={selectedModel} onChange={handleBlockedFiles} />
+                <PromptInputHeader className="px-3 pb-0 pt-3 empty:hidden">
+                  <PromptInputAttachments className="p-0">
+                    {(attachment) => (
+                      <PromptInputAttachment
+                        data={attachment}
+                        className="rounded-lg bg-muted/60 font-normal"
+                      />
+                    )}
+                  </PromptInputAttachments>
+                </PromptInputHeader>
+                <PromptInputTextarea
+                  ref={promptTextareaRef}
+                  value={inputValue}
+                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                    setInputValue(e.target.value)
+                  }
+                  onKeyDown={promptMenu.onKeyDown}
+                  {...promptMenu.inputProps}
+                  placeholder={
+                    selectedModel
+                      ? 'What would you like to know?'
+                      : 'Select a model to start chatting'
+                  }
+                  disabled={composerDisabled}
+                  aria-label="Message"
+                  aria-keyshortcuts="/"
+                  title="Message (press / to focus)"
+                  className={cn(
+                    composerTextarea,
+                    isEmpty ? composerTextareaEmpty : composerTextareaBottom
+                  )}
                 />
-                {selectedModel &&
-                  supportsThinkingEffort(
-                    selectedModel.provider,
-                    selectedModel.id,
-                    selectedModel.supportsThinking
-                  ) && (
-                    <ThinkingEffortSelector
-                      value={thinkingEffort}
-                      onChange={setThinkingEffort}
+                <PromptInputFooter
+                  data-crowded={narrowTwoRows || undefined}
+                  className={cn(
+                    'gap-y-1 px-3 pb-3 pt-1',
+                    // A narrow chat input (below 448 px) keeps one row and lets the model label
+                    // shrink; with more controls than fit, the right group takes a second row and
+                    // the send button stays on the first (#147)
+                    narrowTwoRows && '@max-md:flex-wrap'
+                  )}
+                >
+                  <PromptInputTools className="min-w-0 shrink gap-1">
+                    <PromptInputActionMenu modal={false}>
+                      <PromptInputActionMenuTrigger
+                        className={composerIconButton}
+                        // A model that takes no file: the menu holds only Save text as prompt
+                        aria-label={takesFiles ? 'Add photos or files' : 'More actions'}
+                      />
+                      <PromptInputActionMenuContent>
+                        {takesFiles && (
+                          <PromptInputActionAddAttachments label="Add photos or files" />
+                        )}
+                        <PromptInputActionMenuItem
+                          disabled={isLoading || !inputValue.trim()}
+                          onSelect={() => setPromptToSave(inputValue)}
+                        >
+                          <BookmarkPlus className="mr-2 size-4" aria-hidden />
+                          Save text as prompt
+                        </PromptInputActionMenuItem>
+                      </PromptInputActionMenuContent>
+                    </PromptInputActionMenu>
+                    <ModelSelectorButton
+                      providers={providers}
+                      selectedModel={selectedModel}
+                      onSelectModel={onSelectModel}
+                      isLoading={isLoadingModels}
                       disabled={isLoading}
-                      options={thinkingEffortOptions(
+                      onOpenPreferences={onOpenPreferences}
+                      defaultProvider={defaultProvider}
+                      open={pickerOpen}
+                      onOpenChange={setPickerOpen}
+                    />
+                    {selectedModel &&
+                      supportsThinkingEffort(
                         selectedModel.provider,
                         selectedModel.id,
-                        selectedModel.kiro
+                        selectedModel.supportsThinking
+                      ) && (
+                        <ThinkingEffortSelector
+                          value={thinkingEffort}
+                          onChange={setThinkingEffort}
+                          disabled={isLoading}
+                          options={thinkingEffortOptions(
+                            selectedModel.provider,
+                            selectedModel.id,
+                            selectedModel.kiro
+                          )}
+                        />
                       )}
-                    />
-                  )}
-              </PromptInputTools>
-              <PromptInputTools
-                className={cn(
-                  'ml-auto shrink-0 gap-1',
-                  narrowTwoRows && '@max-md:order-2 @max-md:basis-full @max-md:justify-end'
-                )}
-              >
-                {agentOption && (
-                  <SessionAgentPicker
-                    option={agentOption}
-                    onChange={(value) => pickSessionOption(agentOption.id, value)}
-                    disabled={isLoading}
-                    onOpen={refreshSessionLists}
-                  />
-                )}
-                {otherOptions.length > 0 && (
-                  <SessionOptionsMenu
-                    options={otherOptions}
-                    onChange={pickSessionOption}
-                    disabled={isLoading}
-                  />
-                )}
-                {webSearch?.available && !isKiro && (
-                  <WebSearchToggle
-                    enabled={webSearch.on}
-                    onToggle={() => onToggleWebSearch?.()}
-                    disabled={isLoading}
-                    toolsSupported={toolsSupported}
-                    providerLabel={webSearchProviderLabel}
-                  />
-                )}
-                {!isKiro && (
-                  <>
-                    <MCPToolsIndicator disabled={isLoading} toolsSupported={toolsSupported} />
-                    <InferenceSettings
-                      maxTokens={maxTokens}
-                      setMaxTokens={setMaxTokens}
-                      maxToolSteps={maxToolSteps}
-                      setMaxToolSteps={setMaxToolSteps}
+                  </PromptInputTools>
+                  <PromptInputTools
+                    className={cn(
+                      'ml-auto shrink-0 gap-1',
+                      narrowTwoRows && '@max-md:order-2 @max-md:basis-full @max-md:justify-end'
+                    )}
+                  >
+                    <SavedPromptsButton
+                      prompts={savedPrompts}
+                      onPick={(prompt) => insertPromptText(prompt.content)}
+                      onManage={() => setPromptLibraryOpen(true)}
                       disabled={isLoading}
                     />
-                  </>
-                )}
-                {showContext && !isKiro && <span aria-hidden className="mx-1 h-5 w-px bg-border" />}
-                {showContext && (
-                  <ContextIndicator
-                    usage={chatUsage}
-                    maxTokens={contextLimits?.contextWindow}
-                    kiro={isKiro}
-                    noModel={!selectedModel}
+                    {agentOption && (
+                      <SessionAgentPicker
+                        option={agentOption}
+                        onChange={(value) => pickSessionOption(agentOption.id, value)}
+                        disabled={isLoading}
+                        onOpen={refreshSessionLists}
+                      />
+                    )}
+                    {otherOptions.length > 0 && (
+                      <SessionOptionsMenu
+                        options={otherOptions}
+                        onChange={pickSessionOption}
+                        disabled={isLoading}
+                      />
+                    )}
+                    {webSearch?.available && !isKiro && (
+                      <WebSearchToggle
+                        enabled={webSearch.on}
+                        onToggle={() => onToggleWebSearch?.()}
+                        disabled={isLoading}
+                        toolsSupported={toolsSupported}
+                        providerLabel={webSearchProviderLabel}
+                      />
+                    )}
+                    {!isKiro && (
+                      <>
+                        <MCPToolsIndicator disabled={isLoading} toolsSupported={toolsSupported} />
+                        <InferenceSettings
+                          maxTokens={maxTokens}
+                          setMaxTokens={setMaxTokens}
+                          maxToolSteps={maxToolSteps}
+                          setMaxToolSteps={setMaxToolSteps}
+                          disabled={isLoading}
+                        />
+                      </>
+                    )}
+                    {showContext && !isKiro && (
+                      <span aria-hidden className="mx-1 h-5 w-px bg-border" />
+                    )}
+                    {showContext && (
+                      <ContextIndicator
+                        usage={chatUsage}
+                        maxTokens={contextLimits?.contextWindow}
+                        kiro={isKiro}
+                        noModel={!selectedModel}
+                      />
+                    )}
+                  </PromptInputTools>
+                  <PromptInputSubmitWithAttachments
+                    inputValue={inputValue}
+                    selectedModel={selectedModel}
+                    blocked={blockedFiles.length > 0}
+                    isLoading={isLoading}
+                    stopGeneration={stopGeneration}
+                    className={cn('shrink-0', narrowTwoRows && '@max-md:order-1 @max-md:ml-auto')}
                   />
-                )}
-              </PromptInputTools>
-              <PromptInputSubmitWithAttachments
-                inputValue={inputValue}
-                selectedModel={selectedModel}
-                blocked={blockedFiles.length > 0}
-                isLoading={isLoading}
-                stopGeneration={stopGeneration}
-                className={cn('shrink-0', narrowTwoRows && '@max-md:order-1 @max-md:ml-auto')}
-              />
-            </PromptInputFooter>
-          </PromptInput>
+                </PromptInputFooter>
+              </PromptInput>
+            </div>
+          </SavedPromptMenu>
           {isEmpty && selectedModel && autoSelectNote && (
             <p className="mx-auto max-w-3xl text-center text-sm text-muted-foreground">
               {autoSelectNote}
@@ -968,9 +1023,14 @@ const ChatContainer = ({
           )}
         </div>
         <SavePromptDialog
-          open={savePromptOpen}
-          onOpenChange={setSavePromptOpen}
-          text={inputValue}
+          open={promptToSave !== null}
+          onOpenChange={(open) => !open && setPromptToSave(null)}
+          text={promptToSave ?? ''}
+        />
+        <ViewPromptsModal
+          visible={promptLibraryOpen}
+          onDismiss={() => setPromptLibraryOpen(false)}
+          onInsertPrompt={insertPromptText}
         />
       </div>
     </>

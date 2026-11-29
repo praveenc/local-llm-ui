@@ -81,7 +81,9 @@ describe('ChatContainer files', () => {
     render(chatElement(mantle, client));
     expect(screen.queryByRole('button', { name: 'Add photos or files' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'More actions' }));
-    expect(await screen.findByRole('menuitem', { name: 'Save as prompt' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('menuitem', { name: 'Save text as prompt' })
+    ).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Add photos or files/ })).not.toBeInTheDocument();
   });
 

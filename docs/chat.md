@@ -30,7 +30,7 @@ The chat input has two groups of controls below the text box:
 
 To start a new chat, click **New chat** (the pencil button in the header) or **New Conversation** in the sidebar. You can do this while a reply is running. See [Run more than one chat](#run-more-than-one-chat).
 
-The send button is at the end. While the open chat has a running reply, the send button changes to a stop button. When web search is on, its button says **Search**. When one or more MCP servers are connected, the MCP button shows the number of tools in the theme color.
+The send button is at the end. While the open chat has a running reply, the send button changes to a stop button. When web search is on, its globe button has a filled circle in the theme color, and its tooltip says **Web search enabled**. When one or more MCP servers are connected, the MCP button shows the number of tools in the theme color.
 
 ## Model picker
 
