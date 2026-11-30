@@ -31,7 +31,8 @@ const MAX_LINE_LENGTH = 8_192;
 
 export interface KiroLoginOptions {
   environment?: KiroEnvironment;
-  statusReader: { read(refresh?: boolean): Promise<KiroStatus> };
+  /** `readFresh` (see KiroStatusReader) reads the state after an account change */
+  statusReader: { read(refresh?: boolean): Promise<KiroStatus>; readFresh?(): Promise<KiroStatus> };
   /** How long a sign-in may wait for the approval */
   timeoutMs?: number;
 }
@@ -311,7 +312,8 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
         return finish({ state: 'error', message: errorMessageFrom(errorLine) });
       }
       try {
-        const signedIn = await options.statusReader.read(true);
+        const signedIn = await (options.statusReader.readFresh?.() ??
+          options.statusReader.read(true));
         finish({ state: 'done', status: signedIn });
       } catch {
         finish({ state: 'error', message: 'Signed in, but the status could not be read' });
@@ -402,7 +404,8 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
         } catch (error) {
           failure = `Sign-out failed: ${error instanceof Error ? error.message : 'unknown error'}`;
         }
-        const status = await options.statusReader.read(true);
+        const status = await (options.statusReader.readFresh?.() ??
+          options.statusReader.read(true));
         if (failure && status.state === 'signed-in') throw new Error(failure);
         return status;
       } finally {
