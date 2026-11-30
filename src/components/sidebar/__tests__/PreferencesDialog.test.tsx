@@ -189,6 +189,15 @@ describe('PreferencesDialog providers', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('saves other settings while the stored default has no API key', () => {
+    const { onSave } = renderDialog({ preferredProvider: 'groq' });
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Display' }), { button: 0 });
+    fireEvent.click(screen.getByRole('radio', { name: 'Compact' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contentDensity: 'compact' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(stored()).toMatchObject({ contentDensity: 'compact', preferredProvider: 'groq' });
+  });
+
   it('saves a typed key when you stop typing, and not on each letter', async () => {
     const { onSave } = renderDialog({ preferredProvider: 'bedrock' });
     fireEvent.click(screen.getByRole('button', { name: /Add key \(Groq\)/ }));
@@ -394,18 +403,64 @@ describe('PreferencesDialog Kiro', () => {
     expect(screen.getByRole('radio', { name: /Kiro/ })).toBeDisabled();
   });
 
-  it('does not save while Kiro is the default provider and is signed out', () => {
+  it('saves other settings while Kiro is the default provider and is signed out', () => {
     kiro.status = { state: 'signed-out', path: '~/.local/bin/kiro-cli', version: '3.5.0' };
     const { onSave } = renderDialog({ preferredProvider: 'kiro' });
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Display' }), { button: 0 });
     fireEvent.click(screen.getByRole('radio', { name: 'Compact' }));
-    expect(onSave).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ contentDensity: 'compact' }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Saved');
+    expect(stored().contentDensity).toBe('compact');
+    // The default does not change
+    expect(stored().preferredProvider).toBe('kiro');
+  });
+
+  it('does not make Kiro the default when the sign-in ends and Kiro is still not ready', () => {
+    resetSignIn();
+    kiro.status = { state: 'signed-out', path: '~/.local/bin/kiro-cli', version: '3.5.0' };
+    const { onSave } = renderDialog({ preferredProvider: 'bedrock' });
+    // The pick opens the sign-in form. Continue saves the sign-in method, and not the default.
+    fireEvent.click(screen.getByRole('radio', { name: /Kiro/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    expect(stored().preferredProvider).toBe('bedrock');
+    onSave.mockClear();
+
+    // The hook ends the sign-in with a status that is not ready: the save runs and refuses
+    const stillSignedOut: KiroStatus = {
+      state: 'signed-out',
+      path: '~/.local/bin/kiro-cli',
+      version: '3.5.0',
+    };
+    act(() => signIn.options.onSignedIn?.(stillSignedOut));
     expect(screen.getByRole('alert')).toHaveTextContent(
       'Not saved. Sign in to Kiro, or choose a different default provider.'
     );
     expect(screen.getByRole('status')).toHaveTextContent('Not saved');
-    expect(stored().contentDensity).toBe(undefined);
-    expect(stored().preferredProvider).toBe('kiro');
+    expect(onSave).not.toHaveBeenCalled();
+    expect(stored().preferredProvider).toBe('bedrock');
+  });
+
+  it('saves an MCP server change while the stored default has no API key', () => {
+    resetSignIn();
+    const server = {
+      id: 'x',
+      name: 'x',
+      enabled: true,
+      transport: 'stdio',
+      command: 'node',
+      args: [],
+      env: {},
+    };
+    const { onSave } = renderDialog({ preferredProvider: 'groq', mcpServers: { x: server } });
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'MCP Servers' }), { button: 0 });
+    fireEvent.click(screen.getByRole('button', { name: 'Disable server x' }));
+    // An MCP change saves when you stop typing, or on Done
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(onSave).toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(stored().mcpServers.x.enabled).toBe(false);
+    expect(stored().preferredProvider).toBe('groq');
   });
 
   describe('defaults for new chats (D6, D9)', () => {
