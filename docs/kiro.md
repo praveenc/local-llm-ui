@@ -81,7 +81,7 @@ The rules for the folder:
 - The folder cannot be inside `~/.kiro`, `~/.aws`, `~/.ssh`, `~/.config`, or `~/.local-llm-ui`, and it cannot hold one of them.
 - If a rule fails, the row says **Not saved.** and the reason. The app keeps the folder that it had.
 
-The app keeps the setting in `~/.local-llm-ui/kiro-settings.json` on the computer that runs `npm run dev`, not in your browser. If you delete the folder later, new Kiro chats show a message and ask you to choose a different folder.
+The app keeps the setting in `~/.local-llm-ui/kiro-settings.json` on the computer that runs `npm run dev`, not in your browser. If you delete the folder later, new Kiro chats show a message and ask you to choose a different folder. If you delete the default folder `~/.local-llm-ui/kiro`, the app makes it again the next time that Kiro CLI starts.
 
 The folder is where Kiro starts. It is not a sandbox: Kiro's tools can reach other files, and reads run without a question (see [Answer Kiro's questions](#answer-kiros-questions)).
 
