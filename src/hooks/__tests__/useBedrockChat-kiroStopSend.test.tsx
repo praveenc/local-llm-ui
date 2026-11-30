@@ -26,7 +26,6 @@ const gate = vi.hoisted(() => ({ open: () => {}, wait: Promise.resolve() }));
 const mutations = vi.hoisted(() => ({
   createConversation: vi.fn(async () => ({ id: 'conv-1' })),
   addMessage: vi.fn(),
-  getNextSequence: vi.fn(async () => db.messages.length + 1),
   deleteMessagesFromSequence: vi.fn(async () => 0),
   forkConversation: vi.fn(),
   setMessageFeedback: vi.fn(),
@@ -119,8 +118,10 @@ beforeEach(() => {
   gate.wait = new Promise<void>((resolve) => {
     gate.open = resolve;
   });
-  mutations.addMessage.mockImplementation(async (input: Omit<Message, 'id'>) => {
-    const saved = { ...input, id: `m${input.sequence}` } as Message;
+  mutations.addMessage.mockImplementation(async (input: Omit<Message, 'id' | 'sequence'>) => {
+    // As the service: the next sequence of the chat
+    const sequence = db.messages.length + 1;
+    const saved = { ...input, sequence, id: `m${sequence}` } as Message;
     db.messages = [...db.messages, saved];
     return saved;
   });

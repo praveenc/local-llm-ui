@@ -195,7 +195,6 @@ export function useBedrockChat({
   const {
     createConversation,
     addMessage,
-    getNextSequence,
     deleteMessagesFromSequence,
     forkConversation,
     setMessageFeedback,
@@ -416,13 +415,11 @@ export function useBedrockChat({
         run.update({ status: 'streaming', streamStatus: null });
 
         // Persist user message to DB, with the bytes of its files (D-C)
-        const userSequence = await getNextSequence(currentConversationId);
         const savedUser = await addMessage(
           {
             conversationId: currentConversationId,
             role: 'user',
             content,
-            sequence: userSequence,
             createdAt: new Date(),
             provider,
             modelId,
@@ -433,9 +430,12 @@ export function useBedrockChat({
         );
         // The shown message gets the stored id: a resend or a fork finds its row by this id.
         // Through the store: a send right after a stop has its own entry with this message.
-        replyStore.editMessages(currentConversationId, (prev) =>
-          prev.map((m) => (m.id === userMessage.id ? { ...m, id: savedUser.id } : m))
-        );
+        // A chat that was deleted stores nothing, and the message keeps its own id
+        if (savedUser) {
+          replyStore.editMessages(currentConversationId, (prev) =>
+            prev.map((m) => (m.id === userMessage.id ? { ...m, id: savedUser.id } : m))
+          );
+        }
 
         // The history with the files that fit in the request (D-E); Kiro gets no files
         const outgoing = kiroRequest
@@ -666,7 +666,6 @@ export function useBedrockChat({
             conversationId: currentConversationId,
             role: 'assistant',
             content: storedReplyContent(fullContent, fullReasoning),
-            sequence: await getNextSequence(currentConversationId),
             createdAt: new Date(),
             provider,
             modelId,
@@ -679,6 +678,7 @@ export function useBedrockChat({
             }),
             endedAs,
           });
+          if (!saved) return undefined;
           // The shown reply as stored: its id (so a rating finds the row) and its mark. Through
           // the store, not the run: a send right after a stop has its own entry with this reply.
           const shown: UIMessage = {
@@ -938,12 +938,10 @@ export function useBedrockChat({
         }
 
         // Persist assistant message to DB - include reasoning in <think> tags
-        const assistantSequence = await getNextSequence(currentConversationId);
         const saved = await addMessage({
           conversationId: currentConversationId,
           role: 'assistant',
           content: storedReplyContent(fullContent, fullReasoning),
-          sequence: assistantSequence,
           createdAt: new Date(),
           provider,
           modelId,
@@ -958,12 +956,17 @@ export function useBedrockChat({
         });
         // Saved: a later failure (a Kiro record write) does not save it again as a partial reply
         savePartialReply = null;
+        // The chat was deleted while the reply ran: nothing to show or to tell
+        if (!saved) {
+          run.end('done');
+          return;
+        }
         // Give the shown message the stored id, so feedback on it finds the DB row. The user
         // message's files that the database could not keep say so now, as after a reload.
         run.setMessages((prev) =>
           withFilesNotKept(
             prev.map((m) => (m.id === assistantMessage.id ? { ...m, id: saved.id } : m)),
-            savedUser.id,
+            savedUser?.id ?? userMessage.id,
             savedUser?.attachments?.map((a) => a.kept) ?? []
           )
         );
@@ -1047,7 +1050,6 @@ export function useBedrockChat({
       enableWebSearch,
       createConversation,
       addMessage,
-      getNextSequence,
       getConversation,
       getMessages,
       setKiroSession,

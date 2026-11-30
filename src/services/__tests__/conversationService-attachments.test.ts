@@ -26,15 +26,10 @@ const file = (name: string, format: string, mediaType: string, bytes: number[]):
   data: new Uint8Array(bytes).buffer,
 });
 
-const userMessage = (
-  conversationId: string,
-  sequence: number,
-  content = `question ${sequence}`
-) => ({
+const userMessage = (conversationId: string, n: number, content = `question ${n}`) => ({
   conversationId,
   role: 'user' as const,
   content,
-  sequence,
   createdAt: new Date(),
   provider: 'bedrock' as const,
   modelId: 'anthropic.claude',
@@ -54,10 +49,10 @@ afterEach(() => {
 describe('conversationService attachments', () => {
   it('stores the files with the user message and reads the bytes back', async () => {
     const { id } = await conversationService.create();
-    const saved = await conversationService.addMessage(userMessage(id, 1, 'see these'), [
+    const saved = (await conversationService.addMessage(userMessage(id, 1, 'see these'), [
       file('photo.png', 'png', 'image/png', PNG),
       file('report.pdf', 'pdf', 'application/pdf', PDF),
-    ]);
+    ]))!;
 
     expect(saved.attachments).toEqual([
       { id: expect.any(String), name: 'photo.png', format: 'png', sizeBytes: 8, kept: true },
@@ -78,12 +73,22 @@ describe('conversationService attachments', () => {
     expect((await conversationService.get(id))?.messageCount).toBe(1);
   });
 
+  it('stores no message and no file for a conversation that does not exist', async () => {
+    const saved = await conversationService.addMessage(userMessage('gone', 1), [
+      file('photo.png', 'png', 'image/png', PNG),
+    ]);
+
+    expect(saved).toBeUndefined();
+    expect(await db.messages.count()).toBe(0);
+    expect(await db.attachments.count()).toBe(0);
+  });
+
   it('removes the rows with the conversation, from a sequence on, and with clearAll', async () => {
     const a = await conversationService.create();
     const b = await conversationService.create();
-    const first = await conversationService.addMessage(userMessage(a.id, 1), [
+    const first = (await conversationService.addMessage(userMessage(a.id, 1), [
       file('one.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
     await conversationService.addMessage(userMessage(a.id, 2), [
       file('two.pdf', 'pdf', 'application/pdf', PDF),
     ]);
@@ -105,9 +110,9 @@ describe('conversationService attachments', () => {
 
   it('copies the rows to a fork with the new message ids', async () => {
     const { id } = await conversationService.create();
-    const source = await conversationService.addMessage(userMessage(id, 1), [
+    const source = (await conversationService.addMessage(userMessage(id, 1), [
       file('photo.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
     await conversationService.addMessage(userMessage(id, 2), [
       file('later.pdf', 'pdf', 'application/pdf', PDF),
     ]);
@@ -139,9 +144,9 @@ describe('conversationService attachments', () => {
       storage: { estimate: async () => ({ usage: ATTACHMENT_STORAGE_CAP, quota: 10 ** 12 }) },
     });
     const { id } = await conversationService.create();
-    const saved = await conversationService.addMessage(userMessage(id, 1, 'keep this text'), [
+    const saved = (await conversationService.addMessage(userMessage(id, 1, 'keep this text'), [
       file('photo.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
 
     expect(saved.attachments).toEqual([
       { id: expect.any(String), name: 'photo.png', format: 'png', sizeBytes: 8, kept: false },
@@ -157,6 +162,7 @@ describe('conversationService attachments', () => {
     // A message whose metadata says that its kept file fills the cap (no row: the bytes are never read)
     await db.messages.add({
       ...userMessage('other', 1),
+      sequence: 1,
       id: 'm0',
       attachments: [
         {
@@ -170,9 +176,9 @@ describe('conversationService attachments', () => {
     });
     const each = vi.spyOn(db.attachments, 'each');
     const toArray = vi.spyOn(db.attachments, 'toArray');
-    const saved = await conversationService.addMessage(userMessage(id, 1), [
+    const saved = (await conversationService.addMessage(userMessage(id, 1), [
       file('photo.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
     expect(saved.attachments?.[0].kept).toBe(false);
     expect(await conversationService.getAttachments(id)).toEqual([]);
     expect(each).not.toHaveBeenCalled();
@@ -183,6 +189,7 @@ describe('conversationService attachments', () => {
     const { id } = await conversationService.create();
     await db.messages.add({
       ...userMessage('other', 1),
+      sequence: 1,
       id: 'm0',
       attachments: [
         {
@@ -194,9 +201,9 @@ describe('conversationService attachments', () => {
         },
       ],
     });
-    const saved = await conversationService.addMessage(userMessage(id, 1), [
+    const saved = (await conversationService.addMessage(userMessage(id, 1), [
       file('photo.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
     expect(saved.attachments?.[0].kept).toBe(true);
   });
 
@@ -204,9 +211,9 @@ describe('conversationService attachments', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     vi.spyOn(db.attachments, 'bulkAdd').mockImplementation(() => Dexie.Promise.reject(error));
     const { id } = await conversationService.create();
-    const saved = await conversationService.addMessage(userMessage(id, 1, 'still here'), [
+    const saved = (await conversationService.addMessage(userMessage(id, 1, 'still here'), [
       file('photo.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
 
     expect(saved.attachments?.[0].kept).toBe(false);
     const stored = await conversationService.getMessages(id);
@@ -259,10 +266,10 @@ describe('conversationService attachments', () => {
 
   it('keeps the metadata of a file that has no bytes (sent again after it was not kept)', async () => {
     const { id } = await conversationService.create();
-    const saved = await conversationService.addMessage(userMessage(id, 1), [
+    const saved = (await conversationService.addMessage(userMessage(id, 1), [
       { name: 'lost.pdf', format: 'pdf', mediaType: 'application/pdf', size: 2048 },
       file('photo.png', 'png', 'image/png', PNG),
-    ]);
+    ]))!;
     expect(saved.attachments?.map((a) => [a.name, a.sizeBytes, a.kept])).toEqual([
       ['lost.pdf', 2048, false],
       ['photo.png', 8, true],

@@ -17,7 +17,6 @@ const db = vi.hoisted(() => ({
 const mutations = vi.hoisted(() => ({
   createConversation: vi.fn(async () => ({ id: 'conv-1' })),
   addMessage: vi.fn(async (input: Record<string, unknown>) => ({ ...input, id: 'saved-1' })),
-  getNextSequence: vi.fn(async () => 1),
   deleteMessagesFromSequence: vi.fn(async () => 0),
   forkConversation: vi.fn(),
   setMessageFeedback: vi.fn(),

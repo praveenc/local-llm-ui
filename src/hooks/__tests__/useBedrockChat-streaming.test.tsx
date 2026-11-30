@@ -14,7 +14,6 @@ vi.mock('../index', () => ({
   useConversationMutations: () => ({
     createConversation: vi.fn(async () => ({ id: 'conv-1' })),
     addMessage: addMessageMock,
-    getNextSequence: vi.fn(async () => 1),
     deleteMessagesFromSequence: vi.fn(async () => 0),
     forkConversation: vi.fn(),
     setMessageFeedback: vi.fn(),
