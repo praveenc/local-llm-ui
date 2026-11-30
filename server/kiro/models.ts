@@ -66,7 +66,8 @@ export function createKiroModelList(options: KiroModelListOptions): KiroModelLis
   const now = options.now ?? Date.now;
 
   let cached: { models: KiroModel[]; at: number } | undefined;
-  let loading: Promise<Loaded> | undefined;
+  /** The running load and the account that it started for. Never logged. */
+  let loading: { key: string; promise: Promise<Loaded> } | undefined;
   /** Kiro's defaults for a new chat, from the last load */
   let defaults: SessionOptionsSnapshot | undefined;
   /** The account of the cached list, to drop it when the account changes. Never logged. */
@@ -94,6 +95,7 @@ export function createKiroModelList(options: KiroModelListOptions): KiroModelLis
   return {
     async list(refresh = false, request = {}) {
       const status = await statusReader.read(refresh);
+      let key = '';
       if (status.state !== 'signed-in') {
         // A sign-out, or a Kiro CLI that is gone: the next account may have other models
         cached = undefined;
@@ -101,7 +103,7 @@ export function createKiroModelList(options: KiroModelListOptions): KiroModelLis
         account = undefined;
       } else {
         // The account type and email: an API key has no email
-        const key = `${status.account.type}:${status.account.email ?? ''}`;
+        key = `${status.account.type}:${status.account.email ?? ''}`;
         if (account !== undefined && key !== account) {
           cached = undefined;
           defaults = undefined;
@@ -125,18 +127,27 @@ export function createKiroModelList(options: KiroModelListOptions): KiroModelLis
           ...(defaults && { sessionOptions: defaults }),
         };
       }
-      loading ??= load()
-        .then((loaded) => {
-          // An empty list is not kept: the next request tries again
-          cached = loaded.models.length > 0 ? { models: loaded.models, at: now() } : undefined;
-          defaults = loaded.sessionOptions;
-          return loaded;
-        })
-        .finally(() => {
-          loading = undefined;
-        });
+      // Share a running load only when it is for this account
+      if (loading?.key !== key) {
+        const run = {
+          key,
+          promise: load()
+            .then((loaded) => {
+              // A load for an account that is no longer the current one keeps nothing
+              if (account !== key) return loaded;
+              // An empty list is not kept: the next request tries again
+              cached = loaded.models.length > 0 ? { models: loaded.models, at: now() } : undefined;
+              defaults = loaded.sessionOptions;
+              return loaded;
+            })
+            .finally(() => {
+              if (loading === run) loading = undefined;
+            }),
+        };
+        loading = run;
+      }
       try {
-        const loaded = await loading;
+        const loaded = await loading.promise;
         return { state: 'ok', models: loaded.models, sessionOptions: loaded.sessionOptions };
       } catch (error) {
         if (error instanceof KiroSignedOutError) return { state: 'signed-out', models: [] };
