@@ -23,4 +23,18 @@ describe('StreamStatusAnnouncer', () => {
     rerender(<StreamStatusAnnouncer isLoading={false} hasError />);
     expect(screen.getByRole('status')).toHaveTextContent('');
   });
+
+  it('says that the reply stopped when the user pressed Stop', () => {
+    const { rerender } = render(<StreamStatusAnnouncer isLoading={false} />);
+    rerender(<StreamStatusAnnouncer isLoading />);
+    rerender(<StreamStatusAnnouncer isLoading={false} stopped />);
+    expect(screen.getByRole('status')).toHaveTextContent('Response stopped');
+  });
+
+  it('says nothing about the end of a reply that failed and stopped', () => {
+    const { rerender } = render(<StreamStatusAnnouncer isLoading={false} />);
+    rerender(<StreamStatusAnnouncer isLoading />);
+    rerender(<StreamStatusAnnouncer isLoading={false} hasError stopped />);
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
 });
