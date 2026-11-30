@@ -5,7 +5,8 @@
  *
  * No file, or a file that is not valid, means "not set up" (`configured: false`, every provider
  * on). Writes go to a temp file in the same folder, then a rename, one at a time. The last read
- * is kept in memory; a write replaces it. Edit the file by hand only while the dev server is off.
+ * is kept in memory; a write replaces it. A read error that can pass (for example EIO) is not
+ * kept, so the next read tries again. Edit the file by hand only while the dev server is off.
  *
  * Logs name the reason class only: no path and no file content.
  */
@@ -40,6 +41,9 @@ export interface ProviderSettingsOptions {
 
 const NOT_SET_UP: ProviderSelection = { configured: false, enabled: [...ALL_PROVIDERS] };
 
+/** Read errors that stay until someone fixes the file */
+const PERSISTENT_ERROR_CODES = new Set(['EACCES', 'EPERM']);
+
 const errorCode = (error: unknown) =>
   error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined;
 
@@ -51,7 +55,7 @@ export function createProviderSettings(options: ProviderSettingsOptions): Provid
   let cached: Promise<ProviderSelection> | undefined;
   let writing: Promise<unknown> = Promise.resolve();
 
-  async function readFromDisk(): Promise<ProviderSelection> {
+  async function readFromDisk(onTransientError: () => void): Promise<ProviderSelection> {
     try {
       const info = await lstat(settingsFile);
       const owner = uid();
@@ -70,8 +74,13 @@ export function createProviderSettings(options: ProviderSettingsOptions): Provid
       }
       return { configured: true, enabled };
     } catch (error) {
-      if (errorCode(error) !== 'ENOENT') {
+      const code = errorCode(error);
+      if (code !== 'ENOENT') {
         console.warn('[providers] could not read the providers file, treating it as not set up');
+        // A read error can pass (EIO, EMFILE). Do not keep it: the next read tries again.
+        // A broken JSON file (no code) and a file that the user cannot open stay kept:
+        // a new read gives the same result and one more warning for each request.
+        if (code !== undefined && !PERSISTENT_ERROR_CODES.has(code)) onTransientError();
       }
       return NOT_SET_UP;
     }
@@ -91,7 +100,15 @@ export function createProviderSettings(options: ProviderSettingsOptions): Provid
   }
 
   return {
-    read: () => (cached ??= readFromDisk()),
+    read() {
+      if (cached) return cached;
+      const run: Promise<ProviderSelection> = readFromDisk(() => {
+        // A write can have replaced the cache in the meantime: keep that value
+        if (cached === run) cached = undefined;
+      });
+      cached = run;
+      return run;
+    },
     write(enabled) {
       const run = writing.then(async () => {
         await writeToDisk(enabled);
