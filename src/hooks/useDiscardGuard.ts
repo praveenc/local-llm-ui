@@ -18,8 +18,9 @@ export function useDiscardGuard({
   onClose: () => void;
 }) {
   const [asking, setAsking] = useState(false);
-  // Forget the question once the dialog is closed (adjusting state during render)
-  if (!open && asking) setAsking(false);
+  // Forget the question once the dialog is closed or the edits are undone (adjusting state
+  // during render). Typing again must not show the question without a new Esc.
+  if ((!open || !dirty) && asking) setAsking(false);
 
   const onOpenChange = (next: boolean) => {
     if (next) return;
