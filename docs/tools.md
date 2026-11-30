@@ -56,6 +56,8 @@ To add a server:
 
 The MCP button in the chat input shows the connected servers and their tools. A server that cannot start shows the reason, with the last lines of its error output.
 
+A tool call has a time limit of 5 minutes. If the server does not answer in this time, the tool step fails with "The tool did not answer in 5 minutes.".
+
 The app starts a local server to check it at these times only: when the page loads, when you close Preferences, and when you open the MCP popover. It does not start a server while you type in the form. To check one server, open it in **Preferences → MCP Servers** and click **Check** at the end of its form. The result shows under the button, for example **Connected · 7 tools**, or the error. **Check** also works for a server that is off.
 
 For safety, the app starts a local server with no shell. It blocks shell characters in arguments, blocks private network addresses for remote servers, and does not share your environment variables with servers. A local server can be any program, and it runs with your user rights on the computer that runs `npm run dev`. Add only servers that you trust. Anyone who can open the app can add a server and start it, so share the app only through a tunnel that asks for a sign-in. For more data, see [docs/SECURITY-LEARNINGS.md](SECURITY-LEARNINGS.md).

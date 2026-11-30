@@ -27,6 +27,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After you sign in to Kiro or sign out, the Kiro row and the chats use the new state at once. Before, a status check that started before the change could show the old state, and the server kept it for up to 30 s ([#224])
 - After you change the Kiro account, the model picker shows the models of the new account. Before, it could show the models of the previous account for up to 1 hour ([#224])
 - The **Kiro sessions** list shows a session that Kiro reported just before. Before, a list that you opened while an older list loaded did not show the new session ([#224])
+- A change to the settings of an MCP server, or a slow tool list in a second chat, does not stop a tool call that runs. The old server stops when the chat ends. Before, the app closed the server during the call, and the call failed with "Connection closed" ([#225])
+- A restart of the dev server stops the MCP servers that the app started. Before, each restart left one more copy of each local MCP server process ([#225])
+- An MCP tool call that gets no answer ends after 5 minutes with the error "The tool did not answer in 5 minutes." Before, the tool showed **Running…** until you clicked **Stop** ([#225])
+- An MCP server that you turn on while a reply streams stays on when the reply ends. Before, the app stopped that server at the end of the reply, and the next chat started it again ([#225])
 
 ## [1.7.0] - 2026-11-29
 
@@ -427,6 +431,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#225]: https://github.com/praveenc/local-llm-ui/pull/225
 [#224]: https://github.com/praveenc/local-llm-ui/pull/224
 [#223]: https://github.com/praveenc/local-llm-ui/pull/223
 [#217]: https://github.com/praveenc/local-llm-ui/pull/217
