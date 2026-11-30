@@ -14,6 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Regenerate**, **Retry**, and **Edit** store the question one time in an imported Kiro chat, and after you click **Stop** while a reply waits for the reply before it. Before, the app deleted from the wrong stored message, and after a reload the question showed two times ([#214])
 - **Regenerate** right after **Stop** stores only the new turn. Before, the reply that you stopped could be stored before the new turn ([#214])
 - **Send to Fork** copies only the messages that are stored, and a later **Regenerate** in the fork keeps the copied messages. Before, the fork could get a turn that the chat did not show ([#214])
+- Two messages that a chat saves at the same time get two different positions. Before, they could get the same position, and a later resend could delete the wrong message ([#215])
+- A chat that you delete while its reply runs leaves no stored messages, and the delete waits for a stopped reply that still saves. Before, the reply was stored with no chat ([#215])
 
 ## [1.7.0] - 2026-11-29
 
@@ -415,6 +417,7 @@ PR numbers link to GitHub.
 - ESLint for code quality
 
 [#214]: https://github.com/praveenc/local-llm-ui/pull/214
+[#215]: https://github.com/praveenc/local-llm-ui/pull/215
 [#172]: https://github.com/praveenc/local-llm-ui/pull/172
 [#171]: https://github.com/praveenc/local-llm-ui/pull/171
 [#169]: https://github.com/praveenc/local-llm-ui/pull/169
