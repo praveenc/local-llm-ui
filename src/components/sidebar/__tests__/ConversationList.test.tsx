@@ -330,4 +330,26 @@ describe('ConversationList running replies', () => {
     expect(order).toEqual(['abort', 'finish', 'delete']);
     expect(replyStore.get('c1')).toBeUndefined();
   });
+
+  it('gives no "done" notice for a reply whose last save ends during the delete', async () => {
+    const user = userEvent.setup();
+    deleteConversation.mockClear();
+    let endedAsDone: boolean | undefined;
+    const run = replyStore.start('c1', []);
+    run.signal.addEventListener('abort', () => {
+      // The final save of the full reply ends after the stop, then the run finishes
+      setTimeout(() => {
+        endedAsDone = run.end('done');
+        run.finish();
+      }, 0);
+    });
+    renderList('c1');
+    await user.click(screen.getByRole('button', { name: 'Options for Old title' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Delete/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await vi.waitFor(() => expect(deleteConversation).toHaveBeenCalledWith('c1'));
+    // The hook shows "Reply ready" only when `end('done')` returns true
+    expect(endedAsDone).toBe(false);
+  });
 });

@@ -34,6 +34,54 @@ describe('replyStore', () => {
     expect(store.get('a')?.messages).toHaveLength(3);
   });
 
+  it('ends a stopped reply as done when its last save ends before finish (#181)', () => {
+    const store = createReplyStore();
+    store.setOnScreen('a');
+    const run = store.start('a', [msg('q')]);
+    void store.stop('a');
+    expect(store.get('a')).toMatchObject({ status: 'idle', wasInterrupted: true });
+    // A failure after the stop does not count
+    expect(run.end('failed', 'late')).toBe(false);
+    expect(store.get('a')).toMatchObject({ error: null, wasInterrupted: true });
+    // The full reply is stored: it is not stopped
+    expect(run.end('done')).toBe(true);
+    expect(store.get('a')).toMatchObject({ status: 'idle', wasInterrupted: false, error: null });
+    // Only the first done counts
+    expect(run.end('done')).toBe(false);
+  });
+
+  it('does not end a stopped reply as done after finish, or after a newer run (#181)', () => {
+    const store = createReplyStore();
+    store.setOnScreen('a');
+    const finished = store.start('a', []);
+    void store.stop('a');
+    finished.finish();
+    expect(finished.end('done')).toBe(false);
+    expect(store.get('a')?.wasInterrupted).toBe(true);
+
+    const older = store.start('a', []);
+    void store.stop('a');
+    const newer = store.start('a', []);
+    expect(older.end('done')).toBe(false);
+    expect(newer.isActive()).toBe(true);
+    expect(store.get('a')?.status).toBe('submitted');
+  });
+
+  it('does not end a reply as done after a final stop (a delete)', () => {
+    const store = createReplyStore();
+    const run = store.start('a', [msg('q')]);
+    void store.stop('a', { final: true });
+    // The last save ends during the delete: the reply gives no "done"
+    expect(run.end('done')).toBe(false);
+    expect(store.get('a')).toMatchObject({ status: 'idle', wasInterrupted: true });
+
+    // A final stop after a user stop also blocks the late "done"
+    const stopped = store.start('b', [msg('q')]);
+    void store.stop('b');
+    void store.stop('b', { final: true });
+    expect(stopped.end('done')).toBe(false);
+  });
+
   it('removes a reply that ends well off screen, and keeps a failed one', () => {
     const store = createReplyStore();
     store.setOnScreen('b');

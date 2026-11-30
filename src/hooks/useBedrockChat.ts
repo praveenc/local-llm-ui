@@ -420,9 +420,11 @@ export function useBedrockChat({
       } catch (err) {
         // The chat's Kiro record could not be read: the run ends before the request
         console.error('Bedrock chat error:', err);
+        // A stopped run has already ended: no toast for it
+        const wasActive = run.isActive();
         run.end('failed', (err as Error).message || 'Failed to send message');
         run.finish();
-        void notifyReply(currentConversationId, 'failed');
+        if (wasActive) void notifyReply(currentConversationId, 'failed');
         return;
       }
 
@@ -446,11 +448,14 @@ export function useBedrockChat({
         );
         // The shown message gets the stored id: a resend or a fork finds its row by this id.
         // Through the store: a send right after a stop has its own entry with this message.
-        // A chat that was deleted stores nothing, and the message keeps its own id
         if (savedUser) {
           replyStore.editMessages(currentConversationId, (prev) =>
             prev.map((m) => (m.id === userMessage.id ? { ...m, id: savedUser.id } : m))
           );
+        } else {
+          // Another tab deleted the chat: it stores nothing, so the request does not go (#220)
+          run.end('failed', CHAT_DELETED_ERROR);
+          return;
         }
 
         // The history with the files that fit in the request (D-E); Kiro gets no files
@@ -649,9 +654,17 @@ export function useBedrockChat({
           rafId = null;
           flushAssistantMessage();
         };
-        // Stop or an error: no question stays open, also when no frame is pending
+        // Stop or an error: no question stays open, also when no frame is pending. A tool that
+        // still runs shows as failed now, before the save: a save that fails keeps no spinner.
         flushOnAbort = () => {
-          if (openQuestions.size === 0) return flushNow();
+          let toolEnded = false;
+          for (const [id, tc] of toolCalls) {
+            if (tc.status !== 'pending') continue;
+            const stored = toStoredToolCall({ type: 'tool-call', toolCallId: id, ...tc });
+            toolCalls.set(id, { ...tc, status: 'error', result: stored.result });
+            toolEnded = true;
+          }
+          if (openQuestions.size === 0 && !toolEnded) return flushNow();
           if (rafId !== null) cancelAnimationFrame(rafId);
           rafId = null;
           flushAssistantMessage(withQuestionsEnded);
@@ -979,7 +992,9 @@ export function useBedrockChat({
         }
         // Give the shown message the stored id, so feedback on it finds the DB row. The user
         // message's files that the database could not keep say so now, as after a reload.
-        run.setMessages((prev) =>
+        // Through the store, not the run: a send right after a stop has its own entry with this
+        // reply (#181).
+        replyStore.editMessages(currentConversationId, (prev) =>
           withFilesNotKept(
             prev.map((m) => (m.id === assistantMessage.id ? { ...m, id: saved.id } : m)),
             savedUser?.id ?? userMessage.id,
@@ -999,11 +1014,9 @@ export function useBedrockChat({
           });
         }
 
-        // A stopped run has already ended: no toast for it
-        if (run.isActive()) {
-          run.end('done');
-          void notifyReply(currentConversationId, 'done');
-        }
+        // A stop during the save comes too late: the reply is stored in full, so it ends as
+        // done (#181). A run that a newer run replaced does not end, and gets no toast.
+        if (run.end('done')) void notifyReply(currentConversationId, 'done');
       } catch (err) {
         if (err instanceof Error && err.name === 'AbortError') {
           console.log('Generation stopped by user');
@@ -1272,6 +1285,9 @@ export function useBedrockChat({
     clearMessages,
   };
 }
+
+/** The error of a send to a chat that another tab deleted (#220) */
+const CHAT_DELETED_ERROR = 'This chat was deleted in another tab.';
 
 /** A reply's stored content: its thinking in `<think>` tags, then its text */
 function storedReplyContent(text: string, reasoning: string): string {

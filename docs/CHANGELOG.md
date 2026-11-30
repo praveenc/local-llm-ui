@@ -39,6 +39,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A model that you pick while the model lists load stays selected. Before, the default model of the new chat replaced your pick when the slow list finished ([#227])
 - A new or changed API key loads again only the model list of its own provider. Before, the lists of all providers (Ollama, LM Studio, Amazon Bedrock, and Kiro) showed **Checking…** and loaded again, and this could start Kiro CLI ([#227])
 - Two browser tabs that change two different MCP servers, or the thinking effort of two different providers, keep both changes. A server that you remove stays removed. Before, the tab that saved last wrote the whole list and removed the change of the other tab ([#228])
+- A stopped reply shows each tool that still ran as failed. Before, the tool row showed **Running…** until you left the chat when the app could not save the reply so far ([#229])
+- A reply that the app stores in full shows as complete when you click **Stop** at its end, and its rating saves. Before, the chat showed **Response stopped**, the **Reply ready** toast did not show, and a rating after a quick new message showed "Could not save feedback" ([#229])
+- A Kiro reply that you stop shows no **Reply failed** toast. Before, a failed read of the chat after the **Stop** also showed that toast ([#229])
+- A message to a chat that another tab deleted does not go to the model. The chat shows "This chat was deleted in another tab." Before, the request went to the provider and used tokens, and the app stored nothing and showed no sign ([#229])
 
 ## [1.7.0] - 2026-11-29
 
@@ -439,6 +443,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#229]: https://github.com/praveenc/local-llm-ui/pull/229
 [#228]: https://github.com/praveenc/local-llm-ui/pull/228
 [#227]: https://github.com/praveenc/local-llm-ui/pull/227
 [#226]: https://github.com/praveenc/local-llm-ui/pull/226

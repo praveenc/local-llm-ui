@@ -55,8 +55,13 @@ export interface ReplyRun {
    */
   setMessages(change: (messages: UIMessage[]) => UIMessage[]): void;
   update(patch: Partial<Pick<ReplyState, 'status' | 'streamStatus' | 'waiting'>>): void;
-  /** Ends the reply. The first call counts; a stop has already ended it as `stopped`. */
-  end(outcome: ReplyOutcome, error?: string): void;
+  /**
+   * Ends the reply, and returns true when this call ended it. The first call counts; a stop has
+   * already ended it as `stopped`. Only `done` still counts after a stop, until `finish`: the
+   * stop came during the last save, and the reply is stored in full. A final stop (a delete)
+   * blocks this.
+   */
+  end(outcome: ReplyOutcome, error?: string): boolean;
   /** Call in `finally`, after the last database write: `stop` waits for it */
   finish(): void;
 }
@@ -69,9 +74,10 @@ export interface ReplyStore {
   /**
    * Stops the chat's running reply: aborts its request, keeps its text, and marks it stopped.
    * Resolves when every run of the chat that has not called `finish` has called it, also a run
-   * that a newer run replaced or that `dismiss` removed (at once when none runs).
+   * that a newer run replaced or that `dismiss` removed (at once when none runs). Set `final`
+   * when the chat goes away (a delete): a late `end('done')` then does not end the reply.
    */
-  stop(conversationId: string): Promise<void>;
+  stop(conversationId: string, options?: { final?: boolean }): Promise<void>;
   /**
    * Resolves when every run of the chat that has not called `finish` yet has called it (at once
    * when none runs), or after `timeoutMs`, so that a stuck run cannot hold a caller forever. Only
@@ -108,6 +114,8 @@ interface Entry {
   resolveFinished: () => void;
   /** The run has called `finish` */
   done: boolean;
+  /** A final stop (a delete) ended the reply. A late `end('done')` does nothing. */
+  final?: boolean;
 }
 
 const NO_ACTIVITY: ReadonlyMap<string, ReplyActivity> = new Map();
@@ -212,14 +220,16 @@ export function createReplyStore(): ReplyStore {
         const current = own();
         return current && isRunningStatus(current.state.status) ? current : undefined;
       };
+      const stoppedNotFinished = () => {
+        const current = own();
+        return current && current.state.wasInterrupted && !current.done ? current : undefined;
+      };
       return {
         conversationId,
         signal: controller.signal,
         isActive: () => active() !== undefined,
         setMessages(change) {
-          const current = own();
-          const stoppedNotFinished = current && current.state.wasInterrupted && !current.done;
-          if (active() || stoppedNotFinished) {
+          if (active() || stoppedNotFinished()) {
             setState(conversationId, (s) => ({ ...s, messages: change(s.messages) }));
           }
         },
@@ -227,8 +237,11 @@ export function createReplyStore(): ReplyStore {
           if (active()) setState(conversationId, (s) => ({ ...s, ...patch }));
         },
         end(outcome, error) {
-          const current = active();
-          if (current) endEntry(conversationId, current, outcome, error);
+          const stopped = outcome === 'done' ? stoppedNotFinished() : undefined;
+          const current = active() ?? (stopped?.final ? undefined : stopped);
+          if (!current) return false;
+          endEntry(conversationId, current, outcome, error);
+          return true;
         },
         finish() {
           entry.done = true;
@@ -246,8 +259,9 @@ export function createReplyStore(): ReplyStore {
     isRunning: (conversationId) =>
       conversationId ? isRunningStatus(entries.get(conversationId)?.state.status) : false,
 
-    stop(conversationId) {
+    stop(conversationId, options) {
       const entry = entries.get(conversationId);
+      if (entry && options?.final) entry.final = true;
       if (entry && isRunningStatus(entry.state.status)) {
         const controller = entry.controller;
         endEntry(conversationId, entry, 'stopped');

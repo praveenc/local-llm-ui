@@ -99,8 +99,9 @@ export function ConversationList({
       const ids = grouped.flatMap((g) => g.items.map((c) => c.id));
       const index = ids.indexOf(conversationToDelete.id);
       focusAfterDelete.current = ids[index + 1] ?? ids[index - 1] ?? null;
-      // Stop a running reply first and wait for its last write, so it saves nothing after the delete
-      await replyStore.stop(conversationToDelete.id);
+      // Stop a running reply first and wait for its last write, so it saves nothing after the delete.
+      // The stop is final: a reply that ends during the stop gives no "done" notice.
+      await replyStore.stop(conversationToDelete.id, { final: true });
       await deleteConversation(conversationToDelete.id);
       replyStore.remove(conversationToDelete.id);
       if (activeConversationId === conversationToDelete.id) {
