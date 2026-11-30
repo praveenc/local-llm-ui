@@ -23,7 +23,11 @@ interface UseConversationMutationsResult {
   getNextSequence: (conversationId: string) => Promise<number>;
   deleteMessagesFromSequence: (conversationId: string, fromSequence: number) => Promise<number>;
   clearAllConversations: () => Promise<void>;
-  forkConversation: (sourceId: string, messageCount: number) => Promise<Conversation>;
+  /** `messageIds` maps each copied message's id to the id of its copy */
+  forkConversation: (
+    sourceId: string,
+    messageCount: number
+  ) => Promise<Conversation & { messageIds: Map<string, string> }>;
   setMessageFeedback: (messageId: string, feedback: MessageFeedback | null) => Promise<void>;
   /** The conversation as stored now, for values that the chat reads at send time */
   getConversation: (id: string) => Promise<Conversation | undefined>;

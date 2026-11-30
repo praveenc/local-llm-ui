@@ -113,4 +113,66 @@ describe('Regenerate right after Stop', () => {
 
     expect(await stored(id)).toEqual(['user: q1', 'assistant: ok']);
   });
+
+  it('a fork right after Stop copies the stopped reply, and Regenerate in the fork keeps it', async () => {
+    const { id } = await conversationService.create();
+    const r = renderHook(
+      ({ cid }: { cid: string }) =>
+        useBedrockChat({
+          conversationId: cid,
+          selectedModel: model,
+          maxTokens: 1024,
+          maxToolSteps: 10,
+          thinkingEffort: 'default',
+          onConversationChange: (next) => next && r.rerender({ cid: next }),
+        }),
+      { initialProps: { cid: id } }
+    );
+    const { result } = r;
+    let send!: Promise<void>;
+    act(() => {
+      send = result.current.sendMessage('q1');
+    });
+    await waitFor(() =>
+      expect(getTextContent(result.current.messages[1] ?? ({ parts: [] } as never))).toBe('partial')
+    );
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const realGet = conversationService.get.bind(conversationService);
+    vi.spyOn(conversationService, 'get').mockImplementationOnce(async (cid) => {
+      await gate;
+      return realGet(cid);
+    });
+    act(() => result.current.stopGeneration());
+    const realWhenFinished = replyStore.whenFinished.bind(replyStore);
+    vi.spyOn(replyStore, 'whenFinished').mockImplementation((cid, ms) => {
+      release();
+      return realWhenFinished(cid, ms);
+    });
+    let fork!: Promise<void>;
+    act(() => {
+      fork = result.current.forkAndSend(1, 'fq');
+    });
+    await act(async () => {
+      await send;
+      await fork;
+    });
+    const forkId = (await conversationService.list()).find((c) => c.id !== id)!.id;
+    expect(await stored(forkId)).toEqual([
+      'user: q1',
+      'assistant: partial (stopped)',
+      'user: fq',
+      'assistant: ok',
+    ]);
+    await waitFor(() => expect(result.current.messages).toHaveLength(4));
+    await act(async () => {
+      await result.current.regenerate(3);
+    });
+    expect(await stored(forkId)).toEqual([
+      'user: q1',
+      'assistant: partial (stopped)',
+      'user: fq',
+      'assistant: ok',
+    ]);
+  });
 });

@@ -26,6 +26,7 @@ vi.mock('../index', () => ({
     getNextSequence: vi.fn(async (id: string) => (db.messages[id]?.length ?? 0) + 1),
     deleteMessagesFromSequence: vi.fn(async () => 0),
     forkConversation: forkConversationMock,
+    getMessages: vi.fn(async (id: string) => db.messages[id] ?? []),
     setMessageFeedback: setMessageFeedbackMock,
   }),
 }));
@@ -480,7 +481,10 @@ describe('useBedrockChat with replies in the background', () => {
   });
 
   it('stops the reply of the fork when Stop comes right after a fork', async () => {
-    forkConversationMock.mockResolvedValue({ id: 'fork-1' });
+    forkConversationMock.mockResolvedValue({
+      id: 'fork-1',
+      messageIds: new Map([['A-1', 'fork-1-1']]),
+    });
     db.messages['fork-1'] = [dbMessage('fork-1', 1, 'user', 'earlier in A')];
     const { result } = renderChat('A');
     // The closure of the render before the fork
@@ -503,7 +507,10 @@ describe('useBedrockChat with replies in the background', () => {
   });
 
   it('stops the reply that it started, also when the store has another chat on screen', async () => {
-    forkConversationMock.mockResolvedValue({ id: 'fork-1' });
+    forkConversationMock.mockResolvedValue({
+      id: 'fork-1',
+      messageIds: new Map([['A-1', 'fork-1-1']]),
+    });
     db.messages['fork-1'] = [dbMessage('fork-1', 1, 'user', 'earlier in A')];
     const { result } = renderChat('A');
     let fork!: Promise<void>;

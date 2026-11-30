@@ -258,4 +258,13 @@ describe('conversationService Kiro fields', () => {
     // The source keeps its session
     expect(store.conversations.get('c1')?.kiro).toEqual({ sessionId: SESSION, seenMessages: 2 });
   });
+
+  it('fork of 0 messages copies none (a limit of 0 is no limit in getMessages)', async () => {
+    store.conversations.set('c1', { ...conversation() });
+    store.messages.push({ ...message(1, 'user') }, { ...message(2, 'assistant') });
+
+    const forked = await conversationService.fork('c1', 0);
+
+    expect(store.messages.filter((m) => m.conversationId === forked.id)).toHaveLength(0);
+  });
 });

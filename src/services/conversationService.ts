@@ -480,15 +480,21 @@ export const conversationService = {
   /**
    * Create a new conversation that holds a copy of the first `messageCount`
    * messages (by sequence) of the source conversation. The source is not changed.
+   * `messageIds` maps each copied message's id to the id of its copy.
    */
-  async fork(sourceId: string, messageCount: number): Promise<Conversation> {
+  async fork(
+    sourceId: string,
+    messageCount: number
+  ): Promise<Conversation & { messageIds: Map<string, string> }> {
     return db.transaction('rw', [db.conversations, db.messages, db.attachments], async () => {
       const source = await db.conversations.get(sourceId);
       if (!source) {
         throw new Error(`Conversation ${sourceId} not found`);
       }
 
-      const sourceMessages = await this.getMessages(sourceId, { limit: messageCount });
+      // A limit of 0 means no limit in getMessages: a fork of no rows copies none
+      const sourceMessages =
+        messageCount > 0 ? await this.getMessages(sourceId, { limit: messageCount }) : [];
       const now = new Date();
       const conversation: Conversation = {
         id: generateId(),
@@ -530,7 +536,7 @@ export const conversationService = {
           }))
         );
       }
-      return conversation;
+      return { ...conversation, messageIds };
     });
   },
 

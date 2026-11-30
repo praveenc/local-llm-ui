@@ -741,6 +741,8 @@ describe('useBedrockChat with Kiro', () => {
     });
     expect(result.current.messages.map((m) => m.role)).toEqual(['user', 'assistant']);
 
+    // The stored rows of the first turn
+    db.messages = [dbMessage(1, 'user', 'question'), dbMessage(2, 'assistant', 'first answer')];
     const { fetchMock } = mockKiroFetch([{ content: 'second answer' }, '[DONE]']);
     mutations.addMessage.mockClear();
     await act(async () => {
