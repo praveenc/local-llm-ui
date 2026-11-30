@@ -32,6 +32,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An MCP tool call that gets no answer ends after 5 minutes with the error "The tool did not answer in 5 minutes." Before, the tool showed **Running…** until you clicked **Stop** ([#225])
 - An MCP server that you turn on while a reply streams stays on when the reply ends. Before, the app stopped that server at the end of the reply, and the next chat started it again ([#225])
 - A message that you send while a chat still loads goes to the model with the earlier messages of the chat. If the app cannot read the earlier messages, it shows an error and sends nothing. Before, the model got only the new message and answered with no context ([#226])
+- A model that you pick while the model lists load stays selected. Before, the default model of the new chat replaced your pick when the slow list finished ([#227])
+- A new or changed API key loads again only the model list of its own provider. Before, the lists of all providers (Ollama, LM Studio, Amazon Bedrock, and Kiro) showed **Checking…** and loaded again, and this could start Kiro CLI ([#227])
 
 ## [1.7.0] - 2026-11-29
 
@@ -432,6 +434,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#227]: https://github.com/praveenc/local-llm-ui/pull/227
 [#226]: https://github.com/praveenc/local-llm-ui/pull/226
 [#225]: https://github.com/praveenc/local-llm-ui/pull/225
 [#224]: https://github.com/praveenc/local-llm-ui/pull/224

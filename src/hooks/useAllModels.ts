@@ -6,7 +6,7 @@
  */
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 
 import {
   bedrockService,
@@ -183,6 +183,19 @@ const keyedServices = () =>
     { getModels: (options: MantleModelOptions) => Promise<ModelInfo[]> }
   >;
 
+const KEYED_PROVIDERS: readonly KeyedProvider[] = [
+  'bedrock-mantle',
+  'groq',
+  'cerebras',
+  'anthropic',
+  'openrouter',
+];
+
+const apiKeyOf = (provider: KeyedProvider, preferences: UserPreferences): string => {
+  const field = PROVIDER_API_KEY_FIELDS[provider];
+  return (field ? preferences[field] : undefined) ?? '';
+};
+
 const isKeyedProvider = (provider: Provider): provider is KeyedProvider =>
   PROVIDER_API_KEY_FIELDS[provider] !== undefined;
 
@@ -204,6 +217,16 @@ function getRawModels(provider: Provider, preferences: UserPreferences, refresh:
     return keyedServices()[provider].getModels(modelListOptions(provider, preferences));
   }
   return localServices()[provider].getModels();
+}
+
+/**
+ * The query key of a provider holds only what that provider needs: the Mantle region for Mantle,
+ * nothing else. A change to the key of another provider must not load this list again.
+ */
+function providerQueryKey(provider: Provider, preferences: UserPreferences) {
+  return provider === 'bedrock-mantle'
+    ? ([...ALL_MODELS_QUERY_KEY, provider, preferences.bedrockMantleRegion || 'us-west-2'] as const)
+    : ([...ALL_MODELS_QUERY_KEY, provider] as const);
 }
 
 async function fetchProviderModels(
@@ -251,30 +274,11 @@ export function useAllModels(
   /** The providers that are on; a provider that is off gets no query (SEC-25) */
   enabledProviders: readonly Provider[] = ALL_PROVIDERS
 ): UseAllModelsResult {
-  const keyState = useMemo(
-    () => ({
-      bedrockMantleEnabled: hasConfiguredValue(preferences.bedrockMantleApiKey),
-      bedrockMantleRegion: preferences.bedrockMantleRegion || 'us-west-2',
-      groqEnabled: hasConfiguredValue(preferences.groqApiKey),
-      cerebrasEnabled: hasConfiguredValue(preferences.cerebrasApiKey),
-      anthropicEnabled: hasConfiguredValue(preferences.anthropicApiKey),
-      openrouterEnabled: hasConfiguredValue(preferences.openrouterApiKey),
-    }),
-    [
-      preferences.anthropicApiKey,
-      preferences.bedrockMantleApiKey,
-      preferences.bedrockMantleRegion,
-      preferences.cerebrasApiKey,
-      preferences.groqApiKey,
-      preferences.openrouterApiKey,
-    ]
-  );
-
   const providersToFetch = getProvidersToFetch(preferences, enabledProviders);
 
   const queries = useQueries({
     queries: providersToFetch.map((provider) => ({
-      queryKey: [...ALL_MODELS_QUERY_KEY, provider, keyState],
+      queryKey: providerQueryKey(provider, preferences),
       queryFn: () => fetchProviderModels(provider, preferences),
     })),
   });
@@ -301,22 +305,32 @@ export function useAllModels(
     [queryClient]
   );
 
-  // The query key only tracks whether a key is set. Refetch when a key's value changes too
-  // (the user replaced a key), so the new key is used right away.
-  const apiKeys = [
-    preferences.bedrockMantleApiKey,
-    preferences.groqApiKey,
-    preferences.cerebrasApiKey,
-    preferences.anthropicApiKey,
-    preferences.openrouterApiKey,
-  ].join('\u0000');
+  // The query key does not hold the key value, so a cached list can belong to an old key. The app
+  // client keeps a list fresh for 30 s, so a key change must act on the cache by itself. Only the
+  // provider whose key changed is touched:
+  // - replaced key: reset the query. This stops a fetch with the old key and loads again.
+  // - added key: refetch, and keep a fetch that runs. A fresh list from an earlier key does not stay.
+  // - removed key: nothing to do. The provider has no query until it gets a key again.
+  const apiKeys = KEYED_PROVIDERS.map((provider) => apiKeyOf(provider, preferences)).join('\u0000');
   const previousApiKeysRef = useRef<string | null>(null);
 
   useEffect(() => {
     const previous = previousApiKeysRef.current;
     previousApiKeysRef.current = apiKeys;
-    if (previous !== null && previous !== apiKeys) void refetch();
-  }, [apiKeys, refetch]);
+    if (previous === null || previous === apiKeys) return;
+    const before = previous.split('\u0000');
+    const after = apiKeys.split('\u0000');
+    KEYED_PROVIDERS.forEach((provider, index) => {
+      if (before[index] === after[index] || !hasConfiguredValue(after[index])) return;
+      const queryKey = [...ALL_MODELS_QUERY_KEY, provider];
+      if (hasConfiguredValue(before[index])) {
+        void queryClient.resetQueries({ queryKey, type: 'active' });
+      } else {
+        // Keep a fetch that the mount started: it already uses the new key (no second request)
+        void queryClient.refetchQueries({ queryKey, type: 'active' }, { cancelRefetch: false });
+      }
+    });
+  }, [apiKeys, queryClient]);
 
   const providers: ProviderModels[] = queries
     .map((query, index): ProviderModels => {
