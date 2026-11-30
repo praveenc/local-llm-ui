@@ -151,6 +151,26 @@ export function PreferencesDialog({
     },
   });
 
+  const isKiroSignedIn = kiroStatus?.state === 'signed-in';
+  const { phase: signInPhase, cancel: cancelSignIn, reset: resetSignIn } = kiroSignIn;
+  // Kiro is off (from this dialog or from another view): its row and panel are gone, so stop the
+  // sign-in and the wish to make Kiro the default. An old error must not show when Kiro is on again.
+  const kiroIsOn = enabledProviders.includes('kiro');
+  useEffect(() => {
+    if (kiroIsOn) return;
+    makeKiroDefault.current = false;
+    if (signInPhase === 'error') resetSignIn();
+    else cancelSignIn();
+  }, [kiroIsOn, signInPhase, cancelSignIn, resetSignIn]);
+  // The status turned signed in (for example, from a terminal): the sign-in of the app is over.
+  // An error would show again after a later sign-out.
+  useEffect(() => {
+    if (!isKiroSignedIn || signInPhase === 'idle') return;
+    makeKiroDefault.current = false;
+    if (signInPhase === 'error') resetSignIn();
+    else cancelSignIn();
+  }, [isKiroSignedIn, signInPhase, cancelSignIn, resetSignIn]);
+
   // Reload on open: other controls (the header theme toggle) also save preferences
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -279,6 +299,11 @@ export function PreferencesDialog({
   useLayoutEffect(() => {
     applyKiroDefault.current = (signedIn) => {
       if (!makeKiroDefault.current) return;
+      // Kiro is off: it cannot be the default provider
+      if (!enabledProviders.includes('kiro')) {
+        makeKiroDefault.current = false;
+        return;
+      }
       makeKiroDefault.current = false;
       // A closed dialog has an old snapshot: the header can have changed the theme since then
       const next: UserPreferences = {
