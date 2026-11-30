@@ -1,6 +1,6 @@
 import { BookMarked, Plus, Settings } from 'lucide-react';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -34,12 +34,38 @@ export function Sidebar({
   // One Search chats field filters Conversations and Kiro sessions
   const [query, setQuery] = useState('');
 
+  // The open chat, and the open chat when each Kiro import started. An import opens its chat
+  // only when the user did not open another chat during the import (#183).
+  const openChat = useRef(activeConversationId ?? null);
+  useEffect(() => {
+    openChat.current = activeConversationId ?? null;
+  }, [activeConversationId]);
+  const openAtImportStart = useRef(new Map<string, string | null>());
   const openConversation = useCallback(
-    (id: string) => onSelectConversation?.(id),
+    (id: string, sessionId: string) => {
+      const openAtStart = openAtImportStart.current.get(sessionId);
+      openAtImportStart.current.delete(sessionId);
+      if (openAtStart !== undefined && openAtStart !== openChat.current) return;
+      onSelectConversation?.(id);
+    },
     [onSelectConversation]
   );
   const kiro = useKiroSessions(openConversation);
-  const { syncIfNewer } = kiro;
+  const { rows, syncIfNewer } = kiro;
+  // An import starts when its row shows "Importing…". The render of the click comes before
+  // any other click of the user.
+  useEffect(() => {
+    const starts = openAtImportStart.current;
+    const importing = new Set(
+      Object.entries(rows).flatMap(([sessionId, row]) => ('importing' in row ? [sessionId] : []))
+    );
+    for (const sessionId of starts.keys()) {
+      if (!importing.has(sessionId)) starts.delete(sessionId);
+    }
+    for (const sessionId of importing) {
+      if (!starts.has(sessionId)) starts.set(sessionId, openChat.current);
+    }
+  }, [rows]);
   // Opening an imported Kiro chat first adds the turns that Kiro made since (in the terminal)
   const selectConversation = useCallback(
     (id: string) => {

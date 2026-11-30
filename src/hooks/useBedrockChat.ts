@@ -249,8 +249,9 @@ export function useBedrockChat({
     async (
       content: string,
       files?: ChatFile[],
-      // Used by forkAndSend: send into a conversation that state does not show yet
-      target?: { conversationId: string; history: UIMessage[] }
+      // Used by forkAndSend: send into a conversation that state does not show yet. `onScreen`
+      // is false when the user opened another chat during a wait: the reply runs in the background.
+      target?: { conversationId: string; history: UIMessage[]; onScreen: boolean }
     ) => {
       if (!selectedModel || isRunningStatus(status)) return;
 
@@ -263,18 +264,24 @@ export function useBedrockChat({
 
       // Create conversation if needed
       let currentConversationId = target?.conversationId ?? activeConversationId;
+      // The caller of a resend or a fork knows if the view still shows the chat
+      let onScreen = target ? target.onScreen : false;
       if (!currentConversationId) {
         const newConversation = await createConversation();
         currentConversationId = newConversation.id;
         // Agent and option picks made before the chat existed go with its first message (K9)
         movePendingSessionOptions(NEW_CHAT_KEY, currentConversationId);
-        setInternalConversationId(currentConversationId);
-        onConversationChange?.(currentConversationId);
+        // The user opened another chat during the wait: the new chat replies in the background
+        onScreen = latestConversationId.current === activeConversationId;
+        if (onScreen) {
+          setInternalConversationId(currentConversationId);
+          onConversationChange?.(currentConversationId);
+        }
       }
       // One reply per chat
       if (replyStore.isRunning(currentConversationId)) return;
       // A new chat or a fork is on screen now, also before the view renders it
-      if (target || !activeConversationId) {
+      if (onScreen) {
         replyStore.setOnScreen(currentConversationId);
         startedConversationId.current = currentConversationId;
       }
@@ -1087,6 +1094,9 @@ export function useBedrockChat({
     ]
   );
 
+  // Set while a resend or a fork waits for the stopped run of its chat (#221)
+  const waitingForStoppedRun = useRef(false);
+
   /**
    * Sends the user message at `userIndex` again with `content` and the message's files, after it
    * deletes that message and everything after it. sendMessage adds the user message again, so the
@@ -1105,23 +1115,37 @@ export function useBedrockChat({
         toast.error(blocked);
         return;
       }
-      // A stopped run can still save its reply so far. Wait for it, so that the delete removes it.
-      await replyStore.whenFinished(activeConversationId);
-      // The wait can give a shown message its stored id: read the messages before it again
-      const history = (replyStore.get(activeConversationId)?.messages ?? shownMessages).slice(
-        0,
-        userIndex
-      );
-      // Keep the stored rows of `history` only. The shown position is not the stored sequence:
-      // an imported Kiro chat starts at 0, and a stopped send can show a message that is not stored.
-      const rows = await getMessages(activeConversationId);
-      const firstDeleted = rows[storedCount(rows, history)];
-      if (firstDeleted) {
-        await deleteMessagesFromSequence(activeConversationId, firstDeleted.sequence);
+      // One resend or fork waits at a time: a second click during the wait does nothing (#221)
+      if (waitingForStoppedRun.current) return;
+      waitingForStoppedRun.current = true;
+      let history: UIMessage[];
+      try {
+        // A stopped run can still save its reply so far. Wait for it, so that the delete removes it.
+        await replyStore.whenFinished(activeConversationId);
+        // The wait can give a shown message its stored id: read the messages before it again
+        history = (replyStore.get(activeConversationId)?.messages ?? shownMessages).slice(
+          0,
+          userIndex
+        );
+        // Keep the stored rows of `history` only. The shown position is not the stored sequence:
+        // an imported Kiro chat starts at 0, and a stopped send can show a message that is not stored.
+        const rows = await getMessages(activeConversationId);
+        const firstDeleted = rows[storedCount(rows, history)];
+        if (firstDeleted) {
+          await deleteMessagesFromSequence(activeConversationId, firstDeleted.sequence);
+        }
+      } finally {
+        waitingForStoppedRun.current = false;
       }
       replyStore.dismiss(activeConversationId);
-      setMessages(history);
-      await sendMessage(content, files, { conversationId: activeConversationId, history });
+      // The user opened another chat during the wait: the resend runs in the background
+      const onScreen = latestConversationId.current === activeConversationId;
+      if (onScreen) setMessages(history);
+      await sendMessage(content, files, {
+        conversationId: activeConversationId,
+        history,
+        onScreen,
+      });
     },
     [
       status,
@@ -1186,26 +1210,39 @@ export function useBedrockChat({
   const forkAndSend = useCallback(
     async (messageIndex: number, content: string) => {
       if (!activeConversationId || !selectedModel || isRunningStatus(status)) return;
+      // One resend or fork waits at a time (see resendFrom)
+      if (waitingForStoppedRun.current) return;
+      waitingForStoppedRun.current = true;
 
       try {
-        // A stopped run can still save its reply so far: wait, then read the shown ids again
-        await replyStore.whenFinished(activeConversationId);
-        const shown = (replyStore.get(activeConversationId)?.messages ?? shownMessages).slice(
-          0,
-          messageIndex + 1
-        );
-        // Copy only the stored rows that the chat shows up to this message (see resendFrom)
-        const rows = await getMessages(activeConversationId);
-        const forked = await forkConversation(activeConversationId, storedCount(rows, shown));
+        let shown: UIMessage[];
+        let forked: Awaited<ReturnType<typeof forkConversation>>;
+        try {
+          // A stopped run can still save its reply so far: wait, then read the shown ids again
+          await replyStore.whenFinished(activeConversationId);
+          shown = (replyStore.get(activeConversationId)?.messages ?? shownMessages).slice(
+            0,
+            messageIndex + 1
+          );
+          // Copy only the stored rows that the chat shows up to this message (see resendFrom)
+          const rows = await getMessages(activeConversationId);
+          forked = await forkConversation(activeConversationId, storedCount(rows, shown));
+        } finally {
+          waitingForStoppedRun.current = false;
+        }
         // The fork shows its own rows' ids: a resend in the fork finds its rows by id
         const history = shown.map((m) => {
           const id = forked.messageIds.get(m.id);
           return id ? { ...m, id } : m;
         });
-        setInternalConversationId(forked.id);
-        onConversationChange?.(forked.id);
-        setMessages(history);
-        await sendMessage(content, undefined, { conversationId: forked.id, history });
+        // The user opened another chat during the wait: the fork replies in the background
+        const onScreen = latestConversationId.current === activeConversationId;
+        if (onScreen) {
+          setInternalConversationId(forked.id);
+          onConversationChange?.(forked.id);
+          setMessages(history);
+        }
+        await sendMessage(content, undefined, { conversationId: forked.id, history, onScreen });
       } catch (err) {
         console.error('Fork failed:', err);
         replyStore.fail(

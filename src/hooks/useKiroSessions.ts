@@ -111,7 +111,10 @@ export interface UseKiroSessionsResult {
   syncIfNewer: (conversationId: string) => void;
 }
 
-export function useKiroSessions(onOpen: (conversationId: string) => void): UseKiroSessionsResult {
+/** `onOpen` gets the session too, so that the caller can find what was open when it started */
+export function useKiroSessions(
+  onOpen: (conversationId: string, sessionId: string) => void
+): UseKiroSessionsResult {
   const queryClient = useQueryClient();
   const { status } = useKiroStatus();
   const show = useShowKiroSessions();
@@ -195,7 +198,7 @@ export function useKiroSessions(onOpen: (conversationId: string) => void): UseKi
           delete next[sessionId];
           return next;
         });
-        onOpen(conversationId);
+        onOpen(conversationId, sessionId);
       } catch (error) {
         console.error('Failed to import the Kiro session:', errorText(error, 'unknown error'));
         setRows((prev) => ({
