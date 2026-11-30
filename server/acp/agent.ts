@@ -272,13 +272,16 @@ export class AcpAgent<TInfo extends object> {
     const cwd = input.cwd ?? (await this.harness.workspaceDir());
     const stops = this.stopCount;
     let gen = await this.start();
+    const first = gen;
     let result: NewSessionResult;
     try {
       result = await this.call<NewSessionResult>(
         gen,
         'session/new',
         { cwd, mcpServers: [] },
-        this.timeouts.newSession
+        this.timeouts.newSession,
+        undefined,
+        (late) => this.closeLateSession(first, late?.sessionId)
       );
     } catch (error) {
       if (!(error instanceof AcpTimeoutError)) throw error;
@@ -299,7 +302,9 @@ export class AcpAgent<TInfo extends object> {
         gen,
         'session/new',
         { cwd, mcpServers: [] },
-        this.timeouts.newSession
+        this.timeouts.newSession,
+        undefined,
+        (late) => this.closeLateSession(gen, late?.sessionId)
       );
     }
     const sessionId = result.sessionId;
@@ -545,7 +550,8 @@ export class AcpAgent<TInfo extends object> {
           params,
           this.timeouts.loadSession,
           // When the answer line is handled: a later line of the same read is not replay
-          () => (replay.gen = undefined)
+          () => (replay.gen = undefined),
+          () => this.closeLateSession(gen, sessionId)
         );
       } finally {
         replay.gen = undefined;
@@ -769,7 +775,9 @@ export class AcpAgent<TInfo extends object> {
       gen,
       'session/load',
       { sessionId, cwd, mcpServers: [], _meta: this.harness.loadMeta },
-      this.timeouts.loadSession
+      this.timeouts.loadSession,
+      undefined,
+      () => this.closeLateSession(gen, sessionId)
     );
     void recordProcessGroups(gen.proc.child);
     gen.sessions.set(sessionId, { configOptions: result?.configOptions ?? [], opening: true });
@@ -789,12 +797,14 @@ export class AcpAgent<TInfo extends object> {
     method: string,
     params: unknown,
     timeoutMs: number,
-    onSettled?: () => void
+    onSettled?: () => void,
+    /** Runs with an answer that comes after the timeout (see AcpConnection.request) */
+    onLate?: (result: T) => void
   ): Promise<T> {
     this.pendingRequests += 1;
     this.clearIdle();
     try {
-      return await gen.conn.request<T>(method, params, { timeoutMs, onSettled });
+      return await gen.conn.request<T>(method, params, { timeoutMs, onSettled, onLate });
     } catch (error) {
       throw this.mapError(error);
     } finally {
@@ -820,11 +830,44 @@ export class AcpAgent<TInfo extends object> {
     configId: string,
     value: string
   ): Promise<SetConfigOptionResult> {
+    const target = gen.sessions.get(sessionId);
     return this.call<SetConfigOptionResult>(
       gen,
       'session/set_config_option',
       { sessionId, configId, value },
-      this.timeouts.configOption
+      this.timeouts.configOption,
+      undefined,
+      // The agent changed the option after the timeout: its options are the current ones
+      (late) => {
+        const session = gen.sessions.get(sessionId);
+        const options = late?.configOptions;
+        // A later open of the same session has newer options
+        if (!session || session !== target || this.gen !== gen) return;
+        if (!Array.isArray(options) || !options.length) return;
+        session.configOptions = options;
+        void this.runCheck(gen, sessionId, options);
+      }
+    );
+  }
+
+  /**
+   * A session/new or a session/load that answers after its timeout opened a session that the
+   * app does not use. session/close lets other programs use the session and frees the agent.
+   */
+  private closeLateSession(gen: Generation<TInfo>, sessionId: unknown): void {
+    if (typeof sessionId !== 'string' || this.gen !== gen || !gen.sessionCapabilities?.close) {
+      return;
+    }
+    // A later open of the same session uses it
+    if (gen.sessions.has(sessionId) || this.loading.has(sessionId) || this.replays.has(sessionId)) {
+      return;
+    }
+    console.warn(`[${this.harness.names.log}] closing a session that opened after a timeout`);
+    void this.call(gen, 'session/close', { sessionId }, this.timeouts.closeSession).catch(
+      (error: unknown) =>
+        console.warn(
+          `[${this.harness.names.log}] could not close a late session: ${error instanceof Error ? error.message : 'unknown error'}`
+        )
     );
   }
 
