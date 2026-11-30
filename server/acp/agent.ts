@@ -153,6 +153,10 @@ export class AcpAgent<TInfo extends object> {
   private readonly prompts = new Map<string, ActivePrompt<TInfo>>();
   private readonly loading = new Map<string, Promise<void>>();
   private readonly replays = new Map<string, Replay<TInfo>>();
+  /** Sessions that a caller holds for its next prompt (reserve/release): a count per session */
+  private readonly reserved = new Map<string, number>();
+  /** The set_config_option calls of setOption that run now: a count per session */
+  private readonly configChanges = new Map<string, number>();
   private readonly notificationListeners = new Set<AgentNotificationListener>();
   /** Options that the user set, applied again after a session/load */
   private readonly desired = new Map<string, Map<string, string>>();
@@ -202,9 +206,28 @@ export class AcpAgent<TInfo extends object> {
     return this.timeouts.cancelWait;
   }
 
-  /** True while a prompt runs in this session, also while its cancel is ending */
+  /**
+   * True while a prompt runs in this session, also while its cancel is ending, and while a
+   * caller holds the session with reserve()
+   */
   isBusy(sessionId: string): boolean {
-    return this.prompts.has(sessionId);
+    return this.prompts.has(sessionId) || this.reserved.has(sessionId);
+  }
+
+  /**
+   * Holds the session for a prompt that comes later (after ensureSession). While a caller holds
+   * it, the session is busy: replaySession refuses it, so it does not close the session. Each
+   * reserve() needs one release().
+   */
+  reserve(sessionId: string): void {
+    this.reserved.set(sessionId, (this.reserved.get(sessionId) ?? 0) + 1);
+  }
+
+  /** Ends one reserve() of the session */
+  release(sessionId: string): void {
+    const left = (this.reserved.get(sessionId) ?? 0) - 1;
+    if (left > 0) this.reserved.set(sessionId, left);
+    else this.reserved.delete(sessionId);
   }
 
   /**
@@ -350,7 +373,16 @@ export class AcpAgent<TInfo extends object> {
     if (!option.options?.some((o) => o.value === value)) {
       throw this.harness.createError('option', `${agent} option ${configId} has no value ${value}`);
     }
-    const options = await this.setConfig(gen, sessionId, configId, value);
+    // A prompt that starts during the change would run on the new value: prompt() refuses it
+    this.configChanges.set(sessionId, (this.configChanges.get(sessionId) ?? 0) + 1);
+    let options: ConfigOption[];
+    try {
+      options = await this.setConfig(gen, sessionId, configId, value);
+    } finally {
+      const left = (this.configChanges.get(sessionId) ?? 0) - 1;
+      if (left > 0) this.configChanges.set(sessionId, left);
+      else this.configChanges.delete(sessionId);
+    }
     const after = options.find((o) => o.id === configId)?.currentValue;
     if (after !== value) {
       throw this.harness.createError('option', `${agent} did not change ${configId} to ${value}`);
@@ -385,7 +417,8 @@ export class AcpAgent<TInfo extends object> {
     }
   ): Promise<StopReason> {
     const { agent } = this.harness.names;
-    if (this.prompts.has(sessionId)) {
+    // Also while an option change of this session runs: it would apply during the reply
+    if (this.prompts.has(sessionId) || this.configChanges.has(sessionId)) {
       throw this.harness.createError('busy', `${agent} is still answering in this chat`);
     }
     const gen = this.liveGeneration(sessionId);
@@ -477,14 +510,15 @@ export class AcpAgent<TInfo extends object> {
    * The session is not live afterwards.
    *
    * `cwd` must come from the agent's own session list, never from the browser. Throws the
-   * 'busy' error while a prompt, a load, or another replay runs in the session.
+   * 'busy' error while a prompt, a load, or another replay runs in the session, and while a
+   * caller holds the session with reserve().
    */
   async replaySession(
     sessionId: string,
     cwd: string,
     onUpdate: (update: SessionUpdate) => void
   ): Promise<LoadSessionResult> {
-    if (this.prompts.has(sessionId) || this.loading.has(sessionId) || this.replays.has(sessionId)) {
+    if (this.isBusy(sessionId) || this.loading.has(sessionId) || this.replays.has(sessionId)) {
       throw this.harness.createError(
         'busy',
         `${this.harness.names.agent} is still answering in this chat`

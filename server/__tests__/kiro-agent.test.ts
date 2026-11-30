@@ -888,6 +888,37 @@ describe('KiroAgent review fixes', () => {
     await c.agent.setOption(sessionId, 'model', 'claude-fake-1');
   });
 
+  it('reserve makes a session busy until each release, and replaySession refuses it', async () => {
+    const c = await setup();
+    const { sessionId, cwd } = await c.agent.newSession();
+    c.agent.reserve(sessionId);
+    c.agent.reserve(sessionId);
+    expect(c.agent.isBusy(sessionId)).toBe(true);
+    // No prompt runs: a request that holds the session does not wait for itself
+    expect(await c.agent.waitForIdle(sessionId, 10)).toBe(true);
+    await expect(c.agent.replaySession(sessionId, cwd, () => undefined)).rejects.toBeInstanceOf(
+      KiroBusyError
+    );
+    c.agent.release(sessionId);
+    expect(c.agent.isBusy(sessionId)).toBe(true);
+    c.agent.release(sessionId);
+    expect(c.agent.isBusy(sessionId)).toBe(false);
+    expect(c.agent.isLive(sessionId)).toBe(true);
+    expect(methods(await c.log())).not.toContain('session/close');
+  });
+
+  it('prompt refuses while an option change of the session runs', async () => {
+    const c = await setup({ FAKE_KIRO_CHAT: '1', FAKE_KIRO_SLOW_CONFIG_MS: '300' });
+    const { sessionId } = await c.agent.newSession();
+    const change = c.agent.setOption(sessionId, 'model', 'think-fake');
+    await expect(c.agent.prompt(sessionId, text('hi'), collect())).rejects.toBeInstanceOf(
+      KiroBusyError
+    );
+    await change;
+    expect(await c.agent.prompt(sessionId, text('hi'), collect())).toBe('end_turn');
+    expect(methods(await c.log()).filter((m) => m === 'session/prompt')).toHaveLength(1);
+  });
+
   // minor: initialize checks
   it('maps -32000 Authentication required to KiroSignedOutError', async () => {
     const c = await setup({ FAKE_KIRO_MODE: 'auth-required' });
