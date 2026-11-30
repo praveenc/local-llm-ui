@@ -342,12 +342,20 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
   });
 
   it('a chat whose record went away is not marked as read, so a later record is read', async () => {
+    // The record stores another agent than the lists show, so the snapshot shows when the hook
+    // has read the record
+    await db.conversations.update('conv-d9', {
+      kiro: { sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-b' } },
+    });
     const old = renderHook(() => useSessionOptions('conv-d9'));
-    await waitFor(() => expect(old.result.current.snapshot).not.toBeNull());
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(() => expect(old.result.current.snapshot?.mode?.currentValue).toBe('agent-b'));
+    // Run the effect of the hook that read the record, before the reset
+    await act(async () => {});
     forgetPendingSessionOptions();
     await db.conversations.delete('conv-d9');
-    await new Promise((r) => setTimeout(r, 50));
+    // The hook has seen that the record is gone
+    await waitFor(() => expect(old.result.current.snapshot?.mode?.currentValue).toBe('agent-a'));
+    await act(async () => {});
     old.unmount();
     await db.conversations.add({
       ...chat({ sessionId: SESSION, seenMessages: 2 }),

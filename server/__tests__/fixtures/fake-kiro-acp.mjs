@@ -6,6 +6,8 @@
 // load-error: session/load answers an ACP error, like a damaged session on disk
 // auth-required: initialize succeeds, session/new answers -32000 'Authentication required'
 // FAKE_KIRO_HANG_NEW_AT: with hang-new, the session/new call (1-based) that hangs (default 1)
+// FAKE_KIRO_HOLD_NEW=1: session/new waits while the file $HOME/hold-new exists. A test makes the
+//   file, and removes it to let the held session/new calls go on.
 // FAKE_KIRO_STATE_DIR: folder for marker files (hang-new hangs on the first process only)
 // FAKE_KIRO_LOG: file; each received message is appended as one JSON line {pid, msg}
 // FAKE_KIRO_SPAWN_GRANDCHILD=1: start a long-lived process in its own process group
@@ -720,6 +722,14 @@ const handlers = {
     };
   },
   'session/new'(params) {
+    const hold = path.join(process.env.HOME ?? '', 'hold-new');
+    if (process.env.FAKE_KIRO_HOLD_NEW === '1' && existsSync(hold)) {
+      // Wait until the test removes the file, then answer as usual
+      return (async () => {
+        while (existsSync(hold)) await sleep(10);
+        return handlers['session/new'](params);
+      })();
+    }
     if (mode === 'signed-out' || mode === 'auth-required') {
       throw { code: -32000, message: 'Authentication required. Not logged in.' };
     }
