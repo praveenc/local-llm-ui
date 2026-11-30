@@ -24,6 +24,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Kiro does not start the prompt when you close the tab or click **Stop** while the app checks Kiro CLI. Before, Kiro ran the whole prompt with no reader: tools ran and credits were spent ([#223])
 - The app lets go of the Kiro session after each message, also after an error, a model that Kiro no longer offers, or a **Stop** before the reply. Before, the terminal could not continue the session until Kiro CLI stopped after 10 minutes without use ([#223])
 - A Kiro reply always runs on the model that its message asked for. When a second tab changes the model of the same chat at the same time, the first tab gets "Kiro is still answering in this chat". Before, the reply of the first tab could run on the model of the second tab ([#223])
+- After you sign in to Kiro or sign out, the Kiro row and the chats use the new state at once. Before, a status check that started before the change could show the old state, and the server kept it for up to 30 s ([#224])
+- After you change the Kiro account, the model picker shows the models of the new account. Before, it could show the models of the previous account for up to 1 hour ([#224])
+- The **Kiro sessions** list shows a session that Kiro reported just before. Before, a list that you opened while an older list loaded did not show the new session ([#224])
 
 ## [1.7.0] - 2026-11-29
 
@@ -424,6 +427,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#224]: https://github.com/praveenc/local-llm-ui/pull/224
 [#223]: https://github.com/praveenc/local-llm-ui/pull/223
 [#217]: https://github.com/praveenc/local-llm-ui/pull/217
 [#216]: https://github.com/praveenc/local-llm-ui/pull/216
