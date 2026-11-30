@@ -572,10 +572,14 @@ const ChatContainer = ({
         ? 'select a model first'
         : undefined;
 
-  const lastAssistantIndex = messages.reduce(
-    (lastIdx, msg, idx) => (msg.role === 'assistant' ? idx : lastIdx),
-    -1
-  );
+  // The announcer starts again when the user moves from one saved chat to another. It keeps
+  // its state when a new chat gets its first id, because the first reply is already running.
+  const [announcerChat, setAnnouncerChat] = useState(externalConversationId ?? null);
+  const [announcerKey, setAnnouncerKey] = useState(externalConversationId ?? 'new');
+  if ((externalConversationId ?? null) !== announcerChat) {
+    setAnnouncerChat(externalConversationId ?? null);
+    if (announcerChat !== null) setAnnouncerKey(externalConversationId ?? 'new');
+  }
 
   // A failed reply that was saved with its output is a reply now (#134): its Regenerate redoes
   // it, so the error line has no Retry
@@ -586,7 +590,12 @@ const ChatContainer = ({
 
   return (
     <>
-      <StreamStatusAnnouncer isLoading={isLoading} hasError={Boolean(error)} />
+      <StreamStatusAnnouncer
+        key={announcerKey}
+        isLoading={isLoading}
+        hasError={Boolean(error)}
+        stopped={wasInterrupted}
+      />
       <div className="relative flex flex-col h-full">
         <FittedContainer>
           <div className="h-full" style={{ paddingBottom: composerHeight + SCROLL_BUTTON_STRIP }}>
@@ -751,12 +760,16 @@ const ChatContainer = ({
                             </MessageActions>
                           )}
                           {message.role === 'assistant' &&
-                            index === lastAssistantIndex &&
+                            isLastMessage &&
                             wasInterrupted &&
                             !message.endedAs && <InterruptedIndicator />}
                         </Fragment>
                       );
                     })}
+                    {/* Stop before the first chunk: the new reply has no message yet */}
+                    {wasInterrupted &&
+                      messages.length > 0 &&
+                      messages[messages.length - 1].role === 'user' && <InterruptedIndicator />}
                     {/* The work row shows its own live step */}
                     {isLoading && !hasWork(messages[messages.length - 1]) && (
                       <GeneratingIndicator status={streamStatus} />

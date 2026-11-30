@@ -10,15 +10,29 @@ interface StreamStatusAnnouncerProps {
   isLoading: boolean;
   /** True when the reply ended in an error; the error alert speaks for itself */
   hasError?: boolean;
+  /** True when the user stopped the reply */
+  stopped?: boolean;
 }
 
-export function StreamStatusAnnouncer({ isLoading, hasError }: StreamStatusAnnouncerProps) {
+export function StreamStatusAnnouncer({
+  isLoading,
+  hasError,
+  stopped,
+}: StreamStatusAnnouncerProps) {
   const [wasLoading, setWasLoading] = useState(isLoading);
   const [message, setMessage] = useState('');
 
   if (isLoading !== wasLoading) {
     setWasLoading(isLoading);
-    setMessage(isLoading ? 'Generating response' : hasError ? '' : 'Response complete');
+    setMessage(
+      isLoading
+        ? 'Generating response'
+        : hasError
+          ? ''
+          : stopped
+            ? 'Response stopped'
+            : 'Response complete'
+    );
   }
 
   return (
