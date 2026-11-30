@@ -220,6 +220,7 @@ A reply belongs to the chat that you sent it from. You do not need to wait for a
 
 - Click **New chat**, or click a different chat, while a reply streams. The reply keeps running and the app saves it in its own chat. It does not show in the other chat.
 - Send a message in the new chat. Each chat can have one running reply, so several chats can reply at the same time.
+- If you open a different chat before a new chat, a fork, or an imported Kiro session is ready, the app keeps the chat that you opened. The other chat shows in the sidebar, and its reply runs there.
 - In the sidebar, a chat with a running reply says **Replying…** next to a small spinner. The spinner stops moving when your system asks for reduced motion. A Kiro chat that waits for your answer to a tool question says **Waiting for your answer**.
 - Go back to a chat with a running reply to see the reply as it streams. The send button is the stop button there. **Stop** stops only the reply of the open chat.
 - Go back after the reply ended to see the saved reply.

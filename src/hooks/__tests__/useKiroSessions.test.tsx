@@ -169,7 +169,7 @@ describe('useKiroSessions', () => {
     expect(service.openSession).toHaveBeenCalledWith(id(1), 0);
     const conversation = await db.conversations.where('kiro.sessionId').equals(id(1)).first();
     expect(conversation).toMatchObject({ title: 'Session 1', kiro: { turns: 1, seenMessages: 2 } });
-    expect(onOpen).toHaveBeenCalledWith(conversation?.id);
+    expect(onOpen).toHaveBeenCalledWith(conversation?.id, id(1));
     expect(result.current.rows).toEqual({});
     await waitFor(() => expect(result.current.sessions?.map((s) => s.sessionId)).toEqual([id(2)]));
 
@@ -177,7 +177,7 @@ describe('useKiroSessions', () => {
       await result.current.importSession(id(1));
     });
     expect(service.openSession).toHaveBeenCalledTimes(1);
-    expect(onOpen).toHaveBeenLastCalledWith(conversation?.id);
+    expect(onOpen).toHaveBeenLastCalledWith(conversation?.id, id(1));
     expect(await db.conversations.count()).toBe(1);
   });
 
