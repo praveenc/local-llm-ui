@@ -113,8 +113,9 @@ export function createLMStudioAISDKProxy(): Connect.NextHandleFunction {
         ...toolLoopOptions(tools, { maxSteps: request.maxToolSteps }),
       });
 
-      // Models without a reasoning field write <think> tags in the text
-      const splitter = createThinkTagSplitter();
+      // Models without a reasoning field write <think> tags in the text. Each step of the tool
+      // loop gets its own splitter.
+      let splitter = createThinkTagSplitter();
       const writeParts = (parts: Array<{ type: 'reasoning' | 'content'; text: string }>) => {
         for (const out of parts) {
           res.write(`data: ${JSON.stringify({ [out.type]: out.text })}\n\n`);
@@ -128,6 +129,12 @@ export function createLMStudioAISDKProxy(): Connect.NextHandleFunction {
       for await (const part of result.stream) {
         if (part.type === 'text-delta') {
           writeParts(splitter.push(part.text));
+        } else if (part.type === 'text-end') {
+          // Text that the splitter holds back (for example "<") comes out before the tool call
+          writeParts(splitter.flush());
+        } else if (part.type === 'finish-step') {
+          // An unclosed <think> does not go into the next step
+          splitter = createThinkTagSplitter();
         } else if (part.type === 'reasoning-delta') {
           res.write(`data: ${JSON.stringify({ reasoning: part.text })}\n\n`);
         } else if (part.type === 'tool-call') {

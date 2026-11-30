@@ -52,6 +52,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Try again** and then **Continue** after a Kiro sign-in error start a new sign-in. The server waits at most 3 seconds for the old sign-in to stop. Before, the two buttons did nothing until the old sign-in ended ([#232])
 - When Kiro CLI answers after the app stops waiting, the app closes the Kiro session that it does not use, and it keeps the model and the options that Kiro CLI uses. Before, the session stayed loaded in Kiro CLI, a terminal said that another program had it, and the app showed the old model ([#233])
 - Kiro starts after you delete the `~/.local-llm-ui/kiro` folder while the app runs. The app makes the folder again at each start of Kiro CLI. Before, Kiro did not start until you restarted the dev server ([#233])
+- The provider choice stays in effect after one short error while the server reads `providers.json`. Before, the server kept the error until a save or a restart, showed the first-run screen again, and let every provider through ([#234])
+- **Stop** cancels the Ollama model check that runs before a reply with a thinking effort, and the check ends after 10 seconds. Before, a slow Ollama kept the request open, and **Stop** had no effect ([#234])
+- The model list waits 5 seconds before it checks an unreachable LM Studio again, and two requests at the same time share one connection. Before, each refresh ran a new check, and one request could get "Internal server error" instead of "not connected" ([#234])
+- A failed OpenRouter model list fetch does not erase a list that is still fresh. Before, a PDF went to the free parser for 60 seconds, and not to the PDF input of the model ([#234])
+- Local models (Ollama, LM Studio) show the text of a step before its tool call, and each step starts as answer text. Before, a partial `<think>` tag at the end of a step showed after the tool call, and an unclosed `<think>` made the whole next step show as reasoning ([#234])
 
 ## [1.7.0] - 2026-11-29
 
@@ -452,6 +457,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#234]: https://github.com/praveenc/local-llm-ui/pull/234
 [#233]: https://github.com/praveenc/local-llm-ui/pull/233
 [#232]: https://github.com/praveenc/local-llm-ui/pull/232
 [#231]: https://github.com/praveenc/local-llm-ui/pull/231

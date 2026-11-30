@@ -38,6 +38,7 @@ import {
 } from './web-search.ts';
 
 const OLLAMA_API = 'http://localhost:11434/api';
+const SHOW_TIMEOUT_MS = 10_000;
 
 // Create Ollama provider instance
 const ollama = createOllama({
@@ -49,13 +50,16 @@ const ollama = createOllama({
  * capability reject a `think` value, so `supported` is false for them and when the lookup fails.
  */
 async function getOllamaThinking(
-  model: string
+  model: string,
+  abortSignal: AbortSignal
 ): Promise<{ supported: boolean; thinking?: OllamaThinkingInfo }> {
   try {
     const response = await fetch(`${OLLAMA_API}/show`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model }),
+      // Stop ends the lookup, and Ollama gets 10 s to answer
+      signal: AbortSignal.any([abortSignal, AbortSignal.timeout(SHOW_TIMEOUT_MS)]),
     });
     if (!response.ok) return { supported: false };
     const data = (await response.json()) as {
@@ -135,7 +139,7 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
       // turn thinking on for model names that suggest a thinking model.
       let think: boolean | string | undefined;
       if (request.thinkingEffort !== undefined && request.thinkingEffort !== 'default') {
-        const info = await getOllamaThinking(request.model);
+        const info = await getOllamaThinking(request.model, abortSignal);
         if (info.supported) think = ollamaThinkValue(request.thinkingEffort, info.thinking);
       }
       const model =
@@ -163,8 +167,14 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
           }),
       });
 
-      // Split <think> tags in the text (for models that write thinking inline instead of in a separate field)
-      const splitter = createThinkTagSplitter();
+      // Split <think> tags in the text (for models that write thinking inline instead of in a
+      // separate field). Each step of the tool loop gets its own splitter.
+      let splitter = createThinkTagSplitter();
+      const writeParts = (parts: Array<{ type: 'reasoning' | 'content'; text: string }>) => {
+        for (const out of parts) {
+          res.write(`data: ${JSON.stringify({ [out.type]: out.text })}\n\n`);
+        }
+      };
 
       // Set up SSE response
       startEventStream(res);
@@ -172,9 +182,13 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
       // Stream the response - use fullStream to handle tool calls
       for await (const part of result.stream) {
         if (part.type === 'text-delta') {
-          for (const out of splitter.push(part.text)) {
-            res.write(`data: ${JSON.stringify({ [out.type]: out.text })}\n\n`);
-          }
+          writeParts(splitter.push(part.text));
+        } else if (part.type === 'text-end') {
+          // Text that the splitter holds back (for example "<") comes out before the tool call
+          writeParts(splitter.flush());
+        } else if (part.type === 'finish-step') {
+          // An unclosed <think> does not go into the next step
+          splitter = createThinkTagSplitter();
         } else if (part.type === 'reasoning-delta') {
           // Thinking that Ollama returns in its own field (message.thinking)
           res.write(`data: ${JSON.stringify({ reasoning: part.text })}\n\n`);
@@ -206,9 +220,7 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
       }
 
       // Release text held back at the end of the stream (for example a partial "<thi")
-      for (const out of splitter.flush()) {
-        res.write(`data: ${JSON.stringify({ [out.type]: out.text })}\n\n`);
-      }
+      writeParts(splitter.flush());
 
       // Explain a reply that ends with no answer text
       const notice = await noAnswerNotice(result);

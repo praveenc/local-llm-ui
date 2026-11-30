@@ -71,6 +71,8 @@ function storeModalities(payload: OpenRouterModelsResponse): void {
     if (typeof model.id === 'string') byModel.set(model.id, inputModalitiesOf(model));
   }
   modalitiesCache = { at: Date.now(), byModel };
+  // A fresh list ends the back-off of an earlier failed fetch
+  listFailedAt = null;
 }
 
 /** How long a failed list fetch is remembered: no new fetch, and the free parser, in that time */
@@ -104,12 +106,15 @@ async function modelInputModalities(modelId: string, apiKey: string): Promise<st
     } catch {
       // No list: the model counts as one that cannot read files, so the free parser runs
     }
-    if (!loaded) {
+    if (loaded) {
+      listFailedAt = null;
+    } else if (!(modalitiesCache && Date.now() - modalitiesCache.at <= MODALITIES_TTL_MS)) {
+      // No fresh list: back off. Another call (the models route) can have stored a fresh list
+      // while this fetch ran. A failure of the older fetch must not erase that list.
       listFailedAt = Date.now();
       modalitiesCache = null;
       return [];
     }
-    listFailedAt = null;
   }
   return modalitiesCache?.byModel.get(modelId) ?? [];
 }
