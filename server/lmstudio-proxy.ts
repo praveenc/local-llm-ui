@@ -22,42 +22,66 @@ async function isLMStudioReachable(): Promise<boolean> {
   }
 }
 
+const NOT_CONNECTED_MESSAGE =
+  'LM Studio is not connected. Start LM Studio and enable its local server.';
+
+/** The app's own "not connected" error. It already ran the wait of 5 s, so no reset follows it. */
+class LMStudioNotConnectedError extends Error {
+  constructor() {
+    super(NOT_CONNECTED_MESSAGE);
+    this.name = 'LMStudioNotConnectedError';
+  }
+}
+
+/** The connection that is in progress. Calls at the same time share it. */
+let connecting: Promise<LMStudioClient> | null = null;
+
+async function connect(): Promise<LMStudioClient> {
+  const isReachable = await isLMStudioReachable();
+  if (!isReachable) {
+    clientConnectionFailed = true;
+    // The wait of 5 s starts when the attempt fails, also when the SDK test took 5 s to fail
+    lastConnectionAttempt = Date.now();
+    throw new LMStudioNotConnectedError();
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // Create client with error handling
+    const next = new LMStudioClient({
+      // Use default localhost connection
+      baseUrl: 'ws://127.0.0.1:1234',
+    });
+    // Test the connection by making a simple call with a timeout
+    const timeoutPromise = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Connection timeout')), 5000);
+    });
+    await Promise.race([next.system.listDownloadedModels(), timeoutPromise]);
+    client = next;
+    clientConnectionFailed = false;
+    return next;
+  } catch {
+    client = null;
+    clientConnectionFailed = true;
+    lastConnectionAttempt = Date.now();
+    throw new LMStudioNotConnectedError();
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function getClient(): Promise<LMStudioClient> {
-  const now = Date.now();
+  if (client) return client;
 
   // If connection previously failed, wait before retrying
-  if (clientConnectionFailed && now - lastConnectionAttempt < CONNECTION_RETRY_DELAY) {
-    throw new Error('LM Studio is not connected. Start LM Studio and enable its local server.');
+  if (clientConnectionFailed && Date.now() - lastConnectionAttempt < CONNECTION_RETRY_DELAY) {
+    throw new LMStudioNotConnectedError();
   }
 
-  if (!client) {
-    lastConnectionAttempt = now;
-
-    const isReachable = await isLMStudioReachable();
-    if (!isReachable) {
-      clientConnectionFailed = true;
-      throw new Error('LM Studio is not connected. Start LM Studio and enable its local server.');
-    }
-
-    try {
-      // Create client with error handling
-      client = new LMStudioClient({
-        // Use default localhost connection
-        baseUrl: 'ws://127.0.0.1:1234',
-      });
-      // Test the connection by making a simple call with a timeout
-      const timeoutPromise = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error('Connection timeout')), 5000);
-      });
-      await Promise.race([client.system.listDownloadedModels(), timeoutPromise]);
-      clientConnectionFailed = false;
-    } catch {
-      client = null;
-      clientConnectionFailed = true;
-      throw new Error('LM Studio is not connected. Start LM Studio and enable its local server.');
-    }
-  }
-  return client;
+  connecting ??= connect().finally(() => {
+    connecting = null;
+  });
+  return connecting;
 }
 
 // Reset client on connection errors (allows retry)
@@ -108,8 +132,9 @@ export async function handleLMStudioRequest(
       console.warn('[LMStudio] Model discovery unavailable — local server is not connected.');
       errorMessage = 'LM Studio is not connected. Start LM Studio and enable its local server.';
       statusCode = 503;
-      // Reset client so next request will try to reconnect
-      resetClient();
+      // Reset the client so the next request connects again. Not after the app's own error:
+      // it set the wait of 5 s, and a reset would end the wait.
+      if (!(error instanceof LMStudioNotConnectedError)) resetClient();
     } else {
       console.error('LMStudio SDK proxy error:', error);
     }
