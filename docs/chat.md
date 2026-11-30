@@ -239,3 +239,5 @@ When you delete a chat with a running reply, the app stops the reply first. A re
 If you delete a chat in another tab, a message that you send to it in this tab does not go to the model. The chat shows "This chat was deleted in another tab." Open a different chat, or click **New chat**.
 
 When you stop a reply, or a reply fails, the app saves the part that came, with the word **Stopped** or **Failed** under it. The reply stays after a reload, the model gets it with your next message, and you can rate it or click **Regenerate**. A reply that failed before any text came is not saved. Click **Retry** to send the message again.
+
+When you stop a reply before any text comes, your question has no reply. The chat then shows "Response stopped" and a **Retry** button under the question. After a reload, a chat that ends with a question shows "No reply" and **Retry**. Click **Retry** to send the question again. The button is not in a Kiro chat, and it is not there when the error message already has its own **Retry**.
