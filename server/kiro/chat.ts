@@ -89,6 +89,9 @@ export type KiroChatAgent = Pick<
   | 'deleteSession'
   | 'closeSession'
   | 'isBusy'
+  | 'isLive'
+  | 'reserve'
+  | 'release'
   | 'waitForIdle'
   | 'cancelWaitMs'
   | 'listSessions'
@@ -252,7 +255,17 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
     }
     const request = parsed.value;
 
+    const controller = new AbortController();
+    // The browser clicked Stop or closed the page. Attached before the status read: that read
+    // can run kiro-cli, and a close during it must stop the request too.
+    res.on('close', () => {
+      if (!res.writableEnded) controller.abort();
+    });
+    // The browser left before the listener was attached
+    if (res.destroyed) controller.abort();
     const status = await statusReader.read();
+    // The browser left during the status read: send no prompt
+    if (controller.signal.aborted) return;
     if (status.state === 'not-installed') {
       sendJson(res, 503, { error: 'Kiro CLI is not installed.' });
       return;
@@ -280,7 +293,6 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
       logged = true;
       console.log(`[kiro] chat reply ended: ${stopReason} (${Date.now() - started} ms)`);
     };
-    const controller = new AbortController();
     // A session that this request made, until session/prompt is sent: deleted when the request
     // ends before that, so no empty session stays on disk
     let unused: string | undefined;
@@ -288,16 +300,14 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
     const pings = new Set<NodeJS.Timeout>();
     // The session that this request counts in `inUse` (K7)
     let using: string | undefined;
+    // After Kiro's lease error the session belongs to the other program: no close (K7)
+    let leased = false;
     try {
       res.statusCode = 200;
       res.setHeader('Content-Type', 'text/event-stream');
       res.setHeader('Cache-Control', 'no-cache');
       res.setHeader('Connection', 'keep-alive');
       res.flushHeaders();
-      // The browser clicked Stop or closed the page
-      res.on('close', () => {
-        if (!res.writableEnded) controller.abort();
-      });
       const send = (event: ChatEvent) => {
         if (res.writableEnded || res.destroyed) return;
         res.write(`data: ${JSON.stringify(event)}\n\n`);
@@ -311,6 +321,9 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
       if (session.created) unused = id;
       using = id;
       inUse.set(id, (inUse.get(id) ?? 0) + 1);
+      // The agent counts the session as busy until the finally block: a replay of the session
+      // (POST /api/kiro/sessions/open) must not close it before the prompt
+      agent.reserve(id);
       models.update(agent.configOptions(id));
       const unseen = unseenMessages(request.history, request.seenMessages, session.created);
 
@@ -330,6 +343,8 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
           endStreamWithError(res, BUSY_TEXT);
           return;
         }
+        // A cancel that timed out stopped the process: open the session again on the new one
+        if (!agent.isLive(id)) await agent.ensureSession(id, opened.cwd);
       }
       if (controller.signal.aborted) {
         stopReason = 'cancelled';
@@ -437,12 +452,8 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
       // Every question of this reply ended when the prompt ended (K6): stop its pings now
       for (const ping of pings) clearInterval(ping);
       pings.clear();
-      // Release the session so that the terminal can resume it (K7), unless another request
-      // waits for it. After the reply ends, so a slow close does not keep it streaming. Only
-      // after a prompt that ended here: after Kiro's lease error the session belongs to the
-      // other program.
-      if (inUse.get(id) === 1) await agent.closeSession(id).catch(() => undefined);
     } catch (error) {
+      if (kiroLeaseErrorText(error)) leased = true;
       // The error's class and message only: never the request
       console.warn(
         `[kiro] chat failed: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'}`
@@ -453,10 +464,13 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
     } finally {
       for (const ping of pings) clearInterval(ping);
       pings.clear();
+      let last = false;
       if (using) {
         const left = (inUse.get(using) ?? 1) - 1;
         if (left > 0) inUse.set(using, left);
         else inUse.delete(using);
+        last = left <= 0;
+        agent.release(using);
       }
       if (!res.writableEnded && !res.destroyed) res.end();
       if (unused) {
@@ -465,6 +479,11 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
         } catch {
           // The session stays on disk; no conversation refers to it
         }
+      } else if (using && last && !leased) {
+        // Release the session on every way out, so that the terminal can resume it (K7). Not
+        // while another request uses it: the last one closes it. After the response ends, so a
+        // slow close does not keep the stream open.
+        await agent.closeSession(using).catch(() => undefined);
       }
       logEnd();
     }

@@ -19,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A chat that you renamed keeps its name after you edit its first message or regenerate its first reply. A title from Kiro stays too. Before, the app set the automatic title again ([#216])
 - The Preferences dialog keeps a change that you saved in another tab while the dialog was open: an API key, a setting, or a provider that you turned on. Before, the dialog wrote its old values back, and a switch could turn the other provider off again ([#217])
 - **Not saved** goes away when you undo the change that caused it. Before, the message stayed ([#217])
+- A Kiro session that you open from the **Kiro sessions** list while a message to it is about to send no longer breaks that message. The open says that Kiro is busy, and the message goes on. Before, the open closed the session, and the message failed with a wrong model error ([#223])
+- A Kiro message that you send right after **Stop** gets its answer when Kiro does not stop in time. Before, the message failed with "Kiro does not offer the model … any more" ([#223])
+- Kiro does not start the prompt when you close the tab or click **Stop** while the app checks Kiro CLI. Before, Kiro ran the whole prompt with no reader: tools ran and credits were spent ([#223])
+- The app lets go of the Kiro session after each message, also after an error, a model that Kiro no longer offers, or a **Stop** before the reply. Before, the terminal could not continue the session until Kiro CLI stopped after 10 minutes without use ([#223])
+- A Kiro reply always runs on the model that its message asked for. When a second tab changes the model of the same chat at the same time, the first tab gets "Kiro is still answering in this chat". Before, the reply of the first tab could run on the model of the second tab ([#223])
 
 ## [1.7.0] - 2026-11-29
 
@@ -419,6 +424,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#223]: https://github.com/praveenc/local-llm-ui/pull/223
 [#217]: https://github.com/praveenc/local-llm-ui/pull/217
 [#216]: https://github.com/praveenc/local-llm-ui/pull/216
 [#215]: https://github.com/praveenc/local-llm-ui/pull/215
