@@ -37,6 +37,7 @@ The MCP popover and **Check** show the reason, with the last lines of the server
 - **x is not a program:** the full path does not go to a file that can run. Make sure that the file exists, that it is not a folder, and that it is executable (`chmod +x`).
 - **The server did not answer in 15 s:** the first start of `npx` or `uvx` can take a long time, because it downloads the package. Click **Check** again.
 - **The server stopped before it answered:** read the last lines in the message. Often an argument or an environment variable is wrong. Remove quotes from the values.
+- **The tool did not answer in 5 minutes:** the server got the tool call, but it sent no answer. The app stops each tool call after 5 minutes. Read the output of the server in the terminal that runs `npm run dev`.
 
 ## The reply stops before the answer
 
