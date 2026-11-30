@@ -161,6 +161,8 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
 
   let cached: { entries: Entry[]; at: number } | undefined;
   let loading: Promise<Entry[]> | undefined;
+  /** The generation that the running list started in */
+  let loadingAt = 0;
   /** Counts the drops: a list that started before a drop is not kept */
   let generation = 0;
 
@@ -173,10 +175,12 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
   /** Kiro's list, parsed and newest first, from the cache when it is fresh */
   function entries(): Promise<Entry[]> {
     if (cached && now() - cached.at < ttlMs) return Promise.resolve(cached.entries);
-    if (!loading) {
+    // A list that started before a change notice can miss the new session: start a new one
+    if (!loading || loadingAt !== generation) {
       const started = Date.now();
       const at = generation;
-      loading = agent
+      loadingAt = at;
+      const run: Promise<Entry[]> = (loading = agent
         .listSessions()
         .then((result) => {
           const parsed = result.sessions
@@ -190,8 +194,8 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
           return parsed;
         })
         .finally(() => {
-          loading = undefined;
-        });
+          if (loading === run) loading = undefined;
+        }));
     }
     return loading;
   }
