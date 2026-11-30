@@ -59,6 +59,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Local models (Ollama, LM Studio) show the text of a step before its tool call, and each step starts as answer text. Before, a partial `<think>` tag at the end of a step showed after the tool call, and an unclosed `<think>` made the whole next step show as reasoning ([#234])
 - A numbered list in a reply shows the full number for items 10 and up. Before, the first digit of "10." and of larger numbers was cut off. A numbered list has more room for its numbers, and the text moves about 11 px to the right. A list that starts at 100 or more and has fewer than 100 items can still lose the first digit of its numbers ([#239])
 - When you stop a reply before any text comes, the chat shows "Response stopped" and a **Retry** button under your question. After a reload, a chat that ends with a question shows "No reply" and **Retry**. Before, the chat showed no button to send the question again, so you had to edit or copy the question ([#239])
+- A single line break in a reply, in your own message (Shift+Enter), in a quote, in the thinking text, and in a saved prompt now shows as a new line. Before, the chat showed a single line break as a space, so "one number per line" showed as "1 2 3 4 5", and a message that you typed with Shift+Enter showed on one line. Tables, code blocks, and lines that end with two spaces show as before ([#240])
 
 ## [1.7.0] - 2026-11-29
 
@@ -459,6 +460,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#240]: https://github.com/praveenc/local-llm-ui/pull/240
 [#239]: https://github.com/praveenc/local-llm-ui/pull/239
 [#234]: https://github.com/praveenc/local-llm-ui/pull/234
 [#233]: https://github.com/praveenc/local-llm-ui/pull/233
