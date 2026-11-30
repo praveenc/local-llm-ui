@@ -28,6 +28,10 @@ vi.mock('../../../hooks/useProviderSelection', () => ({
   useEnabledProviders: () => providerChoice.enabled,
   useSaveProviderSelection: () => providerChoice.save,
 }));
+// The dialog reads the server list afresh before each switch
+vi.mock('../../../services/providers', () => ({
+  getProviderSelection: async () => ({ configured: true, enabled: providerChoice.enabled }),
+}));
 
 const kiroUsage = vi.hoisted(() => ({ value: undefined as KiroUsage | null | undefined }));
 vi.mock('../../../hooks/useKiroUsage', () => ({

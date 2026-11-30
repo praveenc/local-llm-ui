@@ -18,6 +18,7 @@ import { useKiroSignIn } from '../../hooks/useKiroSignIn';
 import { useKiroStatus } from '../../hooks/useKiroStatus';
 import { useEnabledProviders, useSaveProviderSelection } from '../../hooks/useProviderSelection';
 import { useResolvedVisualMode } from '../../hooks/useResolvedVisualMode';
+import { getProviderSelection } from '../../services/providers';
 import { kiroDefaultProviderError } from '../../utils/kiroStatus';
 import type { KiroStatus } from '../../utils/kiroStatus';
 import { MCP_SERVERS_CHECK_EVENT } from '../../utils/mcpServers';
@@ -80,6 +81,8 @@ export function PreferencesDialog({
   const [preferences, setPreferences] = useState<UserPreferences>(() => loadPreferences());
   const [tab, setTab] = useState<PreferencesTab>('providers');
   const [wasOpen, setWasOpen] = useState(open);
+  // The stored preferences as this dialog last saw them. A save writes only what differs from it.
+  const baseline = useRef(preferences);
 
   const [providerError, setProviderError] = useState('');
   const [status, setStatus] = useState<SaveStatus>('idle');
@@ -93,16 +96,18 @@ export function PreferencesDialog({
   const saveProviderSelection = useSaveProviderSelection();
   const [isSavingProviders, setIsSavingProviders] = useState(false);
   const handleToggleProvider = async (provider: Provider, on: boolean) => {
-    const next = normalizeProviders(
-      on ? [...enabledProviders, provider] : enabledProviders.filter((p) => p !== provider)
-    );
-    if (next.length === 0) {
-      setProviderError(PROVIDER_SELECTION_MESSAGES.empty);
-      setStatus('not-saved');
-      return;
-    }
     setIsSavingProviders(true);
     try {
+      // A fresh read, not the cache: another tab can have changed the list since this page loaded
+      const { enabled: current } = await getProviderSelection();
+      const next = normalizeProviders(
+        on ? [...current, provider] : current.filter((p) => p !== provider)
+      );
+      if (next.length === 0) {
+        setProviderError(PROVIDER_SELECTION_MESSAGES.empty);
+        setStatus('not-saved');
+        return;
+      }
       await saveProviderSelection(next);
       setProviderError('');
       setStatus('saved');
@@ -144,6 +149,9 @@ export function PreferencesDialog({
   useLayoutEffect(() => {
     latest.current = preferences;
   });
+  useLayoutEffect(() => {
+    if (open) baseline.current = loadPreferences();
+  }, [open]);
   const pending = useRef<ReturnType<typeof setTimeout> | null>(null);
   const kiroPhase = kiroSignIn.phase;
 
@@ -157,8 +165,15 @@ export function PreferencesDialog({
    * `currentKiroStatus` is for a save that runs before the render with the new status.
    */
   const save = useCallback(
-    (next: UserPreferences, currentKiroStatus: KiroStatus | undefined = kiroStatus) => {
+    (changed: UserPreferences, currentKiroStatus: KiroStatus | undefined = kiroStatus) => {
       cancelPending();
+      // Put this dialog's changes on the stored preferences: another tab can have saved since open
+      const next: UserPreferences = { ...loadPreferences() };
+      for (const key of Object.keys(changed) as (keyof UserPreferences)[]) {
+        if (JSON.stringify(changed[key]) !== JSON.stringify(baseline.current[key])) {
+          Object.assign(next, { [key]: changed[key] });
+        }
+      }
       if (JSON.stringify(next) === JSON.stringify(loadPreferences())) {
         // Nothing to write. An earlier error is about a change that the user has undone.
         setProviderError('');
@@ -180,6 +195,9 @@ export function PreferencesDialog({
         return;
       }
       savePreferences(next);
+      baseline.current = next;
+      latest.current = next;
+      setPreferences(next);
       onChange(next);
       setProviderError('');
       setStatus('saved');
