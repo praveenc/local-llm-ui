@@ -83,6 +83,7 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 - `src/components/chat/SessionAgentPicker.tsx`, `SessionOptionsMenu.tsx` - The **Agent** picker (ACP category `mode`) and the **Options** menu for a Kiro chat (K9). `SessionAgentList.tsx` is the agent list that the picker and the default agent row share
 - `src/components/sidebar/KiroFolderSetting.tsx`, `KiroDefaultAgent.tsx` - The "Folder for new Kiro chats" and "Default agent" rows of the Kiro row in Preferences (KD, `KiroChatDefaults.tsx` renders both)
 - `src/components/ai-elements/` - Reusable AI UI components (prompt-input, message, model-selector, reasoning, context)
+  - `message.tsx` (`MessageResponse`) renders Markdown with Streamdown. It is the one component for replies, your messages, the **Quote and Ask** quote, and the saved prompt preview. `reply-plugins.ts` exports `replyRehypePlugins` (no remote images) and `replyRemarkPlugins` (#240): Streamdown's default remark plugins (`defaultRemarkPlugins`: GFM and the code block data) plus `remark-breaks`, so a single line break shows as a line break. The `remarkPlugins` prop replaces the defaults of Streamdown, so the list must keep them, and it is a module constant because Streamdown compares the prop by reference. The thinking text in `work-row.tsx` uses `replyRemarkPlugins` too
 - `src/components/sidebar/Sidebar.tsx` - Conversation list, saved prompts, preferences
 - `src/components/ui/` - shadcn/ui components
 
