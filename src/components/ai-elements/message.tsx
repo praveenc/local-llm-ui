@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
-import { replyRehypePlugins } from './reply-plugins';
+import { replyRehypePlugins, replyRemarkPlugins } from './reply-plugins';
 import { useStreamdownCode } from './streamdown-code';
 
 export type MessageProps = HTMLAttributes<HTMLDivElement> & {
@@ -114,6 +114,7 @@ export const MessageResponse = memo(
       <Streamdown
         className={cn('size-full [&>*:first-child]:mt-0 [&>*:last-child]:mb-0', className)}
         rehypePlugins={replyRehypePlugins}
+        remarkPlugins={replyRemarkPlugins}
         {...codeProps}
         {...props}
       />

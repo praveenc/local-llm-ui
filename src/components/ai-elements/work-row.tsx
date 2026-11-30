@@ -18,7 +18,7 @@ import type { Provider } from '../../db/types';
 import type { ToolCallPart } from '../../types/ai-messages';
 import { openQuestion } from '../../utils/kiroPermissions';
 import { currentStep, summarizeWork, thoughtLabel } from '../../utils/workSummary';
-import { replyRehypePlugins } from './reply-plugins';
+import { replyRehypePlugins, replyRemarkPlugins } from './reply-plugins';
 import { useStreamdownCode } from './streamdown-code';
 import { ToolCall } from './tool-call';
 
@@ -112,6 +112,7 @@ export const WorkRow = memo(
                 <Streamdown
                   className="reply-text space-y-2 text-sm text-muted-foreground [--reply-font-size:0.875rem]"
                   rehypePlugins={replyRehypePlugins}
+                  remarkPlugins={replyRemarkPlugins}
                   {...codeProps}
                 >
                   {reasoning ?? ''}
