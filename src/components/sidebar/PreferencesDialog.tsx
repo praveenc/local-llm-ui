@@ -72,6 +72,26 @@ const SAVED_LABEL_MS = 2000;
 
 type SaveStatus = 'idle' | 'saved' | 'not-saved';
 
+/**
+ * Merge one object of entries (MCP servers, thinking effort per provider) onto the stored one.
+ * It writes only the entries that this dialog changed or deleted since `base`.
+ */
+function mergeEntries(
+  stored: object | undefined,
+  changed: object | undefined,
+  base: object | undefined
+): Record<string, unknown> {
+  const baseEntries: Record<string, unknown> = { ...base };
+  const merged: Record<string, unknown> = { ...stored };
+  for (const id of Object.keys(base ?? {})) {
+    if (!changed || !(id in changed)) delete merged[id];
+  }
+  for (const [id, entry] of Object.entries(changed ?? {})) {
+    if (JSON.stringify(entry) !== JSON.stringify(baseEntries[id])) merged[id] = entry;
+  }
+  return merged;
+}
+
 export function PreferencesDialog({
   open,
   onOpenChange,
@@ -161,36 +181,60 @@ export function PreferencesDialog({
   };
 
   /**
-   * Store the preferences, unless the default provider has no API key or Kiro is not ready.
+   * Store the preferences. It refuses only a change that makes the default provider unusable:
+   * a new default that has no API key or is not signed in (Kiro), or the removal of the API key
+   * of the current default. Other changes save also when the stored default is not ready.
    * `currentKiroStatus` is for a save that runs before the render with the new status.
    */
   const save = useCallback(
     (changed: UserPreferences, currentKiroStatus: KiroStatus | undefined = kiroStatus) => {
       cancelPending();
       // Put this dialog's changes on the stored preferences: another tab can have saved since open
-      const next: UserPreferences = { ...loadPreferences() };
+      const stored = loadPreferences();
+      const next: UserPreferences = { ...stored };
       for (const key of Object.keys(changed) as (keyof UserPreferences)[]) {
-        if (JSON.stringify(changed[key]) !== JSON.stringify(baseline.current[key])) {
+        if (JSON.stringify(changed[key]) === JSON.stringify(baseline.current[key])) continue;
+        if (key === 'mcpServers' || key === 'thinkingEffortByProvider') {
+          // An object of entries: two tabs can change two different entries
+          Object.assign(next, {
+            [key]: mergeEntries(stored[key], changed[key], baseline.current[key]),
+          });
+        } else {
           Object.assign(next, { [key]: changed[key] });
         }
       }
-      if (JSON.stringify(next) === JSON.stringify(loadPreferences())) {
+      if (JSON.stringify(next) === JSON.stringify(stored)) {
         // Nothing to write. An earlier error is about a change that the user has undone.
         setProviderError('');
         setStatus('idle');
         return;
       }
-      if (!isProviderConfigured(next, next.preferredProvider)) {
+      if (next.preferredProvider !== stored.preferredProvider) {
+        // A new default must be ready
+        if (!isProviderConfigured(next, next.preferredProvider)) {
+          setProviderError(
+            `Not saved. Add an API key for ${providerLabel(next.preferredProvider)}, or choose a different default provider.`
+          );
+          setStatus('not-saved');
+          return;
+        }
+        const kiroError =
+          next.preferredProvider === 'kiro'
+            ? kiroDefaultProviderError(currentKiroStatus)
+            : undefined;
+        if (kiroError) {
+          setProviderError(kiroError);
+          setStatus('not-saved');
+          return;
+        }
+      } else if (
+        isProviderConfigured(stored, stored.preferredProvider) &&
+        !isProviderConfigured(next, next.preferredProvider)
+      ) {
+        // The key of the current default goes away
         setProviderError(
           `Not saved. Add an API key for ${providerLabel(next.preferredProvider)}, or choose a different default provider.`
         );
-        setStatus('not-saved');
-        return;
-      }
-      const kiroError =
-        next.preferredProvider === 'kiro' ? kiroDefaultProviderError(currentKiroStatus) : undefined;
-      if (kiroError) {
-        setProviderError(kiroError);
         setStatus('not-saved');
         return;
       }

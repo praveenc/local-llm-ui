@@ -20,7 +20,7 @@ This guide tells you what to do when the app does not work as you expect.
    - **Ollama:** Make sure that Ollama runs and that `ollama list` shows one or more models.
    - **LM Studio:** Make sure that the LM Studio server runs on port `1234`.
    - **Amazon Bedrock:** Make sure that the AWS credentials are set on the computer that runs the app. Make sure that the IAM permissions are correct.
-   - **Providers with an API key:** Look at the key in **Preferences → Providers**. A provider without a key cannot be the default provider. If you remove the key of the default provider, Preferences shows **Not saved** until you select a different default provider.
+   - **Providers with an API key:** Look at the key in **Preferences → Providers**. A provider without a key cannot be the default provider. If you remove the key of the default provider, Preferences shows **Not saved** until you select a different default provider. Changes to other settings still save.
 
 ## "Cannot connect" error
 

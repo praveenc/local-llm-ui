@@ -9,6 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-11
 
+#### Changed
+
+- The Preferences dialog saves a change of the theme, the display density, an MCP server, or an API key while the default provider is not ready, for example when Kiro is the default and you are signed out. The dialog still refuses a new default provider that is not ready, and the removal of the API key of the default provider. Before, the dialog showed **Not saved** for each change, and the change was lost when you closed the dialog ([#228])
+
 #### Fixed
 
 - **Regenerate**, **Retry**, and **Edit** store the question one time in an imported Kiro chat, and after you click **Stop** while a reply waits for the reply before it. Before, the app deleted from the wrong stored message, and after a reload the question showed two times ([#214])
@@ -34,6 +38,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A message that you send while a chat still loads goes to the model with the earlier messages of the chat. If the app cannot read the earlier messages, it shows an error and sends nothing. Before, the model got only the new message and answered with no context ([#226])
 - A model that you pick while the model lists load stays selected. Before, the default model of the new chat replaced your pick when the slow list finished ([#227])
 - A new or changed API key loads again only the model list of its own provider. Before, the lists of all providers (Ollama, LM Studio, Amazon Bedrock, and Kiro) showed **Checking…** and loaded again, and this could start Kiro CLI ([#227])
+- Two browser tabs that change two different MCP servers, or the thinking effort of two different providers, keep both changes. A server that you remove stays removed. Before, the tab that saved last wrote the whole list and removed the change of the other tab ([#228])
 
 ## [1.7.0] - 2026-11-29
 
@@ -434,6 +439,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#228]: https://github.com/praveenc/local-llm-ui/pull/228
 [#227]: https://github.com/praveenc/local-llm-ui/pull/227
 [#226]: https://github.com/praveenc/local-llm-ui/pull/226
 [#225]: https://github.com/praveenc/local-llm-ui/pull/225
