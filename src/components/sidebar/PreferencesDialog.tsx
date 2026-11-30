@@ -159,7 +159,12 @@ export function PreferencesDialog({
   const save = useCallback(
     (next: UserPreferences, currentKiroStatus: KiroStatus | undefined = kiroStatus) => {
       cancelPending();
-      if (JSON.stringify(next) === JSON.stringify(loadPreferences())) return;
+      if (JSON.stringify(next) === JSON.stringify(loadPreferences())) {
+        // Nothing to write. An earlier error is about a change that the user has undone.
+        setProviderError('');
+        setStatus('idle');
+        return;
+      }
       if (!isProviderConfigured(next, next.preferredProvider)) {
         setProviderError(
           `Not saved. Add an API key for ${providerLabel(next.preferredProvider)}, or choose a different default provider.`
