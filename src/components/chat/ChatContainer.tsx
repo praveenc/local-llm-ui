@@ -7,6 +7,7 @@
 
 'use client';
 
+import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowUp,
   BookmarkPlus,
@@ -25,6 +26,7 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { cn } from '@/lib/utils';
 
+import { db } from '../../db';
 import type { MessageUsage, Provider } from '../../db/types';
 import type { ProviderModels, UnifiedModel } from '../../hooks/useAllModels';
 import { useBedrockChat } from '../../hooks/useBedrockChat';
@@ -115,6 +117,7 @@ import { SessionAgentPicker } from './SessionAgentPicker';
 import { SessionOptionsMenu } from './SessionOptionsMenu';
 import { StreamStatusAnnouncer } from './StreamStatusAnnouncer';
 import { ThinkingEffortSelector } from './ThinkingEffortSelector';
+import { UnansweredTurnRow } from './UnansweredTurnRow';
 import { WebSearchToggle } from './WebSearchToggle';
 import {
   composerCard,
@@ -587,6 +590,36 @@ const ChatContainer = ({
     messages.length > 0 &&
     messages[messages.length - 1].role === 'assistant' &&
     messages[messages.length - 1].endedAs === 'failed';
+  // The error alert has its own Retry: the last message is sent again from there
+  const errorRetries =
+    Boolean(error) &&
+    error !== dismissedError &&
+    Boolean(selectedModel && externalConversationId) &&
+    !lastReplySavedAsFailed;
+  // The last question has no reply (a stop before the first chunk, or a reload after it, #238)
+  const lastMessage = messages.length > 0 ? messages[messages.length - 1] : undefined;
+  const endsWithQuestion = !isLoading && lastMessage?.role === 'user';
+  // The chat's own record says if it is a Kiro chat: a Kiro session, or a Kiro row. A chat whose
+  // first question was stopped has no Kiro reply, and the selected model can be another one.
+  // Undefined while the record loads, so no Retry shows before the answer is known.
+  const chatIsKiro = useLiveQuery(
+    async () => {
+      if (!externalConversationId) return false;
+      const record = await db.conversations.get(externalConversationId);
+      return Boolean(record?.kiro) || Boolean(record?.providers.includes('kiro'));
+    },
+    [externalConversationId],
+    undefined
+  );
+  // One Retry in a turn, and none in a Kiro chat: Kiro keeps its own history (D12)
+  const canRetryQuestion =
+    endsWithQuestion &&
+    !errorRetries &&
+    !isKiro &&
+    chatIsKiro === false &&
+    !messages.some((m) => m.model?.provider === 'kiro') &&
+    Boolean(selectedModel && externalConversationId) &&
+    editingId !== lastMessage?.id;
 
   return (
     <>
@@ -767,9 +800,12 @@ const ChatContainer = ({
                       );
                     })}
                     {/* Stop before the first chunk: the new reply has no message yet */}
-                    {wasInterrupted &&
-                      messages.length > 0 &&
-                      messages[messages.length - 1].role === 'user' && <InterruptedIndicator />}
+                    {endsWithQuestion && (wasInterrupted || canRetryQuestion) && (
+                      <UnansweredTurnRow
+                        stopped={wasInterrupted}
+                        onRetry={canRetryQuestion ? () => void retryLast() : undefined}
+                      />
+                    )}
                     {/* The work row shows its own live step */}
                     {isLoading && !hasWork(messages[messages.length - 1]) && (
                       <GeneratingIndicator status={streamStatus} />
@@ -825,11 +861,7 @@ const ChatContainer = ({
             {error && error !== dismissedError && (
               <ChatErrorAlert
                 error={error}
-                onRetry={
-                  selectedModel && externalConversationId && !lastReplySavedAsFailed
-                    ? () => void retryLast()
-                    : undefined
-                }
+                onRetry={errorRetries ? () => void retryLast() : undefined}
                 onChangeModel={() => setPickerOpen(true)}
                 onDismiss={() => setDismissedError(error)}
               />
