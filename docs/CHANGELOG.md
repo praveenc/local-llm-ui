@@ -43,6 +43,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A reply that the app stores in full shows as complete when you click **Stop** at its end, and its rating saves. Before, the chat showed **Response stopped**, the **Reply ready** toast did not show, and a rating after a quick new message showed "Could not save feedback" ([#229])
 - A Kiro reply that you stop shows no **Reply failed** toast. Before, a failed read of the chat after the **Stop** also showed that toast ([#229])
 - A message to a chat that another tab deleted does not go to the model. The chat shows "This chat was deleted in another tab." Before, the request went to the provider and used tokens, and the app stored nothing and showed no sign ([#229])
+- When you open another chat while a new chat, a fork, or a Kiro session import is not ready yet, the app keeps the chat that you opened. The new chat replies in the background and shows in the sidebar. Before, the view went back to the new, forked, or imported chat when it was ready ([#230])
+- After **Stop**, a second click on **Regenerate**, **Retry**, **Edit**, or **Send to Fork** during the short wait for the stopped reply does nothing. If you open another chat during the wait, that chat does not change, and the resend continues in the background. Before, a second click could resend again and delete the new question, and the other chat could show the history of the first chat ([#230])
 
 ## [1.7.0] - 2026-11-29
 
@@ -443,6 +445,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#230]: https://github.com/praveenc/local-llm-ui/pull/230
 [#229]: https://github.com/praveenc/local-llm-ui/pull/229
 [#228]: https://github.com/praveenc/local-llm-ui/pull/228
 [#227]: https://github.com/praveenc/local-llm-ui/pull/227
