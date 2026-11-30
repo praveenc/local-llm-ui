@@ -12,6 +12,7 @@ import { createLMStudioAISDKProxy } from './server/lmstudio-aisdk-proxy.ts';
 import { handleLMStudioRequest } from './server/lmstudio-proxy.ts';
 import { handleMantleRequest } from './server/mantle-proxy.ts';
 import { createMCPImportProxy } from './server/mcp-import-proxy.ts';
+import { closeAllMCPClients } from './server/mcp-manager.ts';
 import { createOllamaAISDKProxy } from './server/ollama-aisdk-proxy.ts';
 import { createOpenRouterAISDKProxy } from './server/openrouter-aisdk-proxy.ts';
 import { createProvidersProxy } from './server/providers-proxy.ts';
@@ -61,6 +62,9 @@ export default defineConfig({
             next();
           }
         });
+        // The MCP routes are here. A restart loads a new module with an empty client cache,
+        // so stop the MCP servers of this module when the server closes
+        server.httpServer?.once('close', () => void closeAllMCPClients());
       },
     },
     // Bedrock Mantle proxy for OpenAI-compatible endpoints

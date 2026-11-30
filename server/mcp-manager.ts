@@ -49,6 +49,11 @@ export function setMCPConnectTimeoutForTests(ms: number = DEFAULT_MCP_CONNECT_TI
   MCP_CONNECT_TIMEOUT_MS = ms;
 }
 
+/** The longest time that one MCP tool call can run (ms). Then the call ends with an error. */
+export const MCP_TOOL_CALL_TIMEOUT_MS = 5 * 60_000;
+/** The text never shows the arguments of the call: they can hold a secret */
+const TOOL_CALL_TIMEOUT_MESSAGE = `The tool did not answer in ${MCP_TOOL_CALL_TIMEOUT_MS / 60_000} minutes.`;
+
 // ─── Security: Stdio command and arguments (SEC-01) ──────────────────────────
 
 /**
@@ -473,6 +478,10 @@ interface CachedClient {
   leases: number;
   /** True when the app closed this client (not when its process stopped on its own) */
   closedByApp: boolean;
+  /** True when the app removed this client while it had a lease: the last release closes it */
+  closeWhenFree: boolean;
+  /** The lease sequence number of the last lease on this client (see leaseSeq) */
+  lastLeaseSeq: number;
 }
 
 /** Global client cache keyed by server ID */
@@ -488,6 +497,21 @@ interface StartInProgress {
 const startsInProgress = new Map<string, StartInProgress>();
 
 let startSeq = 0;
+
+/** Counts the calls of closeAllMCPClients. A start that a close-all passes closes its client. */
+let closeAllSeq = 0;
+
+/** Counts the leases. A chat cleanup closes only clients that nobody leased after the chat started. */
+let leaseSeq = 0;
+
+/** Clients that left the cache with a lease. The last release closes them. */
+const closesWhenFree = new Set<CachedClient>();
+
+function takeLease(entry: CachedClient): number {
+  entry.leases++;
+  entry.lastLeaseSeq = ++leaseSeq;
+  return entry.lastLeaseSeq;
+}
 
 const startKey = (id: string, configHash: string) => `${id}\0${configHash}`;
 
@@ -519,10 +543,24 @@ function computeConfigHash(config: MCPServerConfig): string {
 /**
  * Remove a client from the cache (only if it is still the cached one) and close it.
  * `byApp` is false when the client goes because its process stopped on its own.
+ * A client that has a lease stays open until the last release, unless `now` is true:
+ * a tool call of a chat can still run on it.
  */
-async function dropClient(id: string, entry: CachedClient, byApp = true): Promise<void> {
-  if (byApp) entry.closedByApp = true;
+async function dropClient(
+  id: string,
+  entry: CachedClient,
+  byApp = true,
+  now = false
+): Promise<void> {
   if (clientCache.get(id) === entry) clientCache.delete(id);
+  if (byApp && !now && entry.leases > 0) {
+    entry.closeWhenFree = true;
+    closesWhenFree.add(entry);
+    return;
+  }
+  closesWhenFree.delete(entry);
+  entry.closeWhenFree = false;
+  if (byApp) entry.closedByApp = true;
   try {
     await entry.client.close();
   } catch {
@@ -532,11 +570,22 @@ async function dropClient(id: string, entry: CachedClient, byApp = true): Promis
 
 /**
  * Close the cached clients whose id is not in `keepIds`. A client that is in use, or
- * whose server has a start in progress, stays: its caller still needs it.
+ * whose server has a start in progress, stays: its caller still needs it. A client that
+ * a caller leased after the lease sequence number `maxLeaseSeq` also stays: that caller
+ * uses newer settings than the list in `keepIds`. The leases in `ownLeaseSeqs` are the
+ * leases of the caller itself: they do not keep a client.
  */
-async function closeClientsExcept(keepIds: Set<string>): Promise<void> {
+async function closeClientsExcept(
+  keepIds: Set<string>,
+  maxLeaseSeq = Infinity,
+  ownLeaseSeqs: ReadonlySet<number> = new Set()
+): Promise<void> {
   const stale = [...clientCache.entries()].filter(
-    ([id, entry]) => !keepIds.has(id) && entry.leases === 0 && !hasStartInProgress(id)
+    ([id, entry]) =>
+      !keepIds.has(id) &&
+      entry.leases === 0 &&
+      (entry.lastLeaseSeq <= maxLeaseSeq || ownLeaseSeqs.has(entry.lastLeaseSeq)) &&
+      !hasStartInProgress(id)
   );
   await Promise.allSettled(stale.map(([id, entry]) => dropClient(id, entry)));
 }
@@ -575,6 +624,8 @@ async function createClient(config: MCPServerConfig, configHash: string): Promis
         seq,
         leases: 0,
         closedByApp: false,
+        closeWhenFree: false,
+        lastLeaseSeq: 0,
       };
       transport.onProcessExit = () => {
         void dropClient(config.id, entry, false);
@@ -589,7 +640,16 @@ async function createClient(config: MCPServerConfig, configHash: string): Promis
           transport: { type: remote.transport, url: remote.url, headers: remote.headers },
           initializationOptions,
         });
-        return { client, configHash, transport: undefined, seq, leases: 0, closedByApp: false };
+        return {
+          client,
+          configHash,
+          transport: undefined,
+          seq,
+          leases: 0,
+          closedByApp: false,
+          closeWhenFree: false,
+          lastLeaseSeq: 0,
+        };
       } catch (error) {
         throw describeFailure(error, config, undefined);
       }
@@ -598,10 +658,19 @@ async function createClient(config: MCPServerConfig, configHash: string): Promis
 }
 
 const SETTINGS_CHANGED_MESSAGE = 'The server settings changed while it started.';
+const CLOSED_DURING_START_MESSAGE = 'The app closed the MCP servers while this server started.';
 
 /** Start a client, and put it in the cache unless a newer start already did */
 async function startClient(config: MCPServerConfig, configHash: string): Promise<CachedClient> {
+  const closeAllAtStart = closeAllSeq;
   const entry = await createClient(config, configHash);
+
+  // closeAllMCPClients ran during the start (for example a dev server restart): no cache
+  // keeps this client, so close it now
+  if (closeAllSeq !== closeAllAtStart) {
+    await dropClient(config.id, entry, true, true);
+    throw new Error(CLOSED_DURING_START_MESSAGE);
+  }
 
   // A stdio child that stopped between the connect and now
   if (entry.transport?.exit) {
@@ -626,6 +695,8 @@ interface LeasedClient {
   entry: CachedClient;
   /** False when the client came from the cache, true when this call waited for a start */
   fresh: boolean;
+  /** The lease sequence number of this lease */
+  leaseSeq: number;
 }
 
 /**
@@ -640,16 +711,14 @@ async function getOrCreateClient(config: MCPServerConfig): Promise<LeasedClient>
   const cached = clientCache.get(config.id);
 
   if (cached && cached.configHash === hash && !cached.transport?.exit) {
-    cached.leases++;
-    return { entry: cached, fresh: false };
+    return { entry: cached, fresh: false, leaseSeq: takeLease(cached) };
   }
 
   const key = startKey(config.id, hash);
   const pending = startsInProgress.get(key);
   if (pending) {
     const entry = await pending.promise;
-    entry.leases++;
-    return { entry, fresh: true };
+    return { entry, fresh: true, leaseSeq: takeLease(entry) };
   }
 
   const start: StartInProgress = { id: config.id, promise: startClient(config, hash) };
@@ -657,8 +726,7 @@ async function getOrCreateClient(config: MCPServerConfig): Promise<LeasedClient>
   try {
     const entry = await start.promise;
     // Taken before the start leaves the map, so no cleanup sees the client unused
-    entry.leases++;
-    return { entry, fresh: true };
+    return { entry, fresh: true, leaseSeq: takeLease(entry) };
   } finally {
     if (startsInProgress.get(key) === start) startsInProgress.delete(key);
   }
@@ -673,12 +741,13 @@ interface ListedTools {
   release: () => void;
 }
 
-function leaseRelease(entry: CachedClient): () => void {
+function leaseRelease(id: string, entry: CachedClient): () => void {
   let released = false;
   return () => {
     if (released) return;
     released = true;
     entry.leases--;
+    if (entry.leases === 0 && entry.closeWhenFree) void dropClient(id, entry);
   };
 }
 
@@ -695,7 +764,50 @@ async function listToolsOf(entry: CachedClient): Promise<MCPToolSet> {
     });
     tools.push(...definitions.tools);
   }
-  return entry.client.toolsFromDefinitions({ ...definitions, tools });
+  return withCallTimeouts(entry.client.toolsFromDefinitions({ ...definitions, tools }));
+}
+
+type MCPTool = MCPToolSet[string];
+/** The part of a tool's `execute` that this file uses. The AI SDK type is a wide union. */
+type ToolExecute = (input: unknown, options?: { abortSignal?: AbortSignal }) => Promise<unknown>;
+
+/**
+ * Give each tool call a time limit (MCP_TOOL_CALL_TIMEOUT_MS). The AI SDK passes only the
+ * abort signal of the chat, so a call that the server never answers runs until Stop.
+ * At the limit, the call aborts its request and ends with an error.
+ */
+function withCallTimeouts(tools: MCPToolSet): MCPToolSet {
+  const timed: MCPToolSet = {};
+  for (const [name, tool] of Object.entries(tools)) {
+    timed[name] = withCallTimeout(tool);
+  }
+  return timed;
+}
+
+function withCallTimeout(tool: MCPTool): MCPTool {
+  // The MCP tools of the AI SDK always return a promise
+  const execute = tool.execute as ToolExecute | undefined;
+  if (!execute) return tool;
+  const timedExecute: ToolExecute = async (input, options) => {
+    const controller = new AbortController();
+    const signal = options?.abortSignal
+      ? AbortSignal.any([options.abortSignal, controller.signal])
+      : controller.signal;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => {
+        const error = new Error(TOOL_CALL_TIMEOUT_MESSAGE);
+        controller.abort(error);
+        reject(error);
+      }, MCP_TOOL_CALL_TIMEOUT_MS);
+    });
+    try {
+      return await Promise.race([execute(input, { ...options, abortSignal: signal }), timeout]);
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  return { ...tool, execute: timedExecute } as unknown as MCPTool;
 }
 
 /**
@@ -706,10 +818,16 @@ async function listToolsOf(entry: CachedClient): Promise<MCPToolSet> {
  * The listing starts the server once more when the client came from the cache (its
  * process can have stopped since), or when another path closed the client while it
  * listed. A new start that fails is reported, so a broken server cannot loop.
+ * `onLease` gets the sequence number of each lease that the listing takes.
  */
-async function listServerTools(config: MCPServerConfig, retried = false): Promise<ListedTools> {
-  const { entry, fresh } = await getOrCreateClient(config);
-  const release = leaseRelease(entry);
+async function listServerTools(
+  config: MCPServerConfig,
+  retried = false,
+  onLease?: (seq: number) => void
+): Promise<ListedTools> {
+  const { entry, fresh, leaseSeq: seq } = await getOrCreateClient(config);
+  onLease?.(seq);
+  const release = leaseRelease(config.id, entry);
   try {
     return { tools: await listToolsOf(entry), release };
   } catch (error) {
@@ -726,7 +844,7 @@ async function listServerTools(config: MCPServerConfig, retried = false): Promis
       if (cached && cached.configHash !== hash) {
         throw new Error(SETTINGS_CHANGED_MESSAGE, { cause: error });
       }
-      return listServerTools(config, true);
+      return listServerTools(config, true, onLease);
     }
     throw describeFailure(error, config, entry.transport, 'listing');
   }
@@ -748,11 +866,17 @@ export async function getMCPTools(
   const tools: Record<string, unknown> = {};
   const activeIds = new Set<string>();
   const releases: Array<() => void> = [];
+  // A client that a caller leases after this point stays after the cleanup (for example a
+  // server that the user turned on while this chat ran)
+  const startLeaseSeq = leaseSeq;
+  // The leases of this chat. They do not keep a client after the cleanup (for example a
+  // server whose tool list failed)
+  const ownLeaseSeqs = new Set<number>();
 
   // Connect to each server and gather tools in parallel
   const results = await Promise.allSettled(
     configs.map(async (config) => {
-      const listed = await listServerTools(config);
+      const listed = await listServerTools(config, false, (seq) => ownLeaseSeqs.add(seq));
       return { config, listed };
     })
   );
@@ -780,11 +904,12 @@ export async function getMCPTools(
 
   /**
    * Cleanup function: end this chat's leases, and close clients that are no longer in
-   * the active config set. Cached clients that are still active are kept for reuse.
+   * the active config set and that no caller leased after the chat started. Cached
+   * clients that are still active are kept for reuse.
    */
   const cleanup = async () => {
     for (const release of releases) release();
-    await closeClientsExcept(activeIds);
+    await closeClientsExcept(activeIds, startLeaseSeq, ownLeaseSeqs);
   };
 
   return { tools, cleanup };
@@ -861,10 +986,17 @@ export async function getMCPServerStatus(
 }
 
 /**
- * Close all cached MCP clients. Call on graceful server shutdown.
+ * Close all cached MCP clients, also the clients that have a lease. A start that runs
+ * now closes its client when it ends. Call on graceful server shutdown.
  */
 export async function closeAllMCPClients(): Promise<void> {
+  closeAllSeq++;
   const entries = [...clientCache.entries()];
   clientCache.clear();
-  await Promise.allSettled(entries.map(([id, entry]) => dropClient(id, entry)));
+  const waiting = [...closesWhenFree];
+  closesWhenFree.clear();
+  await Promise.allSettled([
+    ...entries.map(([id, entry]) => dropClient(id, entry, true, true)),
+    ...waiting.map((entry) => dropClient('', entry, true, true)),
+  ]);
 }
