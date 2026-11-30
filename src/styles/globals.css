@@ -357,6 +357,19 @@
   list-style-position: outside;
   padding-inline-start: 1.25em;
 }
+/*
+ * A number is wider than a bullet. An outside marker sits left of the list, and the message box
+ * clips what is outside it, so a marker wider than the padding loses its first digit. 2em holds
+ * "99." (26 px at 15 px, measured). A list with 100 or more items needs more room for "100."
+ * (32 px), so it gets 3em.
+ */
+.reply-text [data-streamdown='ordered-list'] {
+  padding-inline-start: 2em;
+}
+/* Known limit: a list that starts at 100 or more and has fewer than 100 items keeps 2em. */
+.reply-text [data-streamdown='ordered-list']:has(> li:nth-child(100)) {
+  padding-inline-start: 3em;
+}
 .reply-text [data-streamdown='list-item'] {
   padding-block: 0;
   padding-inline-start: 0.15em;

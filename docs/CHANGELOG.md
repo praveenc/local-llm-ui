@@ -57,6 +57,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The model list waits 5 seconds before it checks an unreachable LM Studio again, and two requests at the same time share one connection. Before, each refresh ran a new check, and one request could get "Internal server error" instead of "not connected" ([#234])
 - A failed OpenRouter model list fetch does not erase a list that is still fresh. Before, a PDF went to the free parser for 60 seconds, and not to the PDF input of the model ([#234])
 - Local models (Ollama, LM Studio) show the text of a step before its tool call, and each step starts as answer text. Before, a partial `<think>` tag at the end of a step showed after the tool call, and an unclosed `<think>` made the whole next step show as reasoning ([#234])
+- A numbered list in a reply shows the full number for items 10 and up. Before, the first digit of "10." and of larger numbers was cut off. A numbered list has more room for its numbers, and the text moves about 11 px to the right. A list that starts at 100 or more and has fewer than 100 items can still lose the first digit of its numbers ([#239])
+- When you stop a reply before any text comes, the chat shows "Response stopped" and a **Retry** button under your question. After a reload, a chat that ends with a question shows "No reply" and **Retry**. Before, the chat showed no button to send the question again, so you had to edit or copy the question ([#239])
 
 ## [1.7.0] - 2026-11-29
 
@@ -457,6 +459,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#239]: https://github.com/praveenc/local-llm-ui/pull/239
 [#234]: https://github.com/praveenc/local-llm-ui/pull/234
 [#233]: https://github.com/praveenc/local-llm-ui/pull/233
 [#232]: https://github.com/praveenc/local-llm-ui/pull/232

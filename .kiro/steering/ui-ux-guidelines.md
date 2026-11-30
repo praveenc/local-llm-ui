@@ -25,7 +25,7 @@ Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 t
 ## Type and layout
 
 - Inter for text and JetBrains Mono for code, both bundled. Do not change to a system font stack.
-- Reply text 15 px, line height 1.65 (1.55 in Compact). Paragraphs at most 70 characters wide. Bullets outside the text.
+- Reply text 15 px, line height 1.65 (1.55 in Compact). Paragraphs at most 70 characters wide. Bullets and numbers stay outside the text. A numbered list has room for its numbers: 2em, and 3em from 100 items. The message box clips what is outside it.
 - Headings `text-wrap: balance`, paragraphs `text-wrap: pretty`. Bold is weight 600. Letter spacing 0.
 - Code 0.875 em, ligatures off. Tabular figures for usage, cost, tables, and the context meter.
 - The chat column and the chat input are both 768 px. The input toolbar must fit on one row.
