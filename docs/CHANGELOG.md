@@ -17,6 +17,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Two messages that a chat saves at the same time get two different positions. Before, they could get the same position, and a later resend could delete the wrong message ([#215])
 - A chat that you delete while its reply runs leaves no stored messages, and the delete waits for a stopped reply that still saves. Before, the reply was stored with no chat ([#215])
 - A chat that you renamed keeps its name after you edit its first message or regenerate its first reply. A title from Kiro stays too. Before, the app set the automatic title again ([#216])
+- The Preferences dialog keeps a change that you saved in another tab while the dialog was open: an API key, a setting, or a provider that you turned on. Before, the dialog wrote its old values back, and a switch could turn the other provider off again ([#217])
+- **Not saved** goes away when you undo the change that caused it. Before, the message stayed ([#217])
 
 ## [1.7.0] - 2026-11-29
 
@@ -417,6 +419,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#217]: https://github.com/praveenc/local-llm-ui/pull/217
 [#216]: https://github.com/praveenc/local-llm-ui/pull/216
 [#215]: https://github.com/praveenc/local-llm-ui/pull/215
 [#214]: https://github.com/praveenc/local-llm-ui/pull/214
