@@ -61,7 +61,10 @@ async function addToTotals(input: CreateMessageInput): Promise<void> {
   // text: the chat keeps its title until a later message has text.
   if (input.role === 'user' && input.content.trim()) {
     if (conversation.messageCount === 0) {
-      updates.title = generateTitle(input.content);
+      // Edit of the first message deletes all rows first. Keep a title that the user or Kiro set.
+      if (conversation.titleEdited !== true && conversation.titleFromKiro !== true) {
+        updates.title = generateTitle(input.content);
+      }
     } else if (
       conversation.title === DEFAULT_TITLE &&
       conversation.titleEdited !== true &&
