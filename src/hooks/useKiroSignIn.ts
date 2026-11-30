@@ -136,6 +136,8 @@ export function useKiroSignIn(options: KiroSignInOptions = {}): KiroSignIn {
           case 'done':
             ended = true;
             popup.current = null;
+            // A refetch that started before the sign-in must not replace the new status
+            void queryClient.cancelQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
             queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, event.status);
             setState(IDLE);
             callbacks.current.onSignedIn?.(event.status);
@@ -186,7 +188,10 @@ export function useKiroSignIn(options: KiroSignInOptions = {}): KiroSignIn {
     setIsSigningOut(true);
     setSignOutError(undefined);
     try {
-      queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, await kiroService.logout());
+      const status = await kiroService.logout();
+      // A refetch that started before the sign-out must not replace the new status
+      void queryClient.cancelQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
+      queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, status);
       return true;
     } catch (error) {
       setSignOutError(error instanceof Error ? error.message : 'Could not sign out');

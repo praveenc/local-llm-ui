@@ -98,7 +98,11 @@ interface Setup {
   grandchild: string;
   /** What the fake status reader returns */
   status: { current: KiroStatus };
-  reader: { read: ReturnType<typeof vi.fn<(refresh?: boolean) => Promise<KiroStatus>>> };
+  reader: {
+    read: ReturnType<typeof vi.fn<(refresh?: boolean) => Promise<KiroStatus>>>;
+    /** Gives what `read` gives, so a test sets one mock for both */
+    readFresh: ReturnType<typeof vi.fn<() => Promise<KiroStatus>>>;
+  };
 }
 
 async function setup(env: Record<string, string> = {}, withBinary = true): Promise<Setup> {
@@ -118,13 +122,14 @@ async function setup(env: Record<string, string> = {}, withBinary = true): Promi
   const approve = path.join(dir, 'approve');
   const grandchild = path.join(dir, 'grandchild');
   const status = { current: SIGNED_OUT };
+  const read = vi.fn<(refresh?: boolean) => Promise<KiroStatus>>(async () => status.current);
   return {
     log,
     pidFile,
     approve,
     grandchild,
     status,
-    reader: { read: vi.fn(async () => status.current) },
+    reader: { read, readFresh: vi.fn(() => read(true)) },
     environment: {
       env: {
         PATH: binDir,
@@ -307,7 +312,7 @@ describe('kiro login', () => {
     await run.finished;
     expect(run.events.at(-1)).toEqual({ state: 'done', status: SIGNED_IN });
     expect(run.events).toHaveLength(3);
-    expect(s.reader.read).toHaveBeenCalledWith(true);
+    expect(s.reader.readFresh).toHaveBeenCalledTimes(1);
     expect(login.isRunning()).toBe(false);
     expect(await readFile(path.join(root, `nocolor-${counter}`), 'utf8')).toBe('1');
   });
@@ -638,7 +643,7 @@ describe('kiro login', () => {
     });
     await expect(login.logout()).resolves.toEqual(SIGNED_OUT);
     expect(await runs(s.log)).toEqual(['logout']);
-    expect(s.reader.read).toHaveBeenCalledWith(true);
+    expect(s.reader.readFresh).toHaveBeenCalledTimes(1);
   });
 
   it('gives an error when logout fails and the account is still signed in', async () => {

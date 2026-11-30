@@ -23,7 +23,13 @@ export interface KiroStatusReaderOptions {
 }
 
 export interface KiroStatusReader {
+  /** `refresh` skips the cache. A read joins a run that already runs. */
   read(refresh?: boolean): Promise<KiroStatus>;
+  /**
+   * Starts a new run, also when a run already runs. Sign-in and sign-out use it: a run that
+   * started before the account change can give the old state. An older run then writes no cache.
+   */
+  readFresh(): Promise<KiroStatus>;
 }
 
 /** The first non-empty line of stderr, else of stdout, at most 200 characters */
@@ -46,6 +52,8 @@ export function createKiroStatusReader(options: KiroStatusReaderOptions = {}): K
 
   let cached: { status: KiroStatus; at: number } | undefined;
   let inFlight: Promise<KiroStatus> | undefined;
+  /** Counts the fresh reads. Only a run of the current generation writes the cache. */
+  let generation = 0;
 
   async function load(): Promise<KiroStatus> {
     const environment = options.environment ?? defaultKiroEnvironment();
@@ -89,7 +97,7 @@ export function createKiroStatusReader(options: KiroStatusReaderOptions = {}): K
     return { state: 'signed-in', path, version, account };
   }
 
-  async function loadSafely(): Promise<KiroStatus> {
+  async function loadSafely(at: number): Promise<KiroStatus> {
     let status: KiroStatus;
     try {
       status = await load();
@@ -102,8 +110,16 @@ export function createKiroStatusReader(options: KiroStatusReaderOptions = {}): K
     }
     // Never log the account or the email
     if (status.state === 'error') console.warn(`[kiro] ${status.message}`);
-    cached = { status, at: now() };
+    if (at === generation) cached = { status, at: now() };
     return status;
+  }
+
+  function start(): Promise<KiroStatus> {
+    const run: Promise<KiroStatus> = loadSafely(generation).finally(() => {
+      if (inFlight === run) inFlight = undefined;
+    });
+    inFlight = run;
+    return run;
   }
 
   return {
@@ -112,10 +128,11 @@ export function createKiroStatusReader(options: KiroStatusReaderOptions = {}): K
       if (!refresh && cached && now() - cached.at < cacheMs) {
         return Promise.resolve(cached.status);
       }
-      inFlight = loadSafely().finally(() => {
-        inFlight = undefined;
-      });
-      return inFlight;
+      return start();
+    },
+    readFresh() {
+      generation += 1;
+      return start();
     },
   };
 }

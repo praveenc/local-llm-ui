@@ -43,7 +43,10 @@ export function useKiroStatus(): UseKiroStatusResult {
   const refresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, await kiroService.getStatus(true));
+      const status = await kiroService.getStatus(true);
+      // An older refetch must not replace the new status
+      void queryClient.cancelQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
+      queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, status);
     } catch {
       // Keep the status that is shown
     } finally {
@@ -53,9 +56,18 @@ export function useKiroStatus(): UseKiroStatusResult {
 
   const setFolder = useCallback(
     (folder: KiroFolderSetting) => {
+      // A refetch that started before the change must not replace the new folder. With no
+      // status, the update does nothing, so the first load continues.
+      const cancelled =
+        queryClient.getQueryData(KIRO_STATUS_QUERY_KEY) !== undefined &&
+        queryClient.isFetching({ queryKey: KIRO_STATUS_QUERY_KEY }) > 0;
+      if (cancelled) void queryClient.cancelQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
       queryClient.setQueryData<KiroStatusResponse>(KIRO_STATUS_QUERY_KEY, (old) =>
         old ? { ...old, folder } : old
       );
+      // The cancelled refetch can have a newer state (for example, signed out). A new refetch
+      // gets that state, and the server status has the new folder too.
+      if (cancelled) void queryClient.invalidateQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
     },
     [queryClient]
   );
