@@ -963,9 +963,23 @@ describe('POST /api/kiro/models', () => {
   });
 
   it('loads the defaults again for refreshOptions, and concurrent requests share one load (D26)', async () => {
-    const c = await setup();
+    // The fake agent holds session/new while the file `hold-new` exists. So the first load stays open
+    // until both requests are in flight, and the second request cannot start a load of its own.
+    const c = await setup({ env: { FAKE_KIRO_HOLD_NEW: '1' } });
     const newSessions = async () =>
       (await c.log()).filter((m) => m.method === 'session/new').length;
+    // Count the status reads: each models request reads the status once, before it joins a load
+    let statusReads = 0;
+    let current = c.status.current;
+    Object.defineProperty(c.status, 'current', {
+      get() {
+        statusReads += 1;
+        return current;
+      },
+      set(value: KiroStatus) {
+        current = value;
+      },
+    });
     expect((await postModels(c, {})).status).toBe(200);
     expect(await newSessions()).toBe(1);
     // Cached for the models, but refreshOptions makes and deletes one new session
@@ -974,10 +988,15 @@ describe('POST /api/kiro/models', () => {
     const body = (await res.json()) as { sessionOptions?: Snapshot };
     expect(body.sessionOptions?.mode?.currentValue).toBe('vibe');
     expect(await newSessions()).toBe(2);
-    const [a, b] = await Promise.all([
-      postModels(c, { refreshOptions: true }),
-      postModels(c, { refreshOptions: true }),
-    ]);
+    const hold = path.join(c.home, 'hold-new');
+    await writeFile(hold, '');
+    const readsBefore = statusReads;
+    const both = [postModels(c, { refreshOptions: true }), postModels(c, { refreshOptions: true })];
+    await vi.waitFor(() => expect(statusReads - readsBefore).toBe(2), { timeout: 4000 });
+    // Let the second request reach the load that is open
+    await new Promise<void>((resolve) => setImmediate(resolve));
+    await rm(hold);
+    const [a, b] = await Promise.all(both);
     expect([a.status, b.status]).toEqual([200, 200]);
     expect(await newSessions()).toBe(3);
     const log = await c.log();

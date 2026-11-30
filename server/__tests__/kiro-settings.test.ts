@@ -154,8 +154,10 @@ describe('createKiroSettings', () => {
     ['/etc', async () => '/etc', KIRO_FOLDER_MESSAGES.system],
     ['/usr/lib', async () => '/usr/lib', KIRO_FOLDER_MESSAGES.system],
     [
-      'a symlink to /etc',
-      async (home: string) => (await symlink('/etc', path.join(home, 'etc-link')), '~/etc-link'),
+      // /usr is a real folder on Linux and on macOS. /etc is a symlink to /private/etc on macOS,
+      // and the Linux rules do not list /private.
+      'a symlink to /usr',
+      async (home: string) => (await symlink('/usr', path.join(home, 'usr-link')), '~/usr-link'),
       KIRO_FOLDER_MESSAGES.system,
     ],
     [
