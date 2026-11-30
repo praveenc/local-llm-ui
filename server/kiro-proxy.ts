@@ -194,7 +194,8 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
     }
 
     const controller = getLogin();
-    if (controller.isRunning()) {
+    // A run that sent its end event is not busy: start() waits for it
+    if (controller.isBusy()) {
       sendJson(res, 409, { error: LOGIN_BUSY_MESSAGE });
       return;
     }
@@ -222,13 +223,18 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
 
     // A page that closes or reloads stops the sign-in
     let ended = false;
+    const gone = new AbortController();
     res.on('close', () => {
       clearInterval(heartbeat);
-      if (!ended && !res.writableEnded) controller.cancel();
+      if (!ended && !res.writableEnded) {
+        // Also stops a start() that waits for the old run
+        gone.abort();
+        controller.cancel();
+      }
     });
 
     try {
-      await controller.start(parsed.value, write);
+      await controller.start(parsed.value, write, gone.signal);
     } catch (error) {
       if (!(error instanceof KiroLoginBusyError)) {
         console.warn('[kiro] login route failed:', error instanceof Error ? error.message : error);
