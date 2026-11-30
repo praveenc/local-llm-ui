@@ -278,8 +278,24 @@ export function useBedrockChat({
         replyStore.setOnScreen(currentConversationId);
         startedConversationId.current = currentConversationId;
       }
-      // The messages before this one
-      const baseMessages = target?.history ?? shownMessages;
+      // The messages before this one. The list is empty while the open chat loads: read the
+      // stored messages then, so that the model gets the history of the chat.
+      let baseMessages = target?.history ?? shownMessages;
+      if (!target && activeConversationId && shownMessages.length === 0) {
+        const stored = await Promise.all([
+          getMessages(activeConversationId),
+          // A failed file read only shows the earlier files as not kept
+          conversationService.getAttachments(activeConversationId).catch(() => undefined),
+        ]).catch(() => undefined);
+        if (!stored) {
+          // Without the history the model would answer with no context: send nothing
+          toast.error('Could not load the earlier messages of this chat. Try again.');
+          return;
+        }
+        // Another send started during the read
+        if (replyStore.isRunning(activeConversationId)) return;
+        baseMessages = toUIMessages(stored[0], stored[1]);
+      }
 
       // Kiro keeps its own history: what the session has seen, and the chat's earlier messages (D12)
       let kiroRequest: KiroChatRequest | undefined;

@@ -33,6 +33,7 @@ const mutations = vi.hoisted(() => ({
 }));
 
 const service = vi.hoisted(() => ({
+  getAttachments: vi.fn(async () => []),
   setKiroSessionOptions: vi.fn(async () => {}),
   setKiroPicks: vi.fn(async () => {}),
 }));
