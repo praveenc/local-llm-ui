@@ -18,9 +18,14 @@ interface UseConversationMutationsResult {
   archiveConversation: (id: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   updateConversationTitle: (id: string, title: string) => Promise<void>;
-  /** `files`: the bytes of a user message's attachments, stored with it */
-  addMessage: (input: CreateMessageInput, files?: NewAttachment[]) => Promise<Message>;
-  getNextSequence: (conversationId: string) => Promise<number>;
+  /**
+   * `files`: the bytes of a user message's attachments, stored with it.
+   * Undefined when the conversation does not exist: nothing is stored.
+   */
+  addMessage: (
+    input: Omit<CreateMessageInput, 'sequence'>,
+    files?: NewAttachment[]
+  ) => Promise<Message | undefined>;
   deleteMessagesFromSequence: (conversationId: string, fromSequence: number) => Promise<number>;
   clearAllConversations: () => Promise<void>;
   /** `messageIds` maps each copied message's id to the id of its copy */
@@ -54,13 +59,12 @@ export function useConversationMutations(): UseConversationMutationsResult {
     return conversationService.rename(id, title);
   }, []);
 
-  const addMessage = useCallback(async (input: CreateMessageInput, files?: NewAttachment[]) => {
-    return conversationService.addMessage(input, files);
-  }, []);
-
-  const getNextSequence = useCallback(async (conversationId: string) => {
-    return conversationService.getNextSequence(conversationId);
-  }, []);
+  const addMessage = useCallback(
+    async (input: Omit<CreateMessageInput, 'sequence'>, files?: NewAttachment[]) => {
+      return conversationService.addMessage(input, files);
+    },
+    []
+  );
 
   const deleteMessagesFromSequence = useCallback(
     async (conversationId: string, fromSequence: number) => {
@@ -108,7 +112,6 @@ export function useConversationMutations(): UseConversationMutationsResult {
     deleteConversation,
     updateConversationTitle,
     addMessage,
-    getNextSequence,
     deleteMessagesFromSequence,
     clearAllConversations,
     forkConversation,

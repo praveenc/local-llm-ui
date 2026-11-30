@@ -23,7 +23,6 @@ vi.mock('../index', () => ({
   useConversationMutations: () => ({
     createConversation: vi.fn(async () => ({ id: 'new-1' })),
     addMessage: addMessageMock,
-    getNextSequence: vi.fn(async (id: string) => (db.messages[id]?.length ?? 0) + 1),
     deleteMessagesFromSequence: vi.fn(async () => 0),
     forkConversation: forkConversationMock,
     getMessages: vi.fn(async (id: string) => db.messages[id] ?? []),
@@ -120,8 +119,10 @@ beforeEach(() => {
     B: [dbMessage('B', 1, 'user', 'only in B'), dbMessage('B', 2, 'assistant', 'reply in B')],
   };
   addMessageMock.mockReset();
-  addMessageMock.mockImplementation(async (input: Omit<Message, 'id'>) => {
-    const saved = { ...input, id: `${input.conversationId}-${input.sequence}` } as Message;
+  addMessageMock.mockImplementation(async (input: Omit<Message, 'id' | 'sequence'>) => {
+    // As the service: the next sequence of the chat
+    const sequence = (db.messages[input.conversationId]?.length ?? 0) + 1;
+    const saved = { ...input, sequence, id: `${input.conversationId}-${sequence}` } as Message;
     db.messages[input.conversationId] = [...(db.messages[input.conversationId] ?? []), saved];
     return saved;
   });

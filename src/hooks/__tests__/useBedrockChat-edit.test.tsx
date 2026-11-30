@@ -140,7 +140,6 @@ describe('editAndResend', () => {
       conversationId: id,
       role: 'user',
       content: 'hello',
-      sequence: 1,
       createdAt: new Date(),
       ...kiro,
     });
@@ -148,7 +147,6 @@ describe('editAndResend', () => {
       conversationId: id,
       role: 'assistant',
       content: 'hi',
-      sequence: 2,
       createdAt: new Date(),
       ...kiro,
     });

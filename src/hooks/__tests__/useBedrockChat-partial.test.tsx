@@ -74,7 +74,6 @@ async function chatWith(...contents: string[]): Promise<string> {
       conversationId: id,
       role: i % 2 === 0 ? 'user' : 'assistant',
       content,
-      sequence: i + 1,
       createdAt: new Date(),
       provider: 'bedrock',
       modelId: model.id,

@@ -301,8 +301,13 @@ export const conversationService = {
    * table in the same transaction, and the message keeps their names, formats, and sizes (D-C).
    * Over the storage cap, or when the write with the files fails for any reason, the message is
    * saved with the metadata only (`kept: false`): the text is never lost.
+   * The message gets the next sequence of its conversation. Returns undefined, and stores
+   * nothing, when the conversation does not exist (it was deleted while a reply ran).
    */
-  async addMessage(input: CreateMessageInput, files?: NewAttachment[]): Promise<Message> {
+  async addMessage(
+    input: Omit<CreateMessageInput, 'sequence'>,
+    files?: NewAttachment[]
+  ): Promise<Message | undefined> {
     const id = generateId();
     // A file without bytes (one that was not kept before) keeps its metadata only
     const entries = (files ?? []).map((file) => ({
@@ -327,19 +332,26 @@ export const conversationService = {
         kept: keep && !!row,
       }));
 
-    const write = async (keep: boolean): Promise<Message> => {
-      const message: Message = {
-        ...input,
-        id,
-        ...(entries.length > 0 && { attachments: metadata(keep) }),
-      };
-      await db.transaction('rw', [db.conversations, db.messages, db.attachments], async () => {
+    const write = (keep: boolean): Promise<Message | undefined> =>
+      db.transaction('rw', [db.conversations, db.messages, db.attachments], async () => {
+        // Read the chat and its last sequence in the write transaction. Two saves at the same
+        // time then get different sequences, and a deleted chat gets no row.
+        if (!(await db.conversations.get(input.conversationId))) return undefined;
+        const last = await db.messages
+          .where('[conversationId+sequence]')
+          .between([input.conversationId, Dexie.minKey], [input.conversationId, Dexie.maxKey])
+          .last();
+        const message: Message = {
+          ...input,
+          id,
+          sequence: (last?.sequence ?? 0) + 1,
+          ...(entries.length > 0 && { attachments: metadata(keep) }),
+        };
         await db.messages.add(message);
         if (keep && rows.length > 0) await db.attachments.bulkAdd(rows);
-        await addToTotals(input);
+        await addToTotals(message);
+        return message;
       });
-      return message;
-    };
 
     if (rows.length === 0) return write(false);
     const bytes = rows.reduce((n, row) => n + row.size, 0);
@@ -420,18 +432,6 @@ export const conversationService = {
       .reverse()
       .filter((message) => message.provider === provider)
       .first();
-  },
-
-  /**
-   * Get the next sequence number for a conversation
-   */
-  async getNextSequence(conversationId: string): Promise<number> {
-    const lastMessage = await db.messages
-      .where('[conversationId+sequence]')
-      .between([conversationId, Dexie.minKey], [conversationId, Dexie.maxKey])
-      .last();
-
-    return lastMessage ? lastMessage.sequence + 1 : 1;
   },
 
   /**

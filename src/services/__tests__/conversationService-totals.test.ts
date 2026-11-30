@@ -7,7 +7,7 @@ import { conversationService } from '../conversationService';
 
 const add = (
   conversationId: string,
-  sequence: number,
+  n: number,
   role: 'user' | 'assistant',
   provider: Provider,
   modelId: string,
@@ -16,8 +16,7 @@ const add = (
   conversationService.addMessage({
     conversationId,
     role,
-    content: `${role} ${sequence}`,
-    sequence,
+    content: `${role} ${n}`,
     createdAt: new Date(),
     provider,
     modelId,
@@ -81,7 +80,7 @@ describe('conversationService.setMessageFeedback on the database', () => {
 
   it('saves, and saves the same value again without an error', async () => {
     const { id } = await conversationService.create();
-    const message = await add(id, 1, 'assistant', 'bedrock', 'model-x');
+    const message = (await add(id, 1, 'assistant', 'bedrock', 'model-x'))!;
     await conversationService.setMessageFeedback(message.id, 'helpful');
     // Dexie counts 0 changed rows here; the row exists, so it is not a failure
     await conversationService.setMessageFeedback(message.id, 'helpful');

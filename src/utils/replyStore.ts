@@ -68,7 +68,8 @@ export interface ReplyStore {
   isRunning(conversationId: string | null): boolean;
   /**
    * Stops the chat's running reply: aborts its request, keeps its text, and marks it stopped.
-   * Resolves when the run has finished its last write (at once when nothing runs).
+   * Resolves when every run of the chat that has not called `finish` has called it, also a run
+   * that a newer run replaced or that `dismiss` removed (at once when none runs).
    */
   stop(conversationId: string): Promise<void>;
   /**
@@ -247,13 +248,14 @@ export function createReplyStore(): ReplyStore {
 
     stop(conversationId) {
       const entry = entries.get(conversationId);
-      if (!entry) return Promise.resolve();
-      if (isRunningStatus(entry.state.status)) {
+      if (entry && isRunningStatus(entry.state.status)) {
         const controller = entry.controller;
         endEntry(conversationId, entry, 'stopped');
         controller?.abort();
       }
-      return entry.finished;
+      // A delete waits for this: a run with no entry can still save its reply
+      const runs = [...(unfinished.get(conversationId) ?? [])];
+      return Promise.all(runs.map((r) => r.finished)).then(() => undefined);
     },
 
     whenFinished(conversationId, timeoutMs = WHEN_FINISHED_TIMEOUT_MS) {

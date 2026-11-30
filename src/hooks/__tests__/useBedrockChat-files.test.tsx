@@ -240,19 +240,12 @@ describe('useBedrockChat files', () => {
       // Two earlier files whose base64 together is over the budget
       const big = (fill: number) =>
         new Uint8Array(Math.ceil((REQUEST_BUDGET * 0.6 * 3) / 4)).fill(fill);
-      const add = (
-        sequence: number,
-        role: 'user' | 'assistant',
-        content: string,
-        data?: Uint8Array,
-        name?: string
-      ) =>
+      const add = (role: 'user' | 'assistant', content: string, data?: Uint8Array, name?: string) =>
         conversationService.addMessage(
           {
             conversationId: id,
             role,
             content,
-            sequence,
             createdAt: new Date(),
             provider: 'bedrock',
             modelId: model.id,
@@ -268,10 +261,10 @@ describe('useBedrockChat files', () => {
             },
           ]
         );
-      await add(1, 'user', 'first', big(1), 'old.pdf');
-      await add(2, 'assistant', 'one');
-      await add(3, 'user', 'second', big(2), 'new.pdf');
-      await add(4, 'assistant', 'two');
+      await add('user', 'first', big(1), 'old.pdf');
+      await add('assistant', 'one');
+      await add('user', 'second', big(2), 'new.pdf');
+      await add('assistant', 'two');
 
       const { result } = renderChat(id);
       // Two large files load slowly from fake-indexeddb when the host is busy
@@ -382,7 +375,6 @@ describe('useBedrockChat files', () => {
           conversationId: id,
           role: 'user',
           content: pasted,
-          sequence: 1,
           createdAt: new Date(),
           provider: 'bedrock',
           modelId: model.id,
@@ -439,7 +431,7 @@ describe('regenerate and retry that cannot send', () => {
       modelName: model.name,
     };
     await conversationService.addMessage(
-      { ...base, role: 'user', content: text, sequence: 1 },
+      { ...base, role: 'user', content: text },
       (Array.isArray(file) ? file : [file]).map((f) => ({
         ...f,
         size: 4,
@@ -450,7 +442,6 @@ describe('regenerate and retry that cannot send', () => {
       ...base,
       role: 'assistant',
       content: 'ok',
-      sequence: 2,
     });
     return id;
   }
@@ -575,7 +566,7 @@ describe('an earlier message over the limits of one message', () => {
       modelName: model.name,
     };
     // A chat from before the name check
-    await conversationService.addMessage({ ...base, role: 'user', content: 'see', sequence: 1 }, [
+    await conversationService.addMessage({ ...base, role: 'user', content: 'see' }, [
       {
         name: 'report\u202Efdp.exe.pdf',
         format: 'pdf',
@@ -588,7 +579,6 @@ describe('an earlier message over the limits of one message', () => {
       ...base,
       role: 'assistant',
       content: 'ok',
-      sequence: 2,
     });
 
     const { result } = renderChat(id);
@@ -646,7 +636,7 @@ describe('an earlier message over the limits of one message', () => {
     };
     // A chat from before the limits: 6 small PDFs in one message
     await conversationService.addMessage(
-      { ...base, role: 'user', content: 'six', sequence: 1 },
+      { ...base, role: 'user', content: 'six' },
       Array.from({ length: 6 }, (_, i) => ({
         name: `p${i + 1}.pdf`,
         format: 'pdf',
@@ -659,7 +649,6 @@ describe('an earlier message over the limits of one message', () => {
       ...base,
       role: 'assistant',
       content: 'ok',
-      sequence: 2,
     });
 
     const { result } = renderChat(id);
