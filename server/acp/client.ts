@@ -49,6 +49,7 @@ export interface CloseInfo {
 type NotificationHandler = (method: string, params: unknown) => void;
 type RequestHandler = (method: string, params: unknown) => Promise<unknown> | undefined;
 type CloseHandler = (info: CloseInfo) => void;
+type LateHandler = (result: unknown) => void;
 
 interface Pending {
   method: string;
@@ -98,6 +99,8 @@ export class AcpConnection {
   private readonly name: string;
   private readonly logTag: string;
   private readonly pending = new Map<number, Pending>();
+  /** Requests that timed out and have an onLate callback, by id */
+  private readonly late = new Map<number, LateHandler>();
   private readonly notificationHandlers: NotificationHandler[] = [];
   private readonly closeHandlers: CloseHandler[] = [];
   private requestHandler: RequestHandler | undefined;
@@ -133,11 +136,15 @@ export class AcpConnection {
   /**
    * `onSettled` runs synchronously when the request ends (the answer line is handled, a timeout,
    * or the close), before the next line of the same read and before the promise settles.
+   *
+   * `onLate` runs with the result of an answer that comes after the timeout. The agent can
+   * complete the work after the timeout, so the caller can correct its state. An error answer
+   * or a close runs nothing.
    */
   request<T>(
     method: string,
     params: unknown,
-    options: { timeoutMs?: number; onSettled?: () => void } = {}
+    options: { timeoutMs?: number; onSettled?: () => void; onLate?: (result: T) => void } = {}
   ): Promise<T> {
     if (this.closedInfo) {
       options.onSettled?.();
@@ -154,8 +161,9 @@ export class AcpConnection {
       if (options.timeoutMs !== undefined) {
         const timeoutMs = options.timeoutMs;
         entry.timer = setTimeout(() => {
-          // A late answer is dropped; the connection stays open
+          // The connection stays open. A late answer goes to onLate, if there is one.
           this.pending.delete(id);
+          if (options.onLate) this.late.set(id, options.onLate as LateHandler);
           settled(entry);
           reject(new AcpTimeoutError(method, timeoutMs));
         }, timeoutMs);
@@ -196,6 +204,7 @@ export class AcpConnection {
     };
     this.chunks = [];
     this.buffered = 0;
+    this.late.clear();
     for (const [id, entry] of this.pending) {
       if (entry.timer) clearTimeout(entry.timer);
       this.pending.delete(id);
@@ -262,7 +271,10 @@ export class AcpConnection {
     }
     if (hasId && typeof message.id === 'number') {
       const entry = this.pending.get(message.id);
-      if (!entry) return;
+      if (!entry) {
+        this.onLateAnswer(message.id, message);
+        return;
+      }
       this.pending.delete(message.id);
       if (entry.timer) clearTimeout(entry.timer);
       // Before the next line of this read: that line may already belong to after the answer
@@ -276,6 +288,20 @@ export class AcpConnection {
       return;
     }
     this.ignoredLines += 1;
+  }
+
+  private onLateAnswer(id: number, message: Message): void {
+    const handler = this.late.get(id);
+    if (!handler) return;
+    this.late.delete(id);
+    if (message.error) return;
+    try {
+      handler(message.result);
+    } catch (error) {
+      console.warn(
+        `[${this.logTag}] late answer handler failed: ${error instanceof Error ? error.message : 'unknown error'}`
+      );
+    }
   }
 
   private onAgentNotification(method: string, params: unknown): void {

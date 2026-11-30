@@ -3,7 +3,7 @@ import { spawn } from 'child_process';
 import path from 'path';
 import { PassThrough } from 'stream';
 import { fileURLToPath } from 'url';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { AcpClosedError, AcpConnection, AcpError, AcpTimeoutError } from '../acp/client.ts';
 import { stopProcessTree } from '../acp/process.ts';
@@ -104,6 +104,44 @@ describe('AcpConnection requests', () => {
     fromAgent.write(line({ id: 2, result: 'ok' }));
     expect(await next).toBe('ok');
     expect(sent.map((m) => m.method)).toEqual(['slow', 'next']);
+  });
+
+  it('gives a late answer to onLate once, and an error answer to nothing', async () => {
+    const { conn, fromAgent } = pair();
+    const late: unknown[] = [];
+    const onLate = (result: unknown) => late.push(result);
+    await expect(conn.request('slow', {}, { timeoutMs: 10, onLate })).rejects.toBeInstanceOf(
+      AcpTimeoutError
+    );
+    await expect(conn.request('fails', {}, { timeoutMs: 10, onLate })).rejects.toBeInstanceOf(
+      AcpTimeoutError
+    );
+    fromAgent.write(line({ id: 1, result: { sessionId: 's2' } }));
+    fromAgent.write(line({ id: 1, result: { sessionId: 'again' } }));
+    fromAgent.write(line({ id: 2, error: { code: -32603, message: 'failed' } }));
+    // An answer in time does not go to onLate
+    const quick = conn.request('quick', {}, { timeoutMs: 1000, onLate });
+    fromAgent.write(line({ id: 3, result: 'ok' }));
+    expect(await quick).toBe('ok');
+    expect(late).toEqual([{ sessionId: 's2' }]);
+    expect(conn.closed).toBe(false);
+  });
+
+  it('keeps reading when onLate throws', async () => {
+    const { conn, fromAgent } = pair();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const onLate = () => {
+      throw new Error('boom');
+    };
+    await expect(conn.request('slow', {}, { timeoutMs: 10, onLate })).rejects.toBeInstanceOf(
+      AcpTimeoutError
+    );
+    fromAgent.write(line({ id: 1, result: {} }));
+    const next = conn.request('next', {});
+    fromAgent.write(line({ id: 2, result: 'ok' }));
+    expect(await next).toBe('ok');
+    expect(warn).toHaveBeenCalledWith('[acp] late answer handler failed: boom');
+    warn.mockRestore();
   });
 
   it('answers -32601 at once to an agent request that it does not know', async () => {

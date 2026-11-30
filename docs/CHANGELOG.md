@@ -50,6 +50,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In a dialog with unsaved changes, for example **Quote and Ask**, the notice "You have unsaved changes." shows again only after you push **Esc** again. Before, it came back when you deleted your text and typed again ([#231])
 - When you turn Kiro off during a sign-in, the app stops the sign-in and does not make Kiro the default. When you sign in from a terminal during a sign-in in the app, the sign-in of the app ends. An old sign-in error does not show again after a later sign-out. Before, the sign-in continued with no **Cancel**, its end made Kiro the default while Kiro was off, and a new **Sign in** could not start until it ended ([#232])
 - **Try again** and then **Continue** after a Kiro sign-in error start a new sign-in. The server waits at most 3 seconds for the old sign-in to stop. Before, the two buttons did nothing until the old sign-in ended ([#232])
+- When Kiro CLI answers after the app stops waiting, the app closes the Kiro session that it does not use, and it keeps the model and the options that Kiro CLI uses. Before, the session stayed loaded in Kiro CLI, a terminal said that another program had it, and the app showed the old model ([#233])
+- Kiro starts after you delete the `~/.local-llm-ui/kiro` folder while the app runs. The app makes the folder again at each start of Kiro CLI. Before, Kiro did not start until you restarted the dev server ([#233])
 
 ## [1.7.0] - 2026-11-29
 
@@ -450,6 +452,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#233]: https://github.com/praveenc/local-llm-ui/pull/233
 [#232]: https://github.com/praveenc/local-llm-ui/pull/232
 [#231]: https://github.com/praveenc/local-llm-ui/pull/231
 [#230]: https://github.com/praveenc/local-llm-ui/pull/230

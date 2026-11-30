@@ -109,10 +109,17 @@ export function createKiroHarness(options: KiroHarnessOptions = {}): AcpHarness<
           throw error;
         }
         return dir;
-      })().catch((error: unknown) => {
-        defaultReady = undefined;
-        throw error;
-      });
+      })().then(
+        // Each later call checks the folder again: the user can delete it while the server runs
+        (dir) => {
+          defaultReady = undefined;
+          return dir;
+        },
+        (error: unknown) => {
+          defaultReady = undefined;
+          throw error;
+        }
+      );
     }
     return defaultReady;
   };
