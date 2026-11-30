@@ -37,6 +37,10 @@ if (args[0] === '--version') {
   }, Number(env.FAKE_LOGOUT_DELAY ?? 0));
 } else if (args[0] === 'login') {
   fs.writeFileSync(env.FAKE_PID_FILE, String(process.pid));
+  // A kiro-cli that takes a moment to stop after SIGTERM
+  if (env.FAKE_TERM_DELAY) {
+    process.on('SIGTERM', () => setTimeout(() => process.exit(143), Number(env.FAKE_TERM_DELAY)));
+  }
   if (env.FAKE_NO_COLOR_CHECK) fs.writeFileSync(env.FAKE_NO_COLOR_CHECK, String(env.NO_COLOR));
   if (env.FAKE_GRANDCHILD) {
     const grandchild = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
@@ -469,6 +473,70 @@ describe('kiro login', () => {
     await again.finished;
   });
 
+  it('starts a new sign-in at once after the error of the old one, without the busy error', async () => {
+    const s = await setup();
+    const login = newLogin(s, 400);
+    let second: ReturnType<typeof begin> | undefined;
+    const events: KiroLoginEvent[] = [];
+    const first = login.start({ method: 'builder-id' }, (event) => {
+      events.push(event);
+      // The caller asks again in the same moment as the error: the old run still holds its slot
+      if (event.state === 'error' && !second) {
+        expect(login.isRunning()).toBe(true);
+        second = begin(login);
+      }
+    });
+    pids.push(await readPid(s.pidFile));
+    await until(() => second);
+    expect(events.at(-1)).toEqual({ state: 'error', message: 'Sign-in timed out' });
+
+    await until(() => second?.has('code') || undefined);
+    expect(second?.events.some((event) => event.state === 'error')).toBe(false);
+    pids.push(await readPid(s.pidFile));
+    login.cancel();
+    await second?.finished;
+    await first;
+    expect(await runs(s.log)).toHaveLength(2);
+  });
+
+  it('starts no kiro-cli when close() runs while a start waits for the old run', async () => {
+    const s = await setup({ FAKE_TERM_DELAY: '2000' });
+    const login = newLogin(s, 400);
+    const first = begin(login);
+    const oldPid = await readPid(s.pidFile);
+    pids.push(oldPid);
+    await until(() => first.events.some((event) => event.state === 'error') || undefined);
+    // The old run sent its error, and its kiro-cli still stops
+    expect(isAlive(oldPid)).toBe(true);
+
+    const second = begin(login);
+    await sleep(100);
+    login.close();
+    await second.finished;
+    await first.finished;
+
+    expect(await runs(s.log)).toEqual(['login --license free --use-device-flow']);
+    expect(second.events).toEqual([]);
+    expect(login.isRunning()).toBe(false);
+  }, 10_000);
+
+  it('returns at once, with no wait and no new kiro-cli, when the signal is already aborted', async () => {
+    const s = await setup({ FAKE_TERM_DELAY: '2000' });
+    const login = newLogin(s, 400);
+    const first = begin(login);
+    pids.push(await readPid(s.pidFile));
+    await until(() => first.events.some((event) => event.state === 'error') || undefined);
+
+    const gone = new AbortController();
+    gone.abort();
+    const began = Date.now();
+    await login.start({ method: 'builder-id' }, () => {}, gone.signal);
+    expect(Date.now() - began).toBeLessThan(500);
+    login.cancel();
+    await first.finished;
+    expect(await runs(s.log)).toHaveLength(1);
+  }, 10_000);
+
   it('close() stops the process group and sends no events', async () => {
     const s = await setup({ FAKE_GRANDCHILD: path.join(root, 'gc-close') });
     const login = newLogin(s);
@@ -755,12 +823,12 @@ describe('/api/kiro login routes', () => {
       signal,
     });
 
-  beforeEach(async () => {
-    s = await setup();
+  async function listen(extra: { loginTimeoutMs?: number } = {}) {
     proxy = createKiroProxy({
       reader: s.reader,
       environment: s.environment,
       loginHeartbeatMs: 100,
+      ...extra,
     });
     server = createServer((req, res) => {
       void proxy(req, res, () => {
@@ -770,13 +838,39 @@ describe('/api/kiro login routes', () => {
     });
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
-  });
+  }
 
-  afterEach(async () => {
+  async function stop() {
     proxy.close();
     server.closeAllConnections();
     await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+
+  beforeEach(async () => {
+    s = await setup();
+    await listen();
   });
+
+  afterEach(stop);
+
+  /**
+   * Serves the routes with a sign-in timeout of 400 ms and a kiro-cli that stops 2 s after
+   * SIGTERM. Then runs a sign-in until its timeout error: its run still holds the slot.
+   */
+  async function signInUntilTimeout() {
+    await stop();
+    s.environment.env.FAKE_TERM_DELAY = '2000';
+    await listen({ loginTimeoutMs: 400 });
+    const first = eventStream(await post('/api/kiro/login', { method: 'builder-id' }));
+    expect(await first.next()).toEqual(STARTED);
+    expect(await first.next()).toEqual({ state: 'code', code: CODE, url: GOOD_URL });
+    const oldPid = await readPid(s.pidFile);
+    pids.push(oldPid);
+    expect(await first.next()).toEqual({ state: 'error', message: 'Sign-in timed out' });
+    // The old kiro-cli did not stop yet, so the test covers the wait
+    expect(isAlive(oldPid)).toBe(true);
+    return { first, oldPid };
+  }
 
   it('streams the events of a sign-in, then [DONE]', async () => {
     const response = await post('/api/kiro/login', { method: 'builder-id' });
@@ -856,6 +950,43 @@ describe('/api/kiro login routes', () => {
     expect((await logout).status).toBe(200);
     expect(await runs(s.log)).toEqual(['logout']);
   });
+
+  it('starts a new sign-in after the error of the old one while the old kiro-cli stops, without 409', async () => {
+    const { first, oldPid } = await signInUntilTimeout();
+
+    // Try again, then Continue
+    const again = await post('/api/kiro/login', { method: 'builder-id' });
+    expect(again.status).toBe(200);
+    const second = eventStream(again);
+    expect(await second.next()).toEqual(STARTED);
+    expect(await second.next()).toEqual({ state: 'code', code: CODE, url: GOOD_URL });
+    pids.push(
+      await until(async () => {
+        const pid = await readPid(s.pidFile);
+        return pid !== oldPid ? pid : undefined;
+      })
+    );
+    expect(isAlive(oldPid)).toBe(false);
+    expect(await runs(s.log)).toHaveLength(2);
+    expect(await first.all()).toEqual(['DONE']);
+    // afterEach stops the second sign-in
+  }, 10_000);
+
+  it('starts no kiro-cli when the request closes while it waits for the old sign-in', async () => {
+    const { oldPid } = await signInUntilTimeout();
+
+    const gone = new AbortController();
+    const again = await post('/api/kiro/login', { method: 'builder-id' }, gone.signal);
+    // The headers come before start(), so the route waits for the old run now
+    expect(again.status).toBe(200);
+    gone.abort();
+    await expectGone(oldPid);
+    await sleep(500);
+
+    expect(await runs(s.log)).toEqual(['login --license free --use-device-flow']);
+    // The slot is free: a sign-out does not get 409
+    expect((await post('/api/kiro/logout')).status).toBe(200);
+  }, 10_000);
 
   it('sends the normalized start URL to kiro-cli', async () => {
     s.environment.env.FAKE_URL = `https://x.awsapps.com/start/#/device?user_code=${CODE}`;

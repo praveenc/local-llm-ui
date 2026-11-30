@@ -108,6 +108,8 @@ export function useKiroSignIn(options: KiroSignInOptions = {}): KiroSignIn {
       setState({ phase: 'starting' });
 
       const fail = (message: string) => {
+        // A new start() must run now, not when the old stream closes
+        if (controller.current === abort) controller.current = null;
         closeBlankPopup(popup.current);
         popup.current = null;
         setState({ phase: 'error', message });

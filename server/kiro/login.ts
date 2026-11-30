@@ -38,14 +38,23 @@ export interface KiroLoginOptions {
 }
 
 export interface KiroLogin {
-  /** Resolves when the sign-in ends. Rejects with KiroLoginBusyError when one already runs. */
-  start(method: KiroLoginMethod, onEvent: (event: KiroLoginEvent) => void): Promise<void>;
+  /**
+   * Resolves when the sign-in ends. Rejects with KiroLoginBusyError when one already runs. An
+   * aborted `signal` (the caller went away) makes it return before it starts kiro-cli.
+   */
+  start(
+    method: KiroLoginMethod,
+    onEvent: (event: KiroLoginEvent) => void,
+    signal?: AbortSignal
+  ): Promise<void>;
   /**
    * Stops the running sign-in. With a run id, only when it is that run. Returns false when none
    * (or another one) runs.
    */
   cancel(runId?: string): boolean;
   isRunning(): boolean;
+  /** True while a sign-in runs that did not send its end event yet */
+  isBusy(): boolean;
   /** True while `kiro-cli logout` runs */
   isSigningOut(): boolean;
   logout(): Promise<KiroStatus>;
@@ -163,6 +172,9 @@ interface Run {
   terminating: boolean;
   killTimer?: ReturnType<typeof setTimeout>;
   outcome: 'done' | 'error' | 'closed';
+  /** Resolves when the run has ended and its slot is free */
+  ended: Promise<void>;
+  markEnded(): void;
 }
 
 function loginArgs(method: KiroLoginMethod): string[] {
@@ -185,6 +197,8 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
   let active: Run | undefined;
   // One busy slot: a sign-in and a sign-out never run at the same time
   let signingOut = false;
+  // close() ran: a start that waited for an old run must not start a new process
+  let closed = false;
 
   function terminate(run: Run): void {
     const child = run.child;
@@ -194,6 +208,24 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
     // Not cleared when the child exits: a process in the group can outlive the wrapper
     run.killTimer = setTimeout(() => endGroup(child), KILL_GRACE_MS);
     run.killTimer.unref();
+  }
+
+  /** Waits until the run ends, at most the kill grace. An abort ends the wait at once. */
+  async function waitForEnd(run: Run, signal?: AbortSignal): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let onAbort: (() => void) | undefined;
+    const limit = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, KILL_GRACE_MS);
+      timer.unref();
+      onAbort = resolve;
+      signal?.addEventListener('abort', onAbort, { once: true });
+    });
+    try {
+      await Promise.race([run.ended, limit]);
+    } finally {
+      clearTimeout(timer);
+      if (onAbort) signal?.removeEventListener('abort', onAbort);
+    }
   }
 
   async function execute(run: Run, method: KiroLoginMethod): Promise<void> {
@@ -324,10 +356,23 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
   }
 
   return {
-    async start(method, onEvent) {
+    async start(method, onEvent, signal) {
+      // A run that sent its end event ends in a moment (it stops the process group first). Wait
+      // for it, so "Try again" right after an error does not get the busy error.
+      // A caller that is gone already does not wait.
+      if (signal?.aborted) return;
+      if (active?.finished) await waitForEnd(active, signal);
+      // The caller went away, or close() ran, during the wait: no new process
+      if (signal?.aborted || closed) return;
       if (active) throw new KiroLoginBusyError();
       if (signingOut) throw new KiroLoginBusyError(LOGOUT_BUSY_MESSAGE);
+      let markEnded: () => void = () => {};
+      const ended = new Promise<void>((resolve) => {
+        markEnded = resolve;
+      });
       const run: Run = {
+        ended,
+        markEnded,
         id: randomUUID(),
         finished: false,
         cancelled: false,
@@ -365,6 +410,7 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
         terminate(run);
       } finally {
         if (active === run) active = undefined;
+        run.markEnded();
         console.info(`[kiro] sign-in ended: ${run.closed ? 'closed' : run.outcome}`);
       }
     },
@@ -383,6 +429,7 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
     },
 
     isRunning: () => active !== undefined,
+    isBusy: () => active !== undefined && !active.finished,
     isSigningOut: () => signingOut,
 
     async logout() {
@@ -414,6 +461,7 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
     },
 
     close() {
+      closed = true;
       const run = active;
       if (!run) return;
       run.closed = true;

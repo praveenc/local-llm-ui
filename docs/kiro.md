@@ -23,7 +23,7 @@ This guide tells you how to sign in to Kiro, chat with Kiro, and continue your K
 4. The sign-in page opens in a new browser tab. Make sure that the page shows the same code as the Kiro row, then approve the sign-in.
 5. The Kiro row shows **Signed in**, with the account, the sign-in method, and the Kiro CLI version.
 
-The sign-in stops when you click **Cancel**, when you close or reload the page, or after 10 minutes. You can also sign in in a terminal with `kiro-cli login`, then click **Check again**.
+The sign-in stops when you click **Cancel**, when you close or reload the page, or after 10 minutes. It also stops when you turn Kiro off, or when you sign in in a terminal. If you turn Kiro off during the sign-in, Kiro does not become the default provider. You can also sign in in a terminal with `kiro-cli login`, then click **Check again**.
 
 If you select Kiro as the default provider while you are signed out, the app opens the sign-in form. Kiro becomes the default provider when that sign-in is complete.
 
