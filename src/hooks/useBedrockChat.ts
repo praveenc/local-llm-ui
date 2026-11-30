@@ -1069,6 +1069,8 @@ export function useBedrockChat({
         toast.error(blocked);
         return;
       }
+      // A stopped run can still save its reply so far: let it end before the delete
+      await replyStore.whenFinished(activeConversationId);
       // DB sequences are 1-based
       await deleteMessagesFromSequence(activeConversationId, userIndex + 1);
       replyStore.dismiss(activeConversationId);

@@ -1,0 +1,116 @@
+/**
+ * Stop sets the chat idle at once, so Regenerate can delete the turn while the stopped run
+ * still saves its reply so far. That save lands after the delete, before the new turn.
+ */
+import { act, renderHook, waitFor } from '@testing-library/react';
+import 'fake-indexeddb/auto';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { conversationService } from '../../services/conversationService';
+import { getTextContent } from '../../types/ai-messages';
+import { replyStore } from '../../utils/replyStore';
+import { useBedrockChat } from '../useBedrockChat';
+
+vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
+vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
+
+const model = { id: 'anthropic.claude', name: 'Claude', provider: 'bedrock' as const };
+const encoder = new TextEncoder();
+const originalFetch = globalThis.fetch;
+
+/** The first request streams "partial" and then waits for the abort; later ones answer "ok" */
+function mockFetch() {
+  let call = 0;
+  globalThis.fetch = vi.fn(async (_url: string, init: { signal: AbortSignal }) => {
+    const first = call++ === 0;
+    const chunks = [`data: {"content":"${first ? 'partial' : 'ok'}"}\n`];
+    return {
+      ok: true,
+      body: {
+        getReader: () => ({
+          read: async () => {
+            if (chunks.length) return { done: false, value: encoder.encode(chunks.shift()!) };
+            if (!first) return { done: true, value: undefined };
+            return new Promise((_resolve, reject) => {
+              const abort = () => reject(new DOMException('aborted', 'AbortError'));
+              if (init.signal.aborted) abort();
+              init.signal.addEventListener('abort', abort);
+            });
+          },
+        }),
+      },
+    };
+  }) as never;
+}
+
+const stored = async (id: string) =>
+  (await conversationService.getMessages(id)).map(
+    (m) => `${m.role}: ${m.content}${m.endedAs ? ` (${m.endedAs})` : ''}`
+  );
+
+beforeEach(async () => {
+  replyStore.clear();
+  await conversationService.clearAll();
+  vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
+    (cb) => setTimeout(() => cb(0), 0) as unknown as number
+  );
+  vi.spyOn(console, 'log').mockImplementation(() => {});
+  mockFetch();
+});
+afterEach(() => {
+  globalThis.fetch = originalFetch;
+  vi.restoreAllMocks();
+});
+
+describe('Regenerate right after Stop', () => {
+  it('does not store the stopped reply before the regenerated turn', async () => {
+    const { id } = await conversationService.create();
+    const { result } = renderHook(() =>
+      useBedrockChat({
+        conversationId: id,
+        selectedModel: model,
+        maxTokens: 1024,
+        maxToolSteps: 10,
+        thinkingEffort: 'default',
+      })
+    );
+    let send!: Promise<void>;
+    act(() => {
+      send = result.current.sendMessage('q1');
+    });
+    await waitFor(() =>
+      expect(getTextContent(result.current.messages[1] ?? ({ parts: [] } as never))).toBe('partial')
+    );
+
+    // The stopped run's save of the reply so far is slow: hold its chat check
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const realGet = conversationService.get.bind(conversationService);
+    vi.spyOn(conversationService, 'get').mockImplementationOnce(async (cid) => {
+      await gate;
+      return realGet(cid);
+    });
+
+    act(() => result.current.stopGeneration());
+    expect(result.current.status).toBe('idle');
+
+    // The held save goes on once the resend first waits for the chat's runs to finish
+    const realWhenFinished = replyStore.whenFinished.bind(replyStore);
+    vi.spyOn(replyStore, 'whenFinished').mockImplementation((cid, ms) => {
+      release();
+      return realWhenFinished(cid, ms);
+    });
+
+    // The user clicks Regenerate while the stopped run still saves
+    let regen!: Promise<void>;
+    act(() => {
+      regen = result.current.regenerate(1);
+    });
+    await act(async () => {
+      await send;
+      await regen;
+    });
+
+    expect(await stored(id)).toEqual(['user: q1', 'assistant: ok']);
+  });
+});
