@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import type {
   KiroConversationSession,
+  Message,
   MessageFeedback,
   NewAttachment,
   Provider,
@@ -429,6 +430,11 @@ export function useBedrockChat({
             parameters,
           },
           sentFiles.length > 0 ? sentFiles.map(toNewAttachment) : undefined
+        );
+        // The shown message gets the stored id: a resend or a fork finds its row by this id.
+        // Through the store: a send right after a stop has its own entry with this message.
+        replyStore.editMessages(currentConversationId, (prev) =>
+          prev.map((m) => (m.id === userMessage.id ? { ...m, id: savedUser.id } : m))
         );
 
         // The history with the files that fit in the request (D-E); Kiro gets no files
@@ -957,7 +963,7 @@ export function useBedrockChat({
         run.setMessages((prev) =>
           withFilesNotKept(
             prev.map((m) => (m.id === assistantMessage.id ? { ...m, id: saved.id } : m)),
-            userMessage.id,
+            savedUser.id,
             savedUser?.attachments?.map((a) => a.kept) ?? []
           )
         );
@@ -1063,14 +1069,25 @@ export function useBedrockChat({
       if (message?.role !== 'user') return;
       // The same files go again (D-G)
       const files = filesOf(message);
-      const history = shownMessages.slice(0, userIndex);
       const blocked = resendBlockReason(selectedModel, content, message, action);
       if (blocked) {
         toast.error(blocked);
         return;
       }
-      // DB sequences are 1-based
-      await deleteMessagesFromSequence(activeConversationId, userIndex + 1);
+      // A stopped run can still save its reply so far. Wait for it, so that the delete removes it.
+      await replyStore.whenFinished(activeConversationId);
+      // The wait can give a shown message its stored id: read the messages before it again
+      const history = (replyStore.get(activeConversationId)?.messages ?? shownMessages).slice(
+        0,
+        userIndex
+      );
+      // Keep the stored rows of `history` only. The shown position is not the stored sequence:
+      // an imported Kiro chat starts at 0, and a stopped send can show a message that is not stored.
+      const rows = await getMessages(activeConversationId);
+      const firstDeleted = rows[storedCount(rows, history)];
+      if (firstDeleted) {
+        await deleteMessagesFromSequence(activeConversationId, firstDeleted.sequence);
+      }
       replyStore.dismiss(activeConversationId);
       setMessages(history);
       await sendMessage(content, files, { conversationId: activeConversationId, history });
@@ -1080,6 +1097,7 @@ export function useBedrockChat({
       selectedModel,
       shownMessages,
       activeConversationId,
+      getMessages,
       deleteMessagesFromSequence,
       sendMessage,
     ]
@@ -1138,9 +1156,21 @@ export function useBedrockChat({
     async (messageIndex: number, content: string) => {
       if (!activeConversationId || !selectedModel || isRunningStatus(status)) return;
 
-      const history = shownMessages.slice(0, messageIndex + 1);
       try {
-        const forked = await forkConversation(activeConversationId, history.length);
+        // A stopped run can still save its reply so far: wait, then read the shown ids again
+        await replyStore.whenFinished(activeConversationId);
+        const shown = (replyStore.get(activeConversationId)?.messages ?? shownMessages).slice(
+          0,
+          messageIndex + 1
+        );
+        // Copy only the stored rows that the chat shows up to this message (see resendFrom)
+        const rows = await getMessages(activeConversationId);
+        const forked = await forkConversation(activeConversationId, storedCount(rows, shown));
+        // The fork shows its own rows' ids: a resend in the fork finds its rows by id
+        const history = shown.map((m) => {
+          const id = forked.messageIds.get(m.id);
+          return id ? { ...m, id } : m;
+        });
         setInternalConversationId(forked.id);
         onConversationChange?.(forked.id);
         setMessages(history);
@@ -1149,7 +1179,7 @@ export function useBedrockChat({
         console.error('Fork failed:', err);
         replyStore.fail(
           activeConversationId,
-          shownMessages,
+          replyStore.get(activeConversationId)?.messages ?? shownMessages,
           (err as Error).message || 'Failed to fork conversation'
         );
       }
@@ -1159,6 +1189,7 @@ export function useBedrockChat({
       selectedModel,
       status,
       shownMessages,
+      getMessages,
       forkConversation,
       onConversationChange,
       sendMessage,
@@ -1367,6 +1398,13 @@ function toNewAttachment(file: ChatFile): NewAttachment {
     size: file.bytes ? base64Size(file.bytes) : (file.size ?? 0),
     ...(file.bytes && { data: base64ToBytes(file.bytes) }),
   };
+}
+
+/** How many stored rows (in sequence order) come up to the last stored message of `history` */
+function storedCount(rows: Message[], history: UIMessage[]): number {
+  const ids = new Set(history.map((m) => m.id));
+  for (let i = rows.length - 1; i >= 0; i--) if (ids.has(rows[i].id)) return i + 1;
+  return 0;
 }
 
 /**
