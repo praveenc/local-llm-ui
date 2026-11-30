@@ -76,7 +76,7 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 
 ## Component Structure
 
-- `src/layout/AppShell.tsx` - Main orchestrator, manages state
+- `src/layout/AppShell.tsx` - Main orchestrator, manages state. A model that the user picks cancels the pending default model and a default lookup that still runs (`handleSelectModel`, #187)
 - `src/layout/AppLayout.tsx` - Layout wrapper with sidebar
 - `src/components/chat/ChatContainer.tsx` - Chat UI container
 - `src/components/chat/SessionAgentPicker.tsx`, `SessionOptionsMenu.tsx` - The **Agent** picker (ACP category `mode`) and the **Options** menu for a Kiro chat (K9). `SessionAgentList.tsx` is the agent list that the picker and the default agent row share
@@ -87,7 +87,7 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 
 ## Key Hooks
 
-- `useAllModels.ts` - Aggregates models from all providers
+- `useAllModels.ts` - Aggregates models from all providers. Each provider has its own query key, with no key state of other providers (Mantle also has its Region). When the key of one provider changes, only that query loads again: a replaced key resets it, and an added key refetches it, also when the cache holds a fresh list (#211)
 - `useBedrockChat.ts` - Chat state and streaming for every provider. The state of a running reply is not in the hook: it lives in `src/utils/replyStore.ts`, keyed by conversation id, so a reply keeps running when you open another chat. A run writes only through its own handle, and every database write of a reply uses the reply's own conversation id. `sendMessage` sends the shown messages as the history. When the shown list is empty and the chat has an id (the chat still loads), it reads the stored messages and their files first (#180). If that read fails, it shows a toast and sends nothing. `regenerate`, `retryLast`, and `editAndResend` (the **Edit message** editor, `src/components/chat/EditMessageForm.tsx`) share `resendFrom`: it refuses a send that cannot run (`resendBlockReason`) before it deletes anything, waits for a stopped run of the chat to finish its save (#176), then deletes the user message and every message after it (`deleteMessagesFromSequence`, also their file rows), and sends the text again with the message's files. The delete starts at the stored row after the last stored message before the resent one, not at a screen position: after each save, a shown message has the id of its stored row (#174). **Send to Fork** copies only the shown messages that are stored, and `fork` returns the map of old to new message ids, so the fork shows its copies with their own ids. `editAndResend` does nothing in a chat with a Kiro reply, because Kiro keeps its own history (D12).
 - `useReplies.ts` - `useReply(id)` and `useReplyActivity()` read the reply store with `useSyncExternalStore` (the reply of the open chat, and the sidebar words "Replying…" and "Waiting for your answer"). The toast rules are in `src/utils/replyNotice.ts` (`REPLY_NOTICE_RULES`), and `src/services/replyNotices.ts` shows the toast (the **Open** action only for a chat that is not on screen)
 - `useConversation.ts`, `useConversations.ts` - Conversation state/CRUD
