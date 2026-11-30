@@ -37,6 +37,9 @@ Version 1.7.0 brings saved prompts into the chat. Type `/` in the message box or
 - The buttons at the bottom of the View prompt, Save Prompt, Delete prompt, and Delete conversation dialogs touched on a wide screen. They now have space between them. In the View prompt dialog, **Copy** shows its name and is on the left, and **Insert into chat** is the only filled button. The footer button of the View prompt and Saved Prompts dialogs is now **Done**, because the X button is already **Close** ([#172])
 - A saved prompt that you insert more than one time is not added again to the chat input. Before, each insert added the same text again ([#171])
 - You cannot save the same text as two prompts. The Save Prompt dialog names the saved prompt that has the text, and **Save** is off. Before, each save added a copy ([#171])
+- **Regenerate**, **Retry**, and **Edit** store the question one time in an imported Kiro chat, and after you click **Stop** while a reply waits for the reply before it. Before, the app deleted from the wrong stored message, and after a reload the question showed two times ([#214])
+- **Regenerate** right after **Stop** stores only the new turn. Before, the reply that you stopped could be stored before the new turn ([#214])
+- **Send to Fork** copies only the messages that are stored, and a later **Regenerate** in the fork keeps the copied messages. Before, the fork could get a turn that the chat did not show ([#214])
 
 ## [1.6.0] - 2026-11-29
 
@@ -406,6 +409,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#214]: https://github.com/praveenc/local-llm-ui/pull/214
 [#172]: https://github.com/praveenc/local-llm-ui/pull/172
 [#171]: https://github.com/praveenc/local-llm-ui/pull/171
 [#169]: https://github.com/praveenc/local-llm-ui/pull/169
