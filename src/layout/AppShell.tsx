@@ -140,8 +140,11 @@ function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }
     setSelectedModel(model);
   };
 
-  // A model picked in the chat input is also the default for new chats
+  // A model picked in the chat input is also the default for new chats. The pick also cancels a
+  // default model that waits for the lists, so the default does not replace the pick.
   const handleSelectModel = (model: UnifiedModel) => {
+    modelRequestRef.current++;
+    setPendingModel(null);
     setAutoSelectNote(undefined);
     applyModel(model);
     saveLastSelectedModel(model);
