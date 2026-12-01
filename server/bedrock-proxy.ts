@@ -6,6 +6,8 @@ import {
 } from '@aws-sdk/client-bedrock';
 import type { IncomingMessage, ServerResponse } from 'http';
 
+import { errorForLog } from './security.ts';
+
 interface InferenceProfileModel {
   modelArn?: string;
   modelName?: string;
@@ -63,7 +65,7 @@ export async function handleBedrockRequest(
       errorMessage = 'Access denied to Amazon Bedrock. Check IAM permissions.';
       statusCode = 403;
     } else {
-      console.error('Bedrock proxy error:', error);
+      console.error('Bedrock proxy error:', errorForLog(error));
     }
 
     res.statusCode = statusCode;

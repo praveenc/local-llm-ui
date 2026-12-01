@@ -156,15 +156,38 @@ export function checkApiRequest(req: IncomingMessage): ApiRequestRejection | nul
   return null;
 }
 
-/** Text from a request for one log line: no control characters, at most 200 characters, quoted */
-function forLog(value: string | undefined): string {
-  const printable = [...(value ?? '')]
+/** Text for one log line: no control characters, at most `max` characters */
+function printable(value: string, max: number): string {
+  return [...value]
     .filter((char) => {
       const code = char.charCodeAt(0);
       return code >= 0x20 && code !== 0x7f;
     })
-    .join('');
-  return JSON.stringify(printable.slice(0, 200));
+    .join('')
+    .slice(0, max);
+}
+
+/** Text from a request for one log line: no control characters, at most 200 characters, quoted */
+function forLog(value: string | undefined): string {
+  return JSON.stringify(printable(value ?? '', 200));
+}
+
+/**
+ * The reason of an error for one log line: the name, the message, and the status code. Do not log
+ * the error object: an AI SDK APICallError holds the request to the provider (`requestBodyValues`,
+ * with the system prompt), and console.error prints all of it.
+ */
+export function errorForLog(error: unknown): string {
+  if (typeof error !== 'object' || error === null) return printable(String(error), 300);
+  const { name, message, statusCode } = error as {
+    name?: unknown;
+    message?: unknown;
+    statusCode?: unknown;
+  };
+  const text =
+    `${typeof name === 'string' ? name : 'Error'}: ${typeof message === 'string' ? message : ''}` +
+    (typeof statusCode === 'number' ? ` (status ${statusCode})` : '');
+  return printable(text, 300);
 }
 
 /**

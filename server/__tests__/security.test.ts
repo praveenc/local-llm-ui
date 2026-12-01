@@ -3,7 +3,7 @@ import { type IncomingMessage, type Server, createServer, request } from 'http';
 import type { AddressInfo } from 'net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { endStreamWithError, limitStreamedBody, sendJson } from '../security';
+import { endStreamWithError, errorForLog, limitStreamedBody, sendJson } from '../security';
 
 /** Run a handler in a real HTTP server and return the response */
 async function serve(handler: Parameters<typeof createServer>[1]) {
@@ -32,6 +32,21 @@ describe('sendJson', () => {
     // é is 2 bytes in UTF-8
     expect(bytes).toBe(body.length + 1);
     expect(headers.get('content-length')).toBe(String(bytes));
+  });
+});
+
+describe('errorForLog', () => {
+  it('gives the name, the message, and the status, with no control characters', () => {
+    const error = Object.assign(new TypeError('bad\nline\u001b[31m'), {
+      statusCode: 429,
+      body: 'SECRET',
+    });
+    expect(errorForLog(error)).toBe('TypeError: badline[31m (status 429)');
+  });
+
+  it('cuts a long message and takes a value that is not an object', () => {
+    expect(errorForLog(new Error('x'.repeat(1000)))).toHaveLength(300);
+    expect(errorForLog('plain text')).toBe('plain text');
   });
 });
 

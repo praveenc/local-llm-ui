@@ -27,6 +27,7 @@ import {
   capErrorText,
   capMaxTokens,
   endStreamWithError,
+  errorForLog,
   isAbortAfterClientLeft,
   readBodyWithLimit,
   readChatRequest,
@@ -120,7 +121,7 @@ export async function handleBedrockAISDKRequest(
   } catch (error) {
     // The browser left and the call stopped: not a proxy error, and no one to answer
     if (isAbortAfterClientLeft(error, res)) return;
-    console.error('Bedrock AI SDK proxy error:', error);
+    console.error('Bedrock AI SDK proxy error:', errorForLog(error));
     const err = error as Error;
 
     // The stream has started: the status and headers are sent, so report the error in SSE format
@@ -357,15 +358,16 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
 
     // Clean up stale MCP clients
     if (mcpCleanup) {
-      mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+      mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', errorForLog(err)));
     }
   } catch (error) {
     // Clean up MCP clients on error too
     if (mcpCleanup) {
-      mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+      mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', errorForLog(err)));
     }
     // The browser left and the call stopped: not a stream error
-    if (!isAbortAfterClientLeft(error, res)) console.error('Bedrock AI SDK: Stream error:', error);
+    if (!isAbortAfterClientLeft(error, res))
+      console.error('Bedrock AI SDK: Stream error:', errorForLog(error));
     throw error;
   }
 }

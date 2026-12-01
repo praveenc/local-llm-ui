@@ -17,6 +17,7 @@ import { isAllowedSignInUrl, parseLoginLine } from '../../src/utils/kiroLogin.ts
 import type { KiroLoginEvent, KiroLoginMethod } from '../../src/utils/kiroLogin.ts';
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import { onProcessEnd } from '../acp/process-end.ts';
+import { errorForLog } from '../security.ts';
 import { defaultKiroEnvironment, resolveKiroBinary } from './binary.ts';
 import type { KiroEnvironment } from './binary.ts';
 import { runKiro, stripAnsi } from './run.ts';
@@ -405,7 +406,7 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
       try {
         await execute(run, method);
       } catch (error) {
-        console.warn('[kiro] sign-in failed:', error instanceof Error ? error.message : error);
+        console.warn('[kiro] sign-in failed:', errorForLog(error));
         run.finish({ state: 'error', message: 'Could not start the sign-in' });
         terminate(run);
       } finally {

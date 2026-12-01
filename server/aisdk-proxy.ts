@@ -23,6 +23,7 @@ import {
   capErrorText,
   capMaxTokens,
   endStreamWithError,
+  errorForLog,
   isAbortAfterClientLeft,
   readChatRequest,
   sendJson,
@@ -389,16 +390,20 @@ export function createAISDKProxy(): Connect.NextHandleFunction {
 
       // Clean up stale MCP clients
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
     } catch (error) {
       // Clean up MCP clients on error too
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
       // The browser left and the call stopped: not a proxy error, and no one to answer
       if (isAbortAfterClientLeft(error, res)) return;
-      console.error(`AI SDK Proxy error (${request.provider}):`, error);
+      console.error(`AI SDK Proxy error (${request.provider}):`, errorForLog(error));
 
       const errorMessage = errorMessageOr(error, 'Unknown error');
 

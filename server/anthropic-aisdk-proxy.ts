@@ -17,6 +17,7 @@ import {
   abortOnClose,
   capMaxTokens,
   endStreamWithError,
+  errorForLog,
   isAbortAfterClientLeft,
   readChatRequest,
   sendJsonError,
@@ -158,16 +159,20 @@ export function createAnthropicProxy(): Connect.NextHandleFunction {
 
       // Clean up stale MCP clients
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
     } catch (error) {
       // Clean up MCP clients on error too
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
       // The browser left and the call stopped: not a proxy error, and no one to answer
       if (isAbortAfterClientLeft(error, res)) return;
-      console.error('Anthropic Proxy error:', error);
+      console.error('Anthropic Proxy error:', errorForLog(error));
 
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
 

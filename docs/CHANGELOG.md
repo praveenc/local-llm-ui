@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- A failed request to a model provider writes only the error name, the message, and the status code to the terminal that runs `npm run dev`. Before, the log line had the whole error object, and for an Anthropic error that included the system prompt of the chat ([#269])
+
 ### 2026-11
 
 #### Fixed
@@ -502,6 +508,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#269]: https://github.com/praveenc/local-llm-ui/pull/269
 [#265]: https://github.com/praveenc/local-llm-ui/pull/265
 [#248]: https://github.com/praveenc/local-llm-ui/pull/248
 [#247]: https://github.com/praveenc/local-llm-ui/pull/247

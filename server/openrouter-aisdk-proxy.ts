@@ -20,6 +20,7 @@ import {
   capErrorText,
   capMaxTokens,
   endStreamWithError,
+  errorForLog,
   isAbortAfterClientLeft,
   readChatRequest,
   sendJsonError,
@@ -267,7 +268,7 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse): P
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ provider: 'openrouter', models }));
   } catch (error) {
-    console.error('OpenRouter models proxy error:', error);
+    console.error('OpenRouter models proxy error:', errorForLog(error));
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
     res.end(
@@ -417,16 +418,20 @@ export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
       res.end();
 
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
     } catch (error) {
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
 
       // The browser left and the call stopped: not a proxy error, and no one to answer
       if (isAbortAfterClientLeft(error, res)) return;
-      console.error('OpenRouter AI SDK Proxy error:', error);
+      console.error('OpenRouter AI SDK Proxy error:', errorForLog(error));
 
       const errorMessage = getSafeErrorMessage(error, 'OpenRouter request failed');
 

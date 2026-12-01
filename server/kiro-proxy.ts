@@ -62,7 +62,7 @@ import type { KiroSettings } from './kiro/settings.ts';
 import { createKiroStatusReader } from './kiro/status.ts';
 import { createKiroUsage } from './kiro/usage.ts';
 import type { KiroUsageReader } from './kiro/usage.ts';
-import { readBodyWithLimit, sendJson } from './security.ts';
+import { errorForLog, readBodyWithLimit, sendJson } from './security.ts';
 
 interface KiroStatusSource {
   read(refresh?: boolean): Promise<KiroStatus>;
@@ -225,7 +225,7 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
       await controller.start(parsed.value, write, gone.signal);
     } catch (error) {
       if (!(error instanceof KiroLoginBusyError)) {
-        console.warn('[kiro] login route failed:', error instanceof Error ? error.message : error);
+        console.warn('[kiro] login route failed:', errorForLog(error));
       }
       write({
         state: 'error',
@@ -405,7 +405,7 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
             sendJson(res, 409, { error: error.message });
             return;
           }
-          console.warn('[kiro] sign-out failed:', error instanceof Error ? error.message : error);
+          console.warn('[kiro] sign-out failed:', errorForLog(error));
           sendJson(res, 500, {
             error: error instanceof Error ? error.message : 'Could not sign out',
           });
@@ -415,7 +415,7 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
 
       sendJson(res, 404, { error: 'Not found' });
     } catch (error) {
-      console.warn('[kiro] route failed:', error instanceof Error ? error.message : error);
+      console.warn('[kiro] route failed:', errorForLog(error));
       if (!res.headersSent) sendJson(res, 500, { error: 'Internal server error' });
       else res.end();
     }

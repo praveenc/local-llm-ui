@@ -18,6 +18,7 @@ import {
   abortOnClose,
   capMaxTokens,
   endStreamWithError,
+  errorForLog,
   isAbortAfterClientLeft,
   readChatRequest,
   sendJsonError,
@@ -235,16 +236,20 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
 
       // Clean up stale MCP clients
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
     } catch (error) {
       // Clean up MCP clients on error too
       if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
+        mcpCleanup().catch((err: unknown) =>
+          console.warn('[MCP] Cleanup error:', errorForLog(err))
+        );
       }
       // The browser left and the call stopped: not a proxy error, and no one to answer
       if (isAbortAfterClientLeft(error, res)) return;
-      console.error('Ollama AI SDK Proxy error:', error);
+      console.error('Ollama AI SDK Proxy error:', errorForLog(error));
 
       const rawMessage = error instanceof Error ? error.message : 'Unknown error';
       const errorMessage =

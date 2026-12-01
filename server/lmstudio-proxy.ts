@@ -1,6 +1,8 @@
 import { LMStudioClient } from '@lmstudio/sdk';
 import type { IncomingMessage, ServerResponse } from 'http';
 
+import { errorForLog } from './security.ts';
+
 // LMStudio SDK client - connects via WebSocket to LM Studio
 let client: LMStudioClient | null = null;
 let clientConnectionFailed = false;
@@ -125,7 +127,7 @@ export async function handleLMStudioRequest(
       // it set the wait of 5 s, and a reset would end the wait.
       if (!(error instanceof LMStudioNotConnectedError)) resetClient();
     } else {
-      console.error('LMStudio SDK proxy error:', error);
+      console.error('LMStudio SDK proxy error:', errorForLog(error));
     }
 
     res.statusCode = statusCode;
