@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.1] - 2026-12-01
+
+PR numbers link to GitHub.
+
+Version 1.7.1 is a fix release. A review of the state machines of the app ([#213]) found races and lost updates, and this release fixes them. The fixes cover the stored chat history (duplicate or deleted messages after **Retry**, **Regenerate**, **Edit**, or **Stop**, and a lost chat name), Preferences in two tabs, Kiro sessions and sign-in, MCP servers and tool calls, and the local model proxies. They also fix the reply display: list numbers, line breaks, and the **Retry** button.
+
+**Upgrade notes.**
+
+- No action is necessary. Chats, saved prompts, and preferences do not change, and there is no database change.
+- Each line break in a reply or in your own message now shows as a new line. A model that wraps its text at a fixed width shows short lines ([#240]).
+- An MCP tool call that gets no answer now ends after 5 minutes with an error ([#225]).
+- A question that has no reply (after **Stop** before any text, or after a reload) shows "Response stopped" or "No reply" and a **Retry** button, except in a Kiro chat ([#239]).
+- The Preferences dialog now saves a change while the default provider is not ready. It still refuses a new default provider that is not ready ([#228]).
+- A message to a chat that another tab deleted is not sent. The chat shows "This chat was deleted in another tab." ([#229]).
+
 ### 2026-11
 
 #### Changed
@@ -478,6 +493,7 @@ PR numbers link to GitHub.
 [#216]: https://github.com/praveenc/local-llm-ui/pull/216
 [#215]: https://github.com/praveenc/local-llm-ui/pull/215
 [#214]: https://github.com/praveenc/local-llm-ui/pull/214
+[#213]: https://github.com/praveenc/local-llm-ui/issues/213
 [#172]: https://github.com/praveenc/local-llm-ui/pull/172
 [#171]: https://github.com/praveenc/local-llm-ui/pull/171
 [#169]: https://github.com/praveenc/local-llm-ui/pull/169
@@ -579,7 +595,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.1...HEAD
+[1.7.1]: https://github.com/praveenc/local-llm-ui/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/praveenc/local-llm-ui/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/praveenc/local-llm-ui/compare/v1.5.0...v1.6.0
 [1.5.0]: https://github.com/praveenc/local-llm-ui/compare/v1.4.0...v1.5.0
