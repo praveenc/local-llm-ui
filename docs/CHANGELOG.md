@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A Kiro step that loads an MCP tool says **Load tool** and the tool name, and its tooltip names the MCP server. A step that loads a skill says **Use skill** and the skill name. A different Kiro step with no name says **Tool**. The line above the answer counts these steps as tool loads and skill loads, and while a load runs, the line says **Load tool** or **Use skill** and the name. Before, these steps said **other** and showed a raw id, for example `tool::<server>::<tool>`, so a load looked like a second copy of the tool call ([#247])
 - A Kiro step that reads or writes a file shows only the file name, also in its tooltip. Before, the step cut the end of the long path, so the file name did not show, and the step showed the home folder and Kiro's session ids ([#247])
 - After you click **Always allow** or **Always deny** on a Kiro question, the step says **You chose Always allow** or **You chose Always deny**. The tooltip and the opened step say "Kiro keeps this rule. It may not cover other commands or tools." Before, the step said **Always allowed** or **Always denied**, which looked like a setting of the app ([#247])
+- Each answer to a Kiro question writes the option kind and Kiro's tool name in the terminal that runs `npm run dev`, for example `[kiro] permission answer: answered (allow_always, run_command)`. An MCP tool shows Kiro's tool id, for example `mcp_aws_knowledge_mcp_server_aws___search_documentation`, and a skill load shows `disclose_context`. The line never shows the command, a path, or an id. Before, each answer wrote the same line, `[kiro] permission answer: answered`, and you could not tell the lines apart ([#248])
 
 ## [1.7.1] - 2026-12-01
 
@@ -483,6 +484,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#248]: https://github.com/praveenc/local-llm-ui/pull/248
 [#247]: https://github.com/praveenc/local-llm-ui/pull/247
 [#240]: https://github.com/praveenc/local-llm-ui/pull/240
 [#239]: https://github.com/praveenc/local-llm-ui/pull/239

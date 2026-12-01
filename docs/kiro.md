@@ -85,7 +85,7 @@ The rules for the folder:
 
 The app keeps the setting in `~/.local-llm-ui/kiro-settings.json` on the computer that runs `npm run dev`, not in your browser. If you delete the folder later, new Kiro chats show a message and ask you to choose a different folder. If you delete the default folder `~/.local-llm-ui/kiro`, the app makes it again the next time that Kiro CLI starts.
 
-The folder is where Kiro starts. It is not a sandbox: Kiro's tools can reach other files, and reads run without a question (see [Answer Kiro's questions](#answer-kiros-questions)).
+The folder is where Kiro starts. It is not a sandbox: Kiro's tools can reach other files. With kiro-cli 3.8.0, a read of a file in the folder ran without a question, and a read of a file outside the folder asked (see [Answer Kiro's questions](#answer-kiros-questions)).
 
 The folder applies to new chats only. A chat that you already started, and a session that you open from the sidebar, keep the folder of their own Kiro session.
 
@@ -128,9 +128,12 @@ An agent can have its own rules that run some tools without a question. This is 
 
 Kiro works as it does in the terminal. Its default agent runs Autopilot, so these rules apply:
 
-- Kiro reads files without a question.
+- Kiro reads a file in the folder without a question. With kiro-cli 3.8.0, a read of a file outside the folder asked.
 - Kiro asks before it runs a shell command.
 - Kiro asks before it writes a file.
+- Kiro asks before it uses an MCP tool or loads a skill. In a check with kiro-cli 3.8.0, Kiro asked also with Autopilot on.
+
+In the same check, a read of a file in the folder did not ask, also with Autopilot off. A read of a file outside the folder asked, with Autopilot on. Before the first call of an MCP tool in a session, Kiro loads the tool. This load step did not ask, with Autopilot on or off. The tool call after it asked.
 
 When Kiro asks, the step above the answer opens by itself, and the line above the answer says **Waiting for your answer**. If you are in a different chat, a toast tells you that Kiro waits, and **Open** takes you to the question. The question is under the tool line. It says what Kiro wants, for example "Kiro wants to run", and shows the whole command as code. A long command scrolls in its box. If Kiro sends a command that is longer than 2,000 characters, a line under the box says that only the start shows. Under the question are Kiro's own buttons, in Kiro's order. A shell command or a file write shows **Allow**, **Always allow**, **Deny**, and **Always deny**. Click one button to answer. Kiro waits for your answer, and the reply continues after it.
 
@@ -138,7 +141,10 @@ After your answer, the step says what you chose: **Allowed**, **You chose Always
 
 Some points to know:
 
-- Kiro keeps the **Always** rules, not the app. A rule holds for that Kiro session only. A new chat starts a new session and asks again. A rule can be narrow: **Always allow** for `echo hi` does not cover every command.
+- Kiro keeps the **Always** rules, not the app, and Kiro decides which calls a rule covers. If Kiro asks again, the rule did not cover that call. A check with kiro-cli 3.8.0 found these results:
+  - **Always allow** for `echo probe-alpha` did not cover `echo probe-beta`. Kiro asked again for the different command.
+  - **Always allow** for an MCP tool covered the next call of the same tool with different arguments, in the same session.
+  - Each question offers the scopes session, workspace, and user. The question does not say which scope **Always allow** uses.
 - With Autopilot off, a file write asks twice. First Kiro asks for the write. Then it asks **Review changes**, with **Accept changes** and **Reject changes**. Both questions show in the step of the write. To turn Autopilot off for a chat, see [Choose the agent and the options](#choose-the-agent-and-the-options).
 - **Stop** ends an open question. The step says **Not answered**, and Kiro counts it as one **Deny**. A reload or a closed page ends the question in the same way, and the app does not save that reply.
 - A question that has no answer for 10 minutes also ends. Kiro then gets a **Deny**, and the step says **Not answered**.
