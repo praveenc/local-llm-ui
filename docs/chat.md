@@ -7,6 +7,7 @@ This guide tells you how to use the chat input, the model picker, and the other 
 ## Contents
 
 - [Chat input](#chat-input)
+- [Line breaks](#line-breaks)
 - [Model picker](#model-picker)
 - [Thinking effort](#thinking-effort)
 - [What the model did](#what-the-model-did)
@@ -31,6 +32,14 @@ The chat input has two groups of controls below the text box:
 To start a new chat, click **New chat** (the pencil button in the header) or **New Conversation** in the sidebar. You can do this while a reply is running. See [Run more than one chat](#run-more-than-one-chat).
 
 The send button is at the end. While the open chat has a running reply, the send button changes to a stop button. When web search is on, its globe button has a filled circle in the theme color, and its tooltip says **Web search enabled**. When one or more MCP servers are connected, the MCP button shows the number of tools in the theme color.
+
+## Line breaks
+
+Push **Shift+Enter** in the chat input to start a new line. The chat shows each line break as a new line, as GitHub comments do. This applies to replies, your messages, the quote of **Quote and Ask**, the thinking text, and the preview of a saved prompt. Before, a single line break showed as a space.
+
+Tables, code blocks, and lines that end with two spaces show as before.
+
+Known limit: a model that wraps its text at a fixed width, for example at 72 characters, sends a line break at each wrap point. The chat shows these wrap points as new lines.
 
 ## Model picker
 
