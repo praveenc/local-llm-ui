@@ -20,7 +20,7 @@ How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that y
 - Node.js 22.12 or later. Run `npm install`. It runs only `husky` (the Git hooks). There is no postinstall step.
 - Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are Vite middleware in `vite.config.ts`. There is no production server.
 - `npm run preview` serves static files only. Chats do not work there.
-- AWS credentials for Bedrock come from the usual AWS chain. See `.env.example`.
+- AWS credentials and `AWS_REGION` for Bedrock come from the usual AWS chain and the shell that runs `npm run dev`. Vite does not put `.env` values in `process.env`, so a `.env` file has no effect on the server.
 - The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`). Tests must never read or write the real folder (see [Tests](#tests)).
 
 ## Commands
