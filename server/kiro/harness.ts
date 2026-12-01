@@ -3,6 +3,7 @@
  * signed-out rules, and the `_meta.kiro` fields that the agent keeps per session.
  */
 import type { AcpHarness, AgentErrorKind } from '../acp/harness.ts';
+import { PrivateDirError, ensurePrivateDir } from '../private-files.ts';
 import { defaultKiroEnvironment, resolveKiroBinary } from './binary.ts';
 import type { KiroEnvironment } from './binary.ts';
 import {
@@ -15,12 +16,7 @@ import {
   KiroSessionError,
   KiroSignedOutError,
 } from './errors.ts';
-import {
-  KiroPrivateDirError,
-  defaultKiroDir,
-  ensurePrivateDir,
-  kiroSettingsFor,
-} from './settings.ts';
+import { defaultKiroDir, kiroSettingsFor } from './settings.ts';
 import type { KiroSettings } from './settings.ts';
 
 /**
@@ -99,7 +95,7 @@ export function createKiroHarness(options: KiroHarnessOptions = {}): AcpHarness<
           await ensurePrivateDir(dir, process.getuid?.());
         } catch (error) {
           // The path goes to the terminal only, never to the browser
-          if (error instanceof KiroPrivateDirError) {
+          if (error instanceof PrivateDirError) {
             console.warn(`[kiro] the Kiro folder ${dir} ${error.message}`);
             // A folder that is not a folder keeps the generic error of the route
             if (error.reason === 'not-owned') {
