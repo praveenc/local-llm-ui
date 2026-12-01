@@ -4,8 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conversation, KiroConversationSession, Message } from '../../db/types';
 import { kiroService } from '../../services/kiro';
 import type { SessionOptionsSnapshot } from '../../utils/sessionOptions';
-import type { ChatModel } from '../useBedrockChat';
-import { useBedrockChat } from '../useBedrockChat';
+import type { ChatModel } from '../useChat';
+import { useChat } from '../useChat';
 import {
   NEW_CHAT_KEY,
   forgetPendingSessionOptions,
@@ -125,7 +125,7 @@ beforeEach(() => {
   forgetPendingSessionOptions();
 });
 
-describe('useBedrockChat with Kiro session options', () => {
+describe('useChat with Kiro session options', () => {
   it('sends the picks of a new chat, then stores the values that the session reports', async () => {
     setPendingSessionOption(NEW_CHAT_KEY, 'mode', 'agent-b', 'agent-a');
     setPendingSessionOption(NEW_CHAT_KEY, 'autopilot', 'off', 'on');
@@ -135,7 +135,7 @@ describe('useBedrockChat with Kiro session options', () => {
       { content: 'pong' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options(null)));
+    const { result } = renderHook(() => useChat(options(null)));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -159,7 +159,7 @@ describe('useBedrockChat with Kiro session options', () => {
     });
     setPendingSessionOption('conv-1', 'autopilot', 'off', 'on');
     const fetchMock = mockKiroFetch([{ session: { id: SESSION, created: false } }, '[DONE]']);
-    const { result } = renderHook(() => useBedrockChat(options('conv-1')));
+    const { result } = renderHook(() => useChat(options('conv-1')));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -182,7 +182,7 @@ describe('useBedrockChat with Kiro session options', () => {
       options: { autopilot: 'off' },
     });
     const fetchMock = mockKiroFetch(['[DONE]']);
-    const { result } = renderHook(() => useBedrockChat(options('conv-1')));
+    const { result } = renderHook(() => useChat(options('conv-1')));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -198,7 +198,7 @@ describe('useBedrockChat with Kiro session options', () => {
     });
     db.messages = [dbMessage(1, 'user', 'first')];
     const fetchMock = mockKiroFetch(['[DONE]']);
-    const { result } = renderHook(() => useBedrockChat(options('conv-1')));
+    const { result } = renderHook(() => useChat(options('conv-1')));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -231,7 +231,7 @@ describe('useBedrockChat with Kiro session options', () => {
     });
     db.messages = [dbMessage(1, 'user', 'first')];
     let fetchMock = mockKiroFetch(['[DONE]']);
-    const { result } = renderHook(() => useBedrockChat(options('conv-1')));
+    const { result } = renderHook(() => useChat(options('conv-1')));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -258,7 +258,7 @@ describe('useBedrockChat with Kiro session options', () => {
       { sessionOptions: snapshot('agent-b', 'on') },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options(null)));
+    const { result } = renderHook(() => useChat(options(null)));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -273,7 +273,7 @@ describe('useBedrockChat with Kiro session options', () => {
       { sessionOptions: { options: [{ id: 'autopilot' }] } },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options(null)));
+    const { result } = renderHook(() => useChat(options(null)));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -290,7 +290,7 @@ describe('useBedrockChat with Kiro session options', () => {
       { sessionOptions: snapshot('agent-a', 'off') },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options(null)));
+    const { result } = renderHook(() => useChat(options(null)));
     await act(async () => {
       await result.current.sendMessage('ping');
     });
@@ -306,7 +306,7 @@ describe('useBedrockChat with Kiro session options', () => {
       kiroPicks: { mode: 'agent-b', autopilot: 'gone' },
     };
     const fetchMock = mockKiroFetch(['[DONE]']);
-    const { result } = renderHook(() => useBedrockChat(options('conv-1')));
+    const { result } = renderHook(() => useChat(options('conv-1')));
     await act(async () => {
       await result.current.sendMessage('ping');
     });

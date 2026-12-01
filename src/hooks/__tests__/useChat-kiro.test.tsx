@@ -4,8 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conversation, Message } from '../../db/types';
 import { trackKiroSync } from '../../services/kiroSyncs';
 import type { ToolCallPart } from '../../types/ai-messages';
-import type { ChatModel } from '../useBedrockChat';
-import { useBedrockChat } from '../useBedrockChat';
+import type { ChatModel } from '../useChat';
+import { useChat } from '../useChat';
 
 const SESSION = 'sess_00000000-0000-4000-8000-000000000001';
 
@@ -39,7 +39,7 @@ const opus: ChatModel = {
   kiro: { effortLevels: ['low', 'medium', 'high', 'xhigh', 'max'], rateMultiplier: 2 },
 };
 
-const options = (overrides: Partial<Parameters<typeof useBedrockChat>[0]> = {}) => ({
+const options = (overrides: Partial<Parameters<typeof useChat>[0]> = {}) => ({
   conversationId: null,
   selectedModel: opus,
   maxTokens: 4096,
@@ -113,7 +113,7 @@ afterEach(() => {
   globalThis.fetch = originalFetch;
 });
 
-describe('useBedrockChat with Kiro', () => {
+describe('useChat with Kiro', () => {
   it('sends the first message with no history, and stores the session and the usage', async () => {
     const { fetchMock } = mockKiroFetch([
       { session: { id: SESSION, created: true } },
@@ -121,7 +121,7 @@ describe('useBedrockChat with Kiro', () => {
       { metadata: { usage: { credits: 0.05, contextPercent: 3 }, latencyMs: 2900 } },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ thinkingEffort: 'max' })));
+    const { result } = renderHook(() => useChat(options({ thinkingEffort: 'max' })));
 
     await act(async () => {
       await result.current.sendMessage('hi', [{ name: 'a.txt', format: 'txt', bytes: 'eA==' }]);
@@ -180,7 +180,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: 'ok' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('second');
@@ -215,7 +215,7 @@ describe('useBedrockChat with Kiro', () => {
     db.messages = [dbMessage(1, 'user', 'a'), dbMessage(2, 'assistant', 'b')];
     const fresh = 'sess_00000000-0000-4000-8000-000000000002';
     mockKiroFetch([{ session: { id: fresh, created: true } }, { content: 'ok' }, '[DONE]']);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -247,7 +247,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: 'ok' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -288,7 +288,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: 'ok' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     let sent: Promise<void> = Promise.resolve();
     act(() => {
@@ -344,7 +344,7 @@ describe('useBedrockChat with Kiro', () => {
       { sessionUpdatedAt: '2026-11-25T11:00:00.000Z' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -369,7 +369,7 @@ describe('useBedrockChat with Kiro', () => {
       { sessionUpdatedBefore: '2026-11-25T10:30:00.000Z' },
       { error: 'This session is loaded in another program.' },
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -397,7 +397,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: 'par' },
       { error: 'Kiro stopped during the reply. Send the message again.' },
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -429,7 +429,7 @@ describe('useBedrockChat with Kiro', () => {
       { sessionUpdatedAt: '2026-11-25T11:00:00.000Z' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -456,7 +456,7 @@ describe('useBedrockChat with Kiro', () => {
       { sessionUpdatedAt: '2026-11-25T11:00:00.000Z' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -477,7 +477,7 @@ describe('useBedrockChat with Kiro', () => {
       { sessionUpdatedAt: '2026-11-25T11:00:00.000Z' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
 
     await act(async () => {
       await result.current.sendMessage('hi');
@@ -498,7 +498,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: 'Sunny' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('weather?');
     });
@@ -515,7 +515,7 @@ describe('useBedrockChat with Kiro', () => {
       ],
       { before: 1 }
     );
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
 
     let sending: Promise<void>;
     act(() => {
@@ -537,7 +537,7 @@ describe('useBedrockChat with Kiro', () => {
       [{ session: { id: SESSION, created: true } }, { content: 'Part' }],
       { before: 2 }
     );
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
 
     let sending: Promise<void>;
     act(() => {
@@ -570,7 +570,7 @@ describe('useBedrockChat with Kiro', () => {
       { error: 'Kiro stopped' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -592,7 +592,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: 'I could not run it.' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('list files');
     });
@@ -613,7 +613,7 @@ describe('useBedrockChat with Kiro', () => {
     const { fetchMock } = mockKiroFetch([{ content: 'ok' }, '[DONE]']);
     const noMax: ChatModel = { ...opus, kiro: { effortLevels: ['low', 'medium', 'high'] } };
     const { result } = renderHook(() =>
-      useBedrockChat(options({ selectedModel: noMax, thinkingEffort: 'max' }))
+      useChat(options({ selectedModel: noMax, thinkingEffort: 'max' }))
     );
     await act(async () => {
       await result.current.sendMessage('hi');
@@ -635,7 +635,7 @@ describe('useBedrockChat with Kiro', () => {
       { content: '   ' },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     await act(async () => {
       await result.current.sendMessage('c');
@@ -655,7 +655,7 @@ describe('useBedrockChat with Kiro', () => {
     } as Conversation;
     db.messages = [dbMessage(1, 'user', 'a'), dbMessage(2, 'assistant', 'b')];
     const { reader } = mockKiroFetch([{ status: 'Starting Kiro…' }], { before: 1 });
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     let sending: Promise<void>;
     act(() => {
@@ -679,7 +679,7 @@ describe('useBedrockChat with Kiro', () => {
     const { reader } = mockKiroFetch([{ session: { id: SESSION, created: false } }], {
       before: 1,
     });
-    const { result } = renderHook(() => useBedrockChat(options({ conversationId: 'conv-1' })));
+    const { result } = renderHook(() => useChat(options({ conversationId: 'conv-1' })));
 
     let sending: Promise<void>;
     act(() => {
@@ -708,7 +708,7 @@ describe('useBedrockChat with Kiro', () => {
       ],
       { before: 2 }
     );
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
 
     let sending: Promise<void>;
     act(() => {
@@ -732,7 +732,7 @@ describe('useBedrockChat with Kiro', () => {
 
   it('regenerates a reply of another provider with the user message once', async () => {
     const bedrock: ChatModel = { id: 'anthropic.claude', name: 'Claude', provider: 'bedrock' };
-    const { result } = renderHook(() => useBedrockChat(options({ selectedModel: bedrock })));
+    const { result } = renderHook(() => useChat(options({ selectedModel: bedrock })));
 
     mockKiroFetch([{ content: 'first answer' }, '[DONE]']);
     await act(async () => {
@@ -757,7 +757,7 @@ describe('useBedrockChat with Kiro', () => {
   });
 });
 
-describe('useBedrockChat with Kiro questions', () => {
+describe('useChat with Kiro questions', () => {
   const R1 = '00000000-0000-4000-8000-00000000000a';
   const R2 = '00000000-0000-4000-8000-00000000000b';
   const shellOptions = [
@@ -805,7 +805,7 @@ describe('useBedrockChat with Kiro questions', () => {
       ],
       { before: 3 }
     );
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     let sending: Promise<void>;
     act(() => {
       sending = result.current.sendMessage('run it');
@@ -877,7 +877,7 @@ describe('useBedrockChat with Kiro questions', () => {
       { toolResult: { id: 'w1', name: 'write', result: 'ok' } },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('write it');
     });
@@ -907,7 +907,7 @@ describe('useBedrockChat with Kiro questions', () => {
       { permissionResult: { requestId: R1, outcome: 'timeout' } },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('x');
     });
@@ -928,7 +928,7 @@ describe('useBedrockChat with Kiro questions', () => {
       shellQuestion,
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('run it');
     });
@@ -945,7 +945,7 @@ describe('useBedrockChat with Kiro questions', () => {
       [{ session: { id: SESSION, created: true } }, shellCall, shellQuestion],
       { before: 3 }
     );
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     let sending: Promise<void>;
     act(() => {
       sending = result.current.sendMessage('run it');
@@ -968,7 +968,7 @@ describe('useBedrockChat with Kiro questions', () => {
       shellQuestion,
       { error: 'Kiro stopped' },
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('run it');
     });
@@ -986,7 +986,7 @@ describe('useBedrockChat with Kiro questions', () => {
       { toolResult: { id: 't1', name: 'shell', result: 'hi' } },
       '[DONE]',
     ]);
-    const { result } = renderHook(() => useBedrockChat(options()));
+    const { result } = renderHook(() => useChat(options()));
     await act(async () => {
       await result.current.sendMessage('run it');
     });

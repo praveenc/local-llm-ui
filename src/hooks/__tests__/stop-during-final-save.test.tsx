@@ -10,7 +10,7 @@ import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -67,7 +67,7 @@ describe('Stop during the final save', () => {
     });
 
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: model,
         maxTokens: 1024,
@@ -126,7 +126,7 @@ describe('Stop during the final save', () => {
       return realAdd(input, files);
     });
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: model,
         maxTokens: 1024,
@@ -188,7 +188,7 @@ describe('Stop during the final save', () => {
       return realAdd(input, files);
     });
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: model,
         maxTokens: 1024,

@@ -13,12 +13,7 @@ import type { FilePart } from '../../types/ai-messages';
 import { bytesToBase64 } from '../../types/ai-messages';
 import type { UIMessage } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import {
-  REQUEST_BUDGET,
-  REQUEST_LIMIT,
-  buildChatMessages,
-  useBedrockChat,
-} from '../useBedrockChat';
+import { REQUEST_BUDGET, REQUEST_LIMIT, buildChatMessages, useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -85,7 +80,7 @@ function mockReplies(): SentMessage[][] {
 function renderChat(id: string) {
   return renderHook(
     ({ conversationId }: { conversationId: string | null }) =>
-      useBedrockChat({
+      useChat({
         conversationId,
         selectedModel: model,
         maxTokens: 1024,
@@ -116,7 +111,7 @@ afterEach(() => {
 // default 5 s when the whole suite runs on a busy host.
 const LARGE_FILE_TIMEOUT = 20_000;
 
-describe('useBedrockChat files', () => {
+describe('useChat files', () => {
   it('sends a PNG again after the chat was left and opened again', async () => {
     const bodies = mockReplies();
     const { id } = await conversationService.create();
@@ -174,7 +169,7 @@ describe('useBedrockChat files', () => {
       }: {
         selectedModel: { id: string; name: string; provider: 'bedrock' | 'groq' };
       }) =>
-        useBedrockChat({
+        useChat({
           conversationId: id,
           selectedModel,
           maxTokens: 1024,
@@ -448,7 +443,7 @@ describe('regenerate and retry that cannot send', () => {
 
   function renderWith(id: string, selectedModel: TestModel) {
     return renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel,
         maxTokens: 1024,

@@ -12,8 +12,8 @@ import { conversationService } from '../../services/conversationService';
 import { importKiroSession } from '../../services/kiroImport';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import type { ChatModel } from '../useBedrockChat';
-import { useBedrockChat } from '../useBedrockChat';
+import type { ChatModel } from '../useChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -48,7 +48,7 @@ function mockReplies() {
 
 function renderChat(id: string, model: ChatModel) {
   return renderHook(() =>
-    useBedrockChat({
+    useChat({
       conversationId: id,
       selectedModel: model,
       maxTokens: 1024,
@@ -182,7 +182,7 @@ describe('resend deletes from the wrong sequence', () => {
     const { id } = await conversationService.create();
     const { result, rerender } = renderHook(
       ({ cid }: { cid: string }) =>
-        useBedrockChat({
+        useChat({
           conversationId: cid,
           selectedModel: BEDROCK,
           maxTokens: 1024,

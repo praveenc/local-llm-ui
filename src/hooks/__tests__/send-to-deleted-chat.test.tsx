@@ -11,7 +11,7 @@ import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
 import { replyStore } from '../../utils/replyStore';
-import { type ChatModel, useBedrockChat } from '../useBedrockChat';
+import { type ChatModel, useChat } from '../useChat';
 
 // The Kiro check before a send passes at once
 vi.mock('../../services/kiroSyncs', async (importOriginal) => ({
@@ -45,7 +45,7 @@ describe('a send to a chat that another tab deleted', () => {
   it('sends no request, stores nothing, and shows why', async () => {
     const { id } = await conversationService.create();
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: model,
         maxTokens: 1024,
@@ -74,7 +74,7 @@ describe('a send to a chat that another tab deleted', () => {
   it('sends no request to Kiro either', async () => {
     const { id } = await conversationService.create();
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: kiro,
         maxTokens: 1024,

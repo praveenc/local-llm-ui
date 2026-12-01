@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -54,7 +54,7 @@ async function storeMessages(id: string, contents: string[]) {
 
 function renderChat(conversationId: string | null) {
   return renderHook(() =>
-    useBedrockChat({
+    useChat({
       conversationId,
       selectedModel: model,
       maxTokens: 1024,

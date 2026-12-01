@@ -11,7 +11,7 @@ import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
 import { replyStore } from '../../utils/replyStore';
-import { type ChatModel, useBedrockChat } from '../useBedrockChat';
+import { type ChatModel, useChat } from '../useChat';
 
 // The Kiro check (it never rejects) waits until the test ends it
 const check = vi.hoisted(() => ({
@@ -48,7 +48,7 @@ describe('failure after Stop, before the request', () => {
   it('shows no "Reply failed" toast for a reply that the user stopped', async () => {
     const { id } = await conversationService.create();
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: kiro,
         maxTokens: 1024,

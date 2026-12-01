@@ -11,8 +11,8 @@ const chatState = vi.hoisted(() => ({
   current: {} as { error?: string; wasInterrupted?: boolean },
 }));
 
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: (options: { enableWebSearch?: boolean }) => {
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: (options: { enableWebSearch?: boolean }) => {
     chatOptions.current = options;
     return {
       messages: chatMessages.current,

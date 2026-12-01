@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationService } from '../../services/conversationService';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -66,7 +66,7 @@ describe('Regenerate right after Stop', () => {
   it('does not store the stopped reply before the regenerated turn', async () => {
     const { id } = await conversationService.create();
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: model,
         maxTokens: 1024,
@@ -118,7 +118,7 @@ describe('Regenerate right after Stop', () => {
     const { id } = await conversationService.create();
     const r = renderHook(
       ({ cid }: { cid: string }) =>
-        useBedrockChat({
+        useChat({
           conversationId: cid,
           selectedModel: model,
           maxTokens: 1024,

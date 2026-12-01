@@ -2,7 +2,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { getTextContent } from '../../types/ai-messages';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 const addMessageMock = vi.hoisted(() =>
   vi.fn(async (input: Record<string, unknown>) => ({ ...input, id: 'saved-1' }))
@@ -45,7 +45,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useBedrockChat streaming', () => {
+describe('useChat streaming', () => {
   it('updates the message at most once per animation frame and keeps the full text', async () => {
     // A frame that never comes while the stream runs: every chunk arrives within one frame
     const frames: FrameRequestCallback[] = [];
@@ -68,7 +68,7 @@ describe('useBedrockChat streaming', () => {
 
     const assistantSnapshots: string[] = [];
     const { result } = renderHook(() => {
-      const chat = useBedrockChat(options);
+      const chat = useChat(options);
       assistantSnapshots.push(lastAssistant(chat.messages));
       return chat;
     });
@@ -105,7 +105,7 @@ describe('useBedrockChat streaming', () => {
       return { ok: true, body: { getReader: () => reader } };
     }) as never;
 
-    const { result } = renderHook(() => useBedrockChat(options));
+    const { result } = renderHook(() => useChat(options));
 
     let sendPromise: Promise<void>;
     act(() => {
@@ -151,7 +151,7 @@ describe('useBedrockChat streaming', () => {
       body: { getReader: () => reader },
     })) as never;
 
-    const { result } = renderHook(() => useBedrockChat(options));
+    const { result } = renderHook(() => useChat(options));
     await act(async () => {
       await result.current.sendMessage('hello');
     });
@@ -184,7 +184,7 @@ describe('useBedrockChat streaming', () => {
     })) as never;
     addMessageMock.mockClear();
 
-    const { result } = renderHook(() => useBedrockChat(options));
+    const { result } = renderHook(() => useChat(options));
     await act(async () => {
       await result.current.sendMessage('hello');
     });
@@ -221,7 +221,7 @@ describe('useBedrockChat streaming', () => {
 
     const mantleModel = { id: 'openai.gpt-oss-120b', name: 'gpt-oss', provider: 'bedrock-mantle' };
     const { result } = renderHook(() =>
-      useBedrockChat({ ...options, selectedModel: mantleModel as never })
+      useChat({ ...options, selectedModel: mantleModel as never })
     );
     await act(async () => {
       await result.current.sendMessage('hello');
@@ -252,7 +252,7 @@ describe('useBedrockChat streaming', () => {
 
     const mantleModel = { id: 'openai.gpt-oss-120b', name: 'gpt-oss', provider: 'bedrock-mantle' };
     const { result } = renderHook(() =>
-      useBedrockChat({ ...options, selectedModel: mantleModel as never })
+      useChat({ ...options, selectedModel: mantleModel as never })
     );
     await act(async () => {
       await result.current.sendMessage('hello');

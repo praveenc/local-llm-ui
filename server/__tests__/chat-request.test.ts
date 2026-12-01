@@ -67,7 +67,7 @@ describe('readChatRequest', () => {
   });
 
   it('takes the bodies that the browser sends', async () => {
-    // As useBedrockChat.ts builds them: files on every message, thinking effort, tool steps
+    // As useChat.ts builds them: files on every message, thinking effort, tool steps
     const body = {
       model: 'us.anthropic.claude-sonnet-4-5-20250929-v1:0',
       messages: [

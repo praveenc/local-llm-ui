@@ -18,8 +18,8 @@ import ChatContainer from '../ChatContainer';
 
 const chat = vi.hoisted(() => ({ status: 'idle' as string }));
 
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: () => ({
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: () => ({
     messages: [],
     status: chat.status,
     error: null,

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Message } from '../../db/types';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 // The database of the test: messages per chat. A write makes a new array, as a live query does.
 const db = vi.hoisted(() => ({ messages: {} as Record<string, Message[]> }));
@@ -100,7 +100,7 @@ const lastAssistant = (messages: { role: string; parts: unknown[] }[]) => {
 function renderChat(id: string | null) {
   return renderHook(
     ({ conversationId }: { conversationId: string | null }) =>
-      useBedrockChat({
+      useChat({
         conversationId,
         selectedModel: model,
         maxTokens: 1024,
@@ -150,7 +150,7 @@ const savedReplies = (id: string) =>
     .filter((m) => m.conversationId === id && m.role === 'assistant')
     .map((m) => m.content);
 
-describe('useBedrockChat with replies in the background', () => {
+describe('useChat with replies in the background', () => {
   it('keeps a reply in its own chat when another chat opens, and saves it there', async () => {
     const { result, rerender } = renderChat('A');
     let send!: Promise<void>;
@@ -264,7 +264,7 @@ describe('useBedrockChat with replies in the background', () => {
     const onConversationChange = vi.fn();
     const { result, rerender } = renderHook(
       ({ conversationId }: { conversationId: string | null }) =>
-        useBedrockChat({
+        useChat({
           conversationId,
           selectedModel: model,
           maxTokens: 1024,

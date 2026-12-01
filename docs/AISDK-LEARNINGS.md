@@ -35,7 +35,7 @@ All chat functionality routes through server-side proxies in `server/` directory
 This architecture:
 - Keeps API keys server-side (AWS credentials, etc.)
 - Provides consistent SSE streaming format across all providers
-- Simplifies client code (single `useBedrockChat` hook handles all providers)
+- Simplifies client code (single `useChat` hook handles all providers)
 - Reduces bundle size (~164KB saved by removing client-side chat methods)
 
 ---
@@ -485,7 +485,7 @@ const result = streamText({
 - `server/aisdk-proxy.ts` - Server-side abort
 - `server/ollama-aisdk-proxy.ts` - Server-side abort
 - `server/lmstudio-aisdk-proxy.ts` - Server-side abort (fetch signal)
-- `src/hooks/useBedrockChat.ts` - Client-side abort + wasInterrupted state
+- `src/hooks/useChat.ts` - Client-side abort + wasInterrupted state
 - `src/components/ai-elements/prompt-input.tsx` - Button type switching
 - `src/components/chat/ChatContainer.tsx` - InterruptedIndicator component
 
@@ -551,7 +551,7 @@ const tools = await client.tools();
 
 **Architecture**:
 ```
-Client (useBedrockChat.ts)
+Client (useChat.ts)
   → sends mcpServers[] in request body (enabled servers only)
   → Server proxy (bedrock-aisdk-proxy.ts, etc.)
     → mcp-manager.ts: getMCPTools(configs)
@@ -625,7 +625,7 @@ This regex is future-proofed for 4.7, 4.8, etc. It matches model IDs like:
 - `server/bedrock-aisdk-proxy.ts`
 - `server/bedrock-proxy.ts`
 - `server/anthropic-aisdk-proxy.ts`
-- `src/hooks/useBedrockChat.ts`
+- `src/hooks/useChat.ts`
 
 ---
 

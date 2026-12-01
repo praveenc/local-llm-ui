@@ -10,8 +10,8 @@ import { describe, expect, it, vi } from 'vitest';
 import ChatContainer from '../ChatContainer';
 
 const chat = vi.hoisted(() => ({ status: 'ready', wasInterrupted: false }));
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: () => ({
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: () => ({
     messages: [{ id: 'u1', role: 'user', parts: [{ type: 'text', text: 'question' }] }],
     status: chat.status,
     error: null,

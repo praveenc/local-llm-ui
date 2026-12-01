@@ -13,7 +13,7 @@ import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -62,7 +62,7 @@ describe('a chat deleted while its reply streams', () => {
     const endStream = mockHeldReply();
     const { id } = await conversationService.create();
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: id,
         selectedModel: model,
         maxTokens: 1024,

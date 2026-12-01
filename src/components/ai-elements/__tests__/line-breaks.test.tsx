@@ -13,10 +13,10 @@ import { MessageResponse } from '../message';
 import { WorkRow } from '../work-row';
 
 // A chat that keeps what you send: sendMessage adds your message, as the real hook does
-vi.mock('../../../hooks/useBedrockChat', async () => {
+vi.mock('../../../hooks/useChat', async () => {
   const { useState: useChatState } = await import('react');
   return {
-    useBedrockChat: () => {
+    useChat: () => {
       const [messages, setMessages] = useChatState<unknown[]>([]);
       return {
         messages,

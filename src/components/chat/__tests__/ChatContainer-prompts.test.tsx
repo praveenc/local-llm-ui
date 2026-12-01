@@ -20,8 +20,8 @@ const savePrompt = vi.hoisted(() => vi.fn(async () => 'new-id'));
 const saved = vi.hoisted(() => ({ prompts: [] as SavedPrompt[] }));
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: () => ({
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: () => ({
     messages: chat.messages,
     status: 'idle',
     error: null,

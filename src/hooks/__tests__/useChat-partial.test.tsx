@@ -11,7 +11,7 @@ import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { type ToolCallPart, getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -86,7 +86,7 @@ async function chatWith(...contents: string[]): Promise<string> {
 function renderChat(id: string | null) {
   return renderHook(
     ({ conversationId }: { conversationId: string | null }) =>
-      useBedrockChat({
+      useChat({
         conversationId,
         selectedModel: model,
         maxTokens: 1024,
@@ -132,7 +132,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useBedrockChat: a stopped or failed reply (#134)', () => {
+describe('useChat: a stopped or failed reply (#134)', () => {
   it('saves a stopped reply with its mark, and shows it again after the chat opens again', async () => {
     const a = await chatWith('q1', 'a1');
     const b = await chatWith('other');

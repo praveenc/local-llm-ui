@@ -6,7 +6,7 @@
  * - Values: the lists' values, then the conversation's stored values, then (a new chat only) the
  *   default agent of Preferences (D9), then the user's picks.
  * - Picks: kept in memory per conversation (`NEW_CHAT_KEY` before the chat exists) until the
- *   next reply's snapshot shows what the session took. `useBedrockChat` sends them. The picks of
+ *   next reply's snapshot shows what the session took. `useChat` sends them. The picks of
  *   a chat that exists are also stored with it (`kiroPicks`, D27), so a reload keeps them; the
  *   first read of the chat in this tab takes the stored picks that Kiro still lists.
  */
