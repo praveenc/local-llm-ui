@@ -128,7 +128,7 @@ An agent can have its own rules that run some tools without a question. This is 
 
 Kiro works as it does in the terminal. Its default agent runs Autopilot, so these rules apply:
 
-- Kiro reads files without a question.
+- Kiro reads a file in the folder without a question. With kiro-cli 3.8.0, a read of a file outside the folder asked.
 - Kiro asks before it runs a shell command.
 - Kiro asks before it writes a file.
 - Kiro asks before it uses an MCP tool or loads a skill. In a check with kiro-cli 3.8.0, Kiro asked also with Autopilot on.
