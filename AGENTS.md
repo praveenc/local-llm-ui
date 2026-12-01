@@ -53,7 +53,7 @@ npm run dev                     # the app, for a manual check
 | Chat UI | `src/components/chat/` (`ChatContainer.tsx` is the root) |
 | Preferences dialog | `src/components/sidebar/PreferencesDialog.tsx`, `ProviderSettings.tsx` |
 | Model lists of all providers | `src/hooks/useAllModels.ts`, `src/services/` |
-| Chat stream of all providers | `src/hooks/useBedrockChat.ts`, `src/utils/replyStore.ts` |
+| Chat stream of all providers | `src/hooks/useChat.ts`, `src/utils/replyStore.ts` |
 | Server proxies | `server/`, registered in `vite.config.ts` |
 | Same-origin guard, body limits | `server/security.ts` |
 | Kiro (ACP) | `server/acp/` (generic), `server/kiro/` (Kiro adapter) |
@@ -91,7 +91,7 @@ Change all of these, or the new provider is only partly there:
 
 - `src/db/types.ts` (`Provider`) and `src/utils/providerSelection.ts` (`ALL_PROVIDERS`).
 - `src/components/sidebar/providerOptions.ts` (label and icon) and `src/hooks/useAllModels.ts` (`PROVIDER_NAMES`, the service).
-- `src/hooks/useBedrockChat.ts` (the chat route) and `src/utils/attachments.ts` (`PROVIDER_TABLE`, the files that it reads).
+- `src/hooks/useChat.ts` (the chat route) and `src/utils/attachments.ts` (`PROVIDER_TABLE`, the files that it reads).
 - `src/utils/preferences.ts` (`PROVIDER_API_KEY_FIELDS`), if it needs a key. `src/utils/thinkingEffort.ts` (`THINKING_EFFORT_PROVIDERS`), if it takes a thinking effort.
 - `server/providers-proxy.ts` (`ROUTE_PROVIDERS`), so that the provider gate covers its routes. Its proxy plugin in `vite.config.ts`.
 - `docs/providers.md`, `docs/ARCHITECTURE.md`, and the README.

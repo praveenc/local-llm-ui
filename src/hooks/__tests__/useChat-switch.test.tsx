@@ -10,7 +10,7 @@ import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -41,7 +41,7 @@ async function chatWith(...contents: string[]): Promise<string> {
 function renderChat(id: string) {
   return renderHook(
     ({ conversationId }: { conversationId: string | null }) =>
-      useBedrockChat({
+      useChat({
         conversationId,
         selectedModel: model,
         maxTokens: 1024,
@@ -69,7 +69,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('useBedrockChat with the real database', () => {
+describe('useChat with the real database', () => {
   it('shows no message of the previous chat in the first render after a switch', async () => {
     const a = await chatWith('question in a', 'answer in a');
     const b = await chatWith('only in b');

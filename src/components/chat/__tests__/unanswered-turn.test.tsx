@@ -19,8 +19,8 @@ const chat = vi.hoisted(() => ({
   wasInterrupted: false,
   retryLast: vi.fn(async () => {}),
 }));
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: () => ({
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: () => ({
     messages: chat.messages,
     status: chat.status,
     error: chat.error,

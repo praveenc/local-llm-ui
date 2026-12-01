@@ -22,8 +22,8 @@ import {
 } from '../../utils/kiroSessions';
 import type { KiroStatus } from '../../utils/kiroStatus';
 import { loadPreferences, savePreferences } from '../../utils/preferences';
-import type { ChatModel } from '../useBedrockChat';
-import { useBedrockChat } from '../useBedrockChat';
+import type { ChatModel } from '../useChat';
+import { useChat } from '../useChat';
 import { useKiroSessions } from '../useKiroSessions';
 
 const SESSION = 'sess_00000000-0000-4000-8000-000000000001';
@@ -242,7 +242,7 @@ function renderBoth() {
   const sessions = renderHook(() => useKiroSessions(vi.fn()), { wrapper });
   const chat = renderHook(
     () =>
-      useBedrockChat({
+      useChat({
         conversationId: 'c1',
         selectedModel: model,
         maxTokens: 4096,

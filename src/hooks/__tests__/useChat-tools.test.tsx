@@ -1,8 +1,8 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useBedrockChat } from '../useBedrockChat';
-import type { ChatModel } from '../useBedrockChat';
+import { useChat } from '../useChat';
+import type { ChatModel } from '../useChat';
 
 vi.mock('../index', () => ({
   useConversation: () => ({ conversation: undefined, messages: undefined, isLoading: false }),
@@ -59,7 +59,7 @@ afterEach(() => {
 
 const send = async (selectedModel: ChatModel, enableWebSearch: boolean) => {
   const { result } = renderHook(() =>
-    useBedrockChat({
+    useChat({
       conversationId: null,
       selectedModel,
       maxTokens: 4096,
@@ -75,7 +75,7 @@ const send = async (selectedModel: ChatModel, enableWebSearch: boolean) => {
   return requests[0];
 };
 
-describe('useBedrockChat tools', () => {
+describe('useChat tools', () => {
   it('sends web search with its key headers, and the MCP servers, for a tool model', async () => {
     const request = await send({ id: 'qwen3:8b', name: 'qwen3:8b', provider: 'ollama' }, true);
     expect(request.body.enableWebSearch).toBe(true);

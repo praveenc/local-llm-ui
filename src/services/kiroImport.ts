@@ -44,7 +44,7 @@ function sessionValues(session: KiroSessionOpenResponse): { options?: SessionOpt
   return session.sessionOptions ? { options: snapshotValues(session.sessionOptions) } : {};
 }
 
-/** Stored as `useBedrockChat` stores a reply: the thinking in `<think>` tags before the text */
+/** Stored as `useChat` stores a reply: the thinking in `<think>` tags before the text */
 function storedContent(message: KiroImportedMessage): string {
   return message.role === 'assistant' && message.reasoning
     ? `<think>${message.reasoning}</think>\n${message.content}`

@@ -1,5 +1,5 @@
 /**
- * Kiro's questions (K6) on the tool calls of a streaming reply. `useBedrockChat` keeps the tool
+ * Kiro's questions (K6) on the tool calls of a streaming reply. `useChat` keeps the tool
  * calls in a map, puts each `permission` event on its tool call, and ends it on its
  * `permissionResult`. These helpers pick the tool call and end the questions that stay open
  * when the reply ends.

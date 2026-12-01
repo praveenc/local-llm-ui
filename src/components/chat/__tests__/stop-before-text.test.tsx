@@ -1,7 +1,7 @@
 /**
  * A reply that the user stops before any text, thinking, or tool call arrives (#238). The chat
  * saves no reply, so the question gets its own Retry. The test uses the real ChatContainer, the
- * real useBedrockChat hook, and a real (fake-indexeddb) database. Only the network is fake.
+ * real useChat hook, and a real (fake-indexeddb) database. Only the network is fake.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';

@@ -1,7 +1,7 @@
 /**
  * ChatContainer
  *
- * Main chat container using AI Elements components and useBedrockChat hook.
+ * Main chat container using AI Elements components and useChat hook.
  * Supports all providers: Ollama, LM Studio, Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, and Cerebras.
  */
 
@@ -29,7 +29,7 @@ import { cn } from '@/lib/utils';
 import { db } from '../../db';
 import type { MessageUsage, Provider } from '../../db/types';
 import type { ProviderModels, UnifiedModel } from '../../hooks/useAllModels';
-import { useBedrockChat } from '../../hooks/useBedrockChat';
+import { useChat } from '../../hooks/useChat';
 import { useSavedPromptMenu } from '../../hooks/useSavedPromptMenu';
 import { useSavedPrompts } from '../../hooks/useSavedPrompts';
 import { useSessionOptions } from '../../hooks/useSessionOptions';
@@ -347,7 +347,7 @@ const ChatContainer = ({
     rateMessage,
     stopGeneration,
     clearMessages,
-  } = useBedrockChat({
+  } = useChat({
     conversationId: externalConversationId ?? null,
     selectedModel,
     maxTokens,

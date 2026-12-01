@@ -9,8 +9,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import ChatContainer from '../ChatContainer';
 
 const chat = vi.hoisted(() => ({ messages: [] as unknown[], wasInterrupted: true }));
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: () => ({
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: () => ({
     messages: chat.messages,
     status: 'idle',
     error: null,

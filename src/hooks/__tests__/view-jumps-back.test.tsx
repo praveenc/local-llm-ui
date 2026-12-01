@@ -18,7 +18,7 @@ import { kiroService } from '../../services/kiro';
 import type { KiroSessionOpenResponse } from '../../utils/kiroSessions';
 import { loadPreferences, savePreferences } from '../../utils/preferences';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -78,7 +78,7 @@ describe('open another chat while a new chat is created', () => {
 
     const { result, rerender } = renderHook(
       ({ conversationId }: { conversationId: string | null }) =>
-        useBedrockChat({
+        useChat({
           conversationId,
           selectedModel: model,
           maxTokens: 1024,
@@ -115,7 +115,7 @@ describe('open another chat while a new chat is created', () => {
     });
     const { result, rerender } = renderHook(
       ({ conversationId }: { conversationId: string | null }) =>
-        useBedrockChat({
+        useChat({
           conversationId,
           selectedModel: model,
           maxTokens: 1024,
@@ -165,7 +165,7 @@ describe('open another chat while a new chat is created', () => {
 
     const { result, rerender } = renderHook(
       ({ conversationId }: { conversationId: string | null }) =>
-        useBedrockChat({
+        useChat({
           conversationId,
           selectedModel: model,
           maxTokens: 1024,

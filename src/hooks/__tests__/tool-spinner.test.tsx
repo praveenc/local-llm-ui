@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { conversationService } from '../../services/conversationService';
 import type { ToolCallPart } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -47,7 +47,7 @@ function mockToolThenHold() {
 
 function renderChat(id: string) {
   return renderHook(() =>
-    useBedrockChat({
+    useChat({
       conversationId: id,
       selectedModel: model,
       maxTokens: 1024,

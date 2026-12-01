@@ -11,8 +11,8 @@ import {
   PromptInputTextarea,
 } from '../prompt-input';
 
-vi.mock('../../../hooks/useBedrockChat', () => ({
-  useBedrockChat: () => ({
+vi.mock('../../../hooks/useChat', () => ({
+  useChat: () => ({
     messages: [],
     status: 'ready',
     error: null,

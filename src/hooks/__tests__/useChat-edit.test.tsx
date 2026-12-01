@@ -11,7 +11,7 @@ import type { Provider } from '../../db/types';
 import { conversationService } from '../../services/conversationService';
 import { bytesToBase64 } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
-import { useBedrockChat } from '../useBedrockChat';
+import { useChat } from '../useChat';
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -70,7 +70,7 @@ function mockReplies(): SentMessage[][] {
 
 function renderChat(id: string, model: { id: string; name: string; provider: Provider } = BEDROCK) {
   return renderHook(() =>
-    useBedrockChat({
+    useChat({
       conversationId: id,
       selectedModel: model,
       maxTokens: 1024,

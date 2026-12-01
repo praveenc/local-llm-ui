@@ -10,8 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Conversation, KiroConversationSession, Message } from '../../db/types';
 import { getTextContent } from '../../types/ai-messages';
 import { WHEN_FINISHED_TIMEOUT_MS, replyStore } from '../../utils/replyStore';
-import type { ChatModel } from '../useBedrockChat';
-import { useBedrockChat } from '../useBedrockChat';
+import type { ChatModel } from '../useChat';
+import { useChat } from '../useChat';
 
 const SESSION = 'sess_00000000-0000-4000-8000-000000000001';
 
@@ -142,7 +142,7 @@ afterEach(() => {
 
 function renderKiroChat() {
   return renderHook(() =>
-    useBedrockChat({
+    useChat({
       conversationId: 'conv-1',
       selectedModel: opus,
       maxTokens: 4096,
@@ -166,14 +166,14 @@ async function sendAndStop(result: ReturnType<typeof renderKiroChat>['result']) 
   return { first };
 }
 
-describe('useBedrockChat: Stop, then send, in a Kiro chat', () => {
+describe('useChat: Stop, then send, in a Kiro chat', () => {
   it('reads the Kiro record after the stopped run wrote it', async () => {
     const fetchMock = mockFetch([
       { events: [{ session: { id: SESSION, created: false } }], hold: true },
       { events: [{ session: { id: SESSION, created: false } }, { content: 'ok' }, '[DONE]'] },
     ]);
     const { result } = renderHook(() =>
-      useBedrockChat({
+      useChat({
         conversationId: 'conv-1',
         selectedModel: opus,
         maxTokens: 4096,

@@ -1,5 +1,5 @@
 /**
- * useBedrockChat Hook
+ * useChat Hook
  *
  * Custom hook for managing chat with AI SDK streaming.
  * Handles message state, streaming, and conversation persistence.
@@ -159,7 +159,7 @@ interface UseBedrockChatReturn {
   clearMessages: () => void;
 }
 
-export function useBedrockChat({
+export function useChat({
   conversationId: externalConversationId,
   selectedModel,
   maxTokens,
