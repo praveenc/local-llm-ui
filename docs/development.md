@@ -18,7 +18,7 @@ For the project structure and the technologies, see the [README](../README.md#pr
 | `make check` | Run lint and the tests with short output |
 | `make fix` | Format the code and fix lint problems |
 
-Husky runs ESLint and Prettier on the staged files before each commit. For the contribution rules, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Husky runs ESLint and Prettier on the staged files before each commit. The **Check** workflow (`.github/workflows/check.yml`) runs ESLint, the Prettier check, all tests, and the build on each pull request and on `main`. A pull request with a failed check must not merge. For the contribution rules, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## How it works
 
