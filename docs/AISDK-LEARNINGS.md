@@ -226,9 +226,9 @@ for await (const part of result.fullStream) {
 5. Models that support thinking: Claude 4.5+ (all tiers: Haiku, Sonnet, Opus)
 
 **Custom Pricing Implementation**:
-The `tokenlens` library doesn't recognize Claude 4.5 model IDs, so custom pricing was implemented:
-- `src/utils/anthropicPricing.ts` - Pricing calculation for Anthropic models
-- `src/components/ai-elements/context.tsx` - Uses `isAnthropicModel()` to route to custom pricing
+The `tokenlens` library does not know all Claude model IDs, so the app has its own Claude price table:
+- `src/utils/pricing.ts` - The Claude price table (`CLAUDE_PRICES`) and `priceFor()`, which tries the table first and then `tokenlens`. A model with no price is `unknown`, not $0.00.
+- `src/utils/chatUsage.ts` - Uses `priceFor()` and `replyCost()` for the cost of each reply and of the chat
 
 **Cost Display Fix**:
 Small token costs (fractions of a cent) were displaying as `$0.00` due to currency formatting rounding. Fixed by using adaptive precision:
@@ -239,7 +239,7 @@ Small token costs (fractions of a cent) were displaying as `$0.00` due to curren
 **Files**:
 - `server/anthropic-aisdk-proxy.ts` - Server-side proxy
 - `src/services/aisdk.ts` - Client service (getModels, checkConnection)
-- `src/utils/anthropicPricing.ts` - Custom pricing calculation
+- `src/utils/pricing.ts` - Price table and cost calculation
 
 ---
 
@@ -343,7 +343,7 @@ Lucide React icon components don't have a `title` prop in their types. Wrap in a
 | Stream Format | SSE | SSE | SSE | SSE | SSE | SSE (converted) | SSE |
 | Reasoning | N/A | delta.reasoning | N/A | N/A | Multiple formats | think option | reasoning-delta |
 | Usage Location | After stream | stream_options | After stream | After stream | stream_options | After stream | After stream |
-| Custom Pricing | No (tokenlens) | No (tokenlens) | No (tokenlens) | No (tokenlens) | No | No | Yes (anthropicPricing.ts) |
+| Custom Pricing | No (tokenlens) | No (tokenlens) | No (tokenlens) | No (tokenlens) | No | No | Yes (pricing.ts) |
 
 ---
 

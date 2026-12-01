@@ -131,6 +131,8 @@ Average today: 5.5.
 
 ### Context and cost: current defects
 
+This list is the state at the time of the review. Item 1 ([#63](https://github.com/praveenc/local-llm-ui/pull/63)) fixed all of these defects. The prices are now in `src/utils/pricing.ts`, and a model with no price shows that its price is unknown. The file paths and line numbers below are from before that fix.
+
 - The server sends `result.usage` from `streamText` (for example `server/bedrock-aisdk-proxy.ts:406`). In AI SDK 7 this is the sum of all steps. In a tool loop each step sends the full history again, so one reply with five steps reports about five times the real context size.
 - The browser then adds the usage of every turn together (`useBedrockChat.ts:483`). Each request already contains the whole history, so the ring overstates context use more with each turn.
 - The ring and the token row disappear when a chat is opened again. The usage is stored with each message (`useBedrockChat.ts:506`), but it is not loaded back (`types/ai-messages.ts:100`).
