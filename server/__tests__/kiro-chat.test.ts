@@ -747,6 +747,26 @@ describe('Kiro permission questions (K6)', () => {
     expect(result.error).toContain('rejected');
   });
 
+  it('logs the option kind and the tool name of each answer, and never the title (#244)', async () => {
+    const c = await setup();
+    const live = liveChat(c, { ...base, prompt: 'TOOL' });
+    const { requestId } = (await live.next('permission')) as { requestId: string };
+    expect((await answer(c, { requestId, optionId: 'o1' })).status).toBe(200);
+    await live.done;
+    const lines = vi
+      .mocked(console.log)
+      .mock.calls.map((call) => String(call[0]))
+      .filter((line) => line.startsWith('[kiro] permission answer'));
+    // The name comes from the question's _meta.kiro.toolId, through the agent and the registry
+    expect(lines).toEqual(['[kiro] permission answer: answered (allow_always, run_command)']);
+    const all = vi
+      .mocked(console.log)
+      .mock.calls.map((call) => String(call[0]))
+      .join('\n');
+    expect(all).not.toContain('echo hi');
+    expect(all).not.toContain(requestId);
+  });
+
   it('sends a ping comment while a question is open, and none after it', async () => {
     const c = await setup({ pingMs: 30 });
     // SLOW: the reply streams for about 160 ms after the question

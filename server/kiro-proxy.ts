@@ -54,7 +54,7 @@ import {
 import type { KiroLogin } from './kiro/login.ts';
 import { createKiroModelList } from './kiro/models.ts';
 import type { KiroModelList } from './kiro/models.ts';
-import { createKiroPermissionHandler } from './kiro/permission-route.ts';
+import { createKiroPermissionHandler, kiroPermissionAnswerLog } from './kiro/permission-route.ts';
 import { createKiroSessionsHandler } from './kiro/sessions.ts';
 import type { KiroSessionsAgent } from './kiro/sessions.ts';
 import { kiroSettingsFor } from './kiro/settings.ts';
@@ -126,8 +126,9 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
   let models: KiroModelList | undefined;
   let usage: KiroUsageReader | undefined;
   let chat: ReturnType<typeof createKiroChatHandler> | undefined;
-  // The open Kiro questions of all chats: the chat route asks, the permission route answers
-  const permissions = createPermissionRegistry();
+  // The open Kiro questions of all chats: the chat route asks, the permission route answers.
+  // An accepted answer logs its option kind and tool name (SEC-17).
+  const permissions = createPermissionRegistry({ onAnswered: kiroPermissionAnswerLog });
   const answerPermission = createKiroPermissionHandler(permissions);
   let sessions: ReturnType<typeof createKiroSessionsHandler> | undefined;
   let usedSharedAgent = false;

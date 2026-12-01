@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { createPermissionRegistry } from '../acp/permission-registry.ts';
 import { answerPermission } from '../acp/permissions.ts';
@@ -18,6 +18,51 @@ function question(controller = new AbortController(), requestId = ID): Permissio
 }
 
 describe('createPermissionRegistry', () => {
+  it('calls onAnswered once with the tool call id and the kind of an accepted answer', async () => {
+    const onAnswered = vi.fn();
+    const registry = createPermissionRegistry({ onAnswered });
+    expect(registry.answer(ID, 'a')).toBe('unknown');
+    const asked = registry.ask(question());
+    expect(registry.answer(ID, 'nope')).toBe('invalid-option');
+    expect(onAnswered).not.toHaveBeenCalled();
+    expect(registry.answer(ID, 'd')).toBe('answered');
+    expect(await asked).toEqual({ optionId: 'd' });
+    expect(onAnswered).toHaveBeenCalledTimes(1);
+    expect(onAnswered).toHaveBeenCalledWith({ toolCallId: 't1', kind: 'reject_once' });
+  });
+
+  it("passes the question's own _meta to onAnswered", async () => {
+    const onAnswered = vi.fn();
+    const registry = createPermissionRegistry({ onAnswered });
+    const meta = { kiro: { toolId: 'run_command' } };
+    const asked = registry.ask({ ...question(), meta });
+    expect(registry.answer(ID, 'a')).toBe('answered');
+    await asked;
+    expect(onAnswered).toHaveBeenCalledWith({ toolCallId: 't1', kind: 'allow_once', meta });
+  });
+
+  it('keeps the answer when onAnswered throws', async () => {
+    const registry = createPermissionRegistry({
+      onAnswered: () => {
+        throw new Error('log failed');
+      },
+    });
+    const asked = registry.ask(question());
+    expect(registry.answer(ID, 'a')).toBe('answered');
+    expect(await asked).toEqual({ optionId: 'a' });
+    expect(registry.size).toBe(0);
+  });
+
+  it('does not call onAnswered for a question that its signal ended', async () => {
+    const onAnswered = vi.fn();
+    const registry = createPermissionRegistry({ onAnswered });
+    const controller = new AbortController();
+    const asked = registry.ask(question(controller));
+    controller.abort();
+    expect(await asked).toBe('cancelled');
+    expect(onAnswered).not.toHaveBeenCalled();
+  });
+
   it('answers once with an option that the question lists, then forgets it', async () => {
     const registry = createPermissionRegistry();
     const asked = registry.ask(question());
