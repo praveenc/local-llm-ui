@@ -1,6 +1,6 @@
 # Kiro provider
 
-Status: done. Items 1 to 10 ship in release 1.3.0, and item 11 (the small points left, K11a to K11d) ships in release 1.4.0. All decisions take the recommended option (2026-11-24). On 2026-11-25 the direction became: Kiro is the provider and kiro-cli is the harness (D15 to D20). See [Progress](#progress) for the state of each PR. Last updated 2026-11-27.
+Status: done. Items 1 to 10 ship in release 1.3.0, and item 11 (the small points left, K11a to K11d) ships in release 1.4.0. All decisions take the recommended option (2026-11-24). On 2026-11-25 the direction became: Kiro is the provider and kiro-cli is the harness (D15 to D20). See [Progress](#progress) for the state of each PR. On 2026-12-01 a probe of kiro-cli 3.8.0 checked the tool calls and the questions again (see [What kiro-cli 3 does](#what-kiro-cli-3-does)). Last updated 2026-12-01.
 
 This document plans Kiro as a provider. Kiro is not an HTTP API. It is a local agent (`kiro-cli`) that the app starts as a child process and talks to with the Agent Client Protocol (ACP): JSON-RPC, one message per line, on stdin and stdout. Kiro keeps its own login, model list, sessions on disk, tools, and credits. The app must fit these into its existing patterns: one model picker, one chat view, one work row, one SSE format.
 
@@ -99,9 +99,9 @@ The direction since 2026-11-25: the app signs in with Kiro and then gives the wo
 - **Titles that the user changed (K5).** A conversation gets `titleEdited` when you rename it. Kiro's title replaces only a title that is still the automatic title of the first message, so chats renamed before this version keep their names.
 - **Errors without paths (K5 review).** The browser gets plain error text. Details, for example a folder path, go to the terminal that runs `npm run dev`.
 - **Kiro asks for some tools only (K5).** Kiro's default agent runs some tools, for example reads, without a question. The app denies every question that Kiro asks until K6.
-- **Autopilot on does not remove tool questions (probe, 2026-11-25).** Shell commands and file writes still ask. Autopilot removes only the "Review changes" step. Reads do not ask.
+- **Autopilot on does not remove tool questions (probe, 2026-11-25).** Shell commands and file writes still ask. Autopilot removes only the "Review changes" step. Reads do not ask. In 3.8.0, MCP tool calls and skill loads also ask with Autopilot on, and a read of a file outside the folder asks (see [What kiro-cli 3 does](#what-kiro-cli-3-does)).
 - **A file write asks twice (probe, 2026-11-25).** First the write, then "Review changes" with its own made-up tool call id and two options. `_meta.kiro.files[].toolCallId` names the write.
-- **"Always" holds for the session only (probe, 2026-11-25).** "Always allow" and "Always deny" live in Kiro's memory and match the start of the command (`echo hi` covers `echo hi > other.txt`). Kiro writes no file for them. A new session asks again.
+- **"Always" holds for the session only (probe, 2026-11-25).** "Always allow" and "Always deny" live in Kiro's memory and match the start of the command (`echo hi` covers `echo hi > other.txt`). Kiro writes no file for them. A new session asks again. kiro-cli 3.8.0 gave the same results, and its question lists the scopes session, workspace, and user (see [What kiro-cli 3 does](#what-kiro-cli-3-does)).
 - **Cancel drops an open question (probe, 2026-11-25).** On `session/cancel` Kiro ends the turn in about 160 ms and drops the open question. A later answer is ignored. A `cancelled` answer counts as one Deny.
 - **One question at a time (probe, 2026-11-25).** Kiro asks one permission question at a time in a session.
 - **`session/list` returns everything (probe, 2026-11-25).** About 2,300 sessions in about 2.4 s, each with id, folder, title, last change, and status. It filters only by `cwd` and has no paging. 13 MB of the 14 MB result are agent prompts in `_meta.kiro.customAgents`. Most sessions were never used.
@@ -176,7 +176,7 @@ The direction since 2026-11-25: the app signs in with Kiro and then gives the wo
 
 ## What kiro-cli 3 does
 
-All facts are from probes of kiro-cli 3.5.0 and 3.4.0 on Linux on 2026-11-24, and from KiroBoo, an earlier ACP client for kiro-cli (tested on 3.1.0).
+All facts are from probes of kiro-cli 3.5.0 and 3.4.0 on Linux on 2026-11-24, and from KiroBoo, an earlier ACP client for kiro-cli (tested on 3.1.0). The part **Tool calls and questions (kiro-cli 3.8.0)** at the end is from a probe of kiro-cli 3.8.0 on Linux on 2026-12-01.
 
 **Install and version**
 
@@ -203,8 +203,8 @@ All facts are from probes of kiro-cli 3.5.0 and 3.4.0 on Linux on 2026-11-24, an
 | Kiro sends | Content |
 |---|---|
 | `agent_message_chunk` | Text of the answer |
-| `agent_thought_chunk` | Thinking text. None came in 3 probe turns. |
-| `tool_call`, `tool_call_update` | `toolCallId`, `title` ("Create hello.txt and verify its contents"), `kind` (`execute`, `read`, `edit`…), `rawInput`, then `status` `completed` or `failed` and `rawOutput` |
+| `agent_thought_chunk` | Thinking text. None came in 3 probe turns of 3.5.0. kiro-cli 3.8.0 sends it. |
+| `tool_call`, `tool_call_update` | `toolCallId`, `title` ("Create hello.txt and verify its contents"), `kind` (`execute`, `read`, `edit`, `other`…), `rawInput`, then `status` `completed` or `failed` and `rawOutput` |
 | `session_info_update` `focus_update` | A short title for the chat ("Pong Response") |
 | `session_info_update` `context_usage` | `usagePercentage`, for example 4.49 |
 | `session_info_update` `turn_completion` | Credits of the turn (0.052 for a one-word reply, 0.63 with one tool) and `elapsedTime` in ms |
@@ -227,6 +227,31 @@ These are facts about Kiro's files. The app does not read them (D18).
 **Account**
 
 - `_kiro/account/getUsage` returns the plan, credits used, the limit, overage, and the reset date in 432 ms.
+
+**Tool calls and questions (kiro-cli 3.8.0)**
+
+A probe on 2026-12-01 used `kiro-cli acp --agent-engine v3 --auth-method cli`, the same `initialize` as the app, and the default agent (`mode` is `vibe`). It sent 8 prompts. A check in the browser sent 2 more. "Not checked" means that neither run saw the case.
+
+- **Tool load.** Before the first call of an MCP tool in a session, Kiro sends a separate tool call: `kind` is `other`, `title` is `Tool Load`, and `rawInput.id` is `tool::<server>::<tool>`. It starts as `in_progress`, with no `pending` step. Kiro sends it one time for each tool in a session, and it never asks. The work row shows it as **Load tool** (#247).
+- **Skill load.** One tool call: `kind` is `other`, `title` is `Load skill: <name>` (`Loaded skill: <name>` when it completes), `rawInput.id` is `skill::<name>`, and `_meta.kiro.toolId` is `disclose_context`. The work row shows it as **Use skill** (#247).
+- **MCP tool call.** `kind` is `other`, `title` is `@<server>/<tool>`, `rawInput` holds the arguments of the server, and `_meta.kiro.serverName` names the server.
+- **Read.** `kind` is `read` and `title` is `Read File`, with no file name. The absolute path is in `rawInput.path` and in `locations[0].path`, with `offset` and `limit`. The work row shows only the file name (#247).
+- **Updates.** A `tool_call_update` often has `title` and `kind` set to `null` while the call runs, and has the title again when it completes.
+- **Tool call ids.** A shell call id has the form `run_command_toolu_bdrk_<24 characters>`. Read, MCP, tool load, and skill load ids have the form `toolu_bdrk_<24 characters>`, with no tool name. The 24 characters are letters and digits. Thus the server log takes the tool name from `_meta.kiro.toolId` of the question (#248).
+- **The question.** `session/request_permission` has the same form for each kind of call. `toolCall.title` is the command itself (for example `echo probe-alpha`), not the description that the `tool_call` has. The options are `accept` (`allow_once`), `always-accept` (`allow_always`), `reject` (`reject_once`), and `always-reject` (`reject_always`). `_meta.kiro` has `toolId`, `askKind: "tool_call_approval"`, and `consent`. `consent` has `capability` (`shell`, `mcp`, or `skill`), `resource` (the command, `<server>/<tool>`, or the skill name), and `scopes: ["session", "workspace", "user"]`. The question does not say which scope **Always allow** uses.
+- **What asks, with the default agent:**
+
+  | Call | Autopilot off | Autopilot on |
+  |---|---|---|
+  | Shell command | Asks | Not checked in 3.8.0 (asks in 3.6.1) |
+  | Read of a file in the folder | Does not ask | Not checked in 3.8.0 (does not ask in 3.6.1) |
+  | Read of a file outside the folder | Not checked | Asks (browser check) |
+  | Tool load | Does not ask | Does not ask |
+  | MCP tool call | Asks | Asks |
+  | Skill load | Asks | Asks |
+
+- **Always rules.** **Always allow** for `echo probe-alpha` did not cover `echo probe-beta` in the same session. This agrees with the 3.6.1 result that a rule matches the start of the command. **Always allow** for an MCP tool covered a second call of that tool with other arguments in the same session. In the browser check, a new chat (a new session) asked again for that MCP tool. Not checked: a command that starts with an allowed command, and a shell rule in a new session.
+- **Other messages.** Kiro sends the agent request `_kiro/environment/get_network_configuration`. The app answers `-32601` (method not found), and the reply continues. The probe saw these update kinds: `agent_message_chunk`, `agent_thought_chunk`, `tool_call`, `tool_call_update`, `session_info_update`, `config_option_update`, and `available_commands_update`.
 
 ## How Kiro fits the app
 
