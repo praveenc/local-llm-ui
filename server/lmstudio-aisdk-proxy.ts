@@ -7,35 +7,13 @@
  * parts. Models that write <think> tags inline are split by think-tags.ts.
  */
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { streamText } from 'ai';
-import type { ToolSet } from 'ai';
 import type { Connect } from 'vite';
 
-import { getMCPTools } from './mcp-manager.ts';
+import { runChatStream } from './chat-stream.ts';
 import { modelMessagesOr400 } from './model-messages.ts';
-import {
-  abortOnClose,
-  capMaxTokens,
-  endStreamWithError,
-  errorForLog,
-  isAbortAfterClientLeft,
-  readChatRequest,
-  sendJsonError,
-  startEventStream,
-} from './security.ts';
-import { createThinkTagSplitter } from './think-tags.ts';
-import {
-  noAnswerNotice,
-  streamErrorMessage,
-  toolErrorEvent,
-  toolLoopOptions,
-} from './tool-loop.ts';
-import { usageEvent } from './usage.ts';
-import {
-  WEB_SEARCH_KEY_REQUIRED_ERROR,
-  createWebSearchTool,
-  getWebSearchProviders,
-} from './web-search.ts';
+import { readChatRequest, sendJsonError } from './security.ts';
+import { streamErrorMessage } from './tool-loop.ts';
+import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
 const LMSTUDIO_BASE_URL = 'http://localhost:1234/v1';
 
@@ -80,125 +58,13 @@ export function createLMStudioAISDKProxy(): Connect.NextHandleFunction {
       return;
     }
 
-    let mcpCleanup: (() => Promise<void>) | undefined;
-    try {
-      const startTime = Date.now();
-
-      // Get MCP tools if configured
-      let mcpTools: Record<string, unknown> = {};
-      if (request.mcpServers && request.mcpServers.length > 0) {
-        const mcp = await getMCPTools(request.mcpServers);
-        mcpTools = mcp.tools;
-        mcpCleanup = mcp.cleanup;
-      }
-
-      // Configure tools - merge web search and MCP tools
-      const allTools: ToolSet = { ...mcpTools } as ToolSet;
-      if (request.enableWebSearch && webSearchProviders.length > 0) {
-        allTools.webSearch = createWebSearchTool(webSearchProviders);
-      }
-      const tools = Object.keys(allTools).length > 0 ? allTools : undefined;
-
-      // Cancel streamText when the browser closes the connection
-      const abortSignal = abortOnClose(res);
-
-      const result = streamText({
-        model: lmstudio(request.model),
-        // AI SDK 7 rejects system messages in `messages` by default; the local user owns the whole prompt
-        allowSystemInMessages: true,
-        messages,
-        maxOutputTokens: capMaxTokens(request.max_tokens),
-        tools,
-        abortSignal,
-        // Tool loop that always ends with an answer (see tool-loop.ts)
-        ...toolLoopOptions(tools, { maxSteps: request.maxToolSteps }),
-      });
-
-      // Models without a reasoning field write <think> tags in the text. Each step of the tool
-      // loop gets its own splitter.
-      let splitter = createThinkTagSplitter();
-      const writeParts = (parts: Array<{ type: 'reasoning' | 'content'; text: string }>) => {
-        for (const out of parts) {
-          res.write(`data: ${JSON.stringify({ [out.type]: out.text })}\n\n`);
-        }
-      };
-
-      // Set up SSE response
-      startEventStream(res);
-
-      // Stream text chunks and handle tool calls
-      for await (const part of result.stream) {
-        if (part.type === 'text-delta') {
-          writeParts(splitter.push(part.text));
-        } else if (part.type === 'text-end') {
-          // Text that the splitter holds back (for example "<") comes out before the tool call
-          writeParts(splitter.flush());
-        } else if (part.type === 'finish-step') {
-          // An unclosed <think> does not go into the next step
-          splitter = createThinkTagSplitter();
-        } else if (part.type === 'reasoning-delta') {
-          res.write(`data: ${JSON.stringify({ reasoning: part.text })}\n\n`);
-        } else if (part.type === 'tool-call') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolCall: {
-                id: part.toolCallId,
-                name: part.toolName,
-                args: 'input' in part ? part.input : {},
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'tool-error') {
-          res.write(toolErrorEvent(part));
-        } else if (part.type === 'tool-result') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolResult: {
-                id: part.toolCallId,
-                name: part.toolName,
-                result: 'output' in part ? part.output : part,
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'error') {
-          res.write(`data: ${JSON.stringify({ error: lmstudioErrorMessage(part.error) })}\n\n`);
-        }
-      }
-      writeParts(splitter.flush());
-
-      // Explain a reply that ends with no answer text
-      const notice = await noAnswerNotice(result);
-      if (notice) res.write(`data: ${JSON.stringify({ content: notice })}\n\n`);
-
-      // Usage of each model call and of the reply; none when the stream failed
-      const usage = await usageEvent(result, startTime);
-      if (usage) res.write(usage);
-
-      res.write('data: [DONE]\n\n');
-      res.end();
-
-      // Clean up stale MCP clients
-      if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) =>
-          console.warn('[MCP] Cleanup error:', errorForLog(err))
-        );
-      }
-    } catch (error) {
-      // Clean up MCP clients on error too
-      if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) =>
-          console.warn('[MCP] Cleanup error:', errorForLog(err))
-        );
-      }
-      // The browser left and the call stopped: not a proxy error, and no one to answer
-      if (isAbortAfterClientLeft(error, res)) return;
-      console.error('LMStudio AI SDK Proxy error:', errorForLog(error));
-      const errorMessage = lmstudioErrorMessage(error);
-
-      // The stream has started: report the error as an SSE event, so the chat shows it
-      if (endStreamWithError(res, errorMessage)) return;
-
-      sendJsonError(res, 500, errorMessage);
-    }
+    await runChatStream(res, request, messages, webSearchProviders, {
+      logPrefix: 'LMStudio AI SDK Proxy error:',
+      call: () => ({ model: lmstudio(request.model) }),
+      errorMessage: lmstudioErrorMessage,
+      streamError: lmstudioErrorMessage,
+      // Models without a reasoning field write <think> tags in the text
+      splitThinkTags: true,
+    });
   };
 }

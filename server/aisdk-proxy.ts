@@ -8,36 +8,17 @@
  */
 import { createCerebras } from '@ai-sdk/cerebras';
 import { createGroq } from '@ai-sdk/groq';
-import { streamText } from 'ai';
-import type { ToolSet } from 'ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 
 import type { MCPServerConfig } from '../src/types/mcp.ts';
 import { errorMessageOr } from '../src/utils/errorMessage.ts';
 import { buildReasoningParams } from '../src/utils/thinkingEffort.ts';
-import { getMCPTools } from './mcp-manager.ts';
+import { runChatStream } from './chat-stream.ts';
 import { modelMessagesOr400 } from './model-messages.ts';
-import {
-  abortOnClose,
-  capErrorText,
-  capMaxTokens,
-  endStreamWithError,
-  errorForLog,
-  isAbortAfterClientLeft,
-  readChatRequest,
-  sendJson,
-  sendJsonError,
-  startEventStream,
-} from './security.ts';
+import { capErrorText, readChatRequest, sendJson, sendJsonError } from './security.ts';
 import type { ChatRequestMessage } from './security.ts';
-import { noAnswerNotice, toolErrorEvent, toolLoopOptions } from './tool-loop.ts';
-import { usageEvent } from './usage.ts';
-import {
-  WEB_SEARCH_KEY_REQUIRED_ERROR,
-  createWebSearchTool,
-  getWebSearchProviders,
-} from './web-search.ts';
+import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
 type AISDKProvider = 'groq' | 'cerebras';
 
@@ -303,114 +284,15 @@ export function createAISDKProxy(): Connect.NextHandleFunction {
       return;
     }
 
-    let mcpCleanup: (() => Promise<void>) | undefined;
-    try {
-      const provider = createProvider(request.provider, apiKey);
-      const startTime = Date.now();
-
-      // Get MCP tools if configured
-      let mcpTools: Record<string, unknown> = {};
-      if (request.mcpServers && request.mcpServers.length > 0) {
-        const mcp = await getMCPTools(request.mcpServers);
-        mcpTools = mcp.tools;
-        mcpCleanup = mcp.cleanup;
-      }
-
-      // Configure tools - merge web search and MCP tools
-      const allTools: ToolSet = { ...mcpTools } as ToolSet;
-      if (request.enableWebSearch && webSearchProviders.length > 0) {
-        allTools.webSearch = createWebSearchTool(webSearchProviders);
-      }
-      const tools = Object.keys(allTools).length > 0 ? allTools : undefined;
-
-      // Cancel streamText when the browser closes the connection
-      const abortSignal = abortOnClose(res);
-
-      const result = await streamText({
-        model: provider(request.model),
-        // AI SDK 7 rejects system messages in `messages` by default; the local user owns the whole prompt
-        allowSystemInMessages: true,
-        messages,
-        maxOutputTokens: capMaxTokens(request.max_tokens),
-        tools,
-        abortSignal,
+    await runChatStream(res, request, messages, webSearchProviders, {
+      logPrefix: `AI SDK Proxy error (${request.provider}):`,
+      call: () => ({
+        model: createProvider(request.provider, apiKey)(request.model),
         // Send the thinking effort only for models that accept it (gpt-oss on Groq)
         ...buildReasoningParams(request.provider, request.model, request.thinkingEffort),
-        // Tool loop that always ends with an answer (see tool-loop.ts)
-        ...toolLoopOptions(tools, { maxSteps: request.maxToolSteps }),
-      });
-
-      // Set up SSE response
-      startEventStream(res);
-
-      // Stream text chunks and handle tool calls
-      for await (const part of result.stream) {
-        if (part.type === 'text-delta') {
-          res.write(`data: ${JSON.stringify({ content: part.text })}\n\n`);
-        } else if (part.type === 'reasoning-delta') {
-          res.write(`data: ${JSON.stringify({ reasoning: part.text })}\n\n`);
-        } else if (part.type === 'tool-call') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolCall: {
-                id: part.toolCallId,
-                name: part.toolName,
-                args: 'input' in part ? part.input : {},
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'tool-error') {
-          res.write(toolErrorEvent(part));
-        } else if (part.type === 'tool-result') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolResult: {
-                id: part.toolCallId,
-                name: part.toolName,
-                result: 'output' in part ? part.output : part,
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'error') {
-          const streamError = capErrorText(errorMessageOr(part.error, 'Unknown error'));
-          res.write(`data: ${JSON.stringify({ error: streamError })}\n\n`);
-        }
-      }
-
-      // Explain a reply that ends with no answer text
-      const notice = await noAnswerNotice(result);
-      if (notice) res.write(`data: ${JSON.stringify({ content: notice })}\n\n`);
-
-      // Usage of each model call and of the reply; none when the stream failed
-      const usage = await usageEvent(result, startTime);
-      if (usage) res.write(usage);
-
-      res.write('data: [DONE]\n\n');
-      res.end();
-
-      // Clean up stale MCP clients
-      if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) =>
-          console.warn('[MCP] Cleanup error:', errorForLog(err))
-        );
-      }
-    } catch (error) {
-      // Clean up MCP clients on error too
-      if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) =>
-          console.warn('[MCP] Cleanup error:', errorForLog(err))
-        );
-      }
-      // The browser left and the call stopped: not a proxy error, and no one to answer
-      if (isAbortAfterClientLeft(error, res)) return;
-      console.error(`AI SDK Proxy error (${request.provider}):`, errorForLog(error));
-
-      const errorMessage = errorMessageOr(error, 'Unknown error');
-
-      // The stream has started: report the error as an SSE event, so the chat shows it
-      if (endStreamWithError(res, errorMessage)) return;
-
-      sendJsonError(res, 500, errorMessage);
-    }
+      }),
+      errorMessage: (error) => errorMessageOr(error, 'Unknown error'),
+      streamError: (error) => capErrorText(errorMessageOr(error, 'Unknown error')),
+    });
   };
 }

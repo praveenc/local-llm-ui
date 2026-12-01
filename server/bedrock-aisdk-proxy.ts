@@ -9,7 +9,6 @@ import { createAmazonBedrock } from '@ai-sdk/amazon-bedrock';
 import { getModelCapabilities } from '@ai-sdk/anthropic/internal';
 import { fromNodeProviderChain } from '@aws-sdk/credential-providers';
 import { streamText } from 'ai';
-import type { ToolSet } from 'ai';
 import type { IncomingMessage, ServerResponse } from 'http';
 
 import type { MCPServerConfig } from '../src/types/mcp.ts';
@@ -20,7 +19,8 @@ import {
   isGrokModel,
 } from '../src/utils/thinkingEffort.ts';
 import type { ReasoningLevel } from '../src/utils/thinkingEffort.ts';
-import { getMCPServerStatus, getMCPTools } from './mcp-manager.ts';
+import { chatTools, cleanUpMcp, endChatStream, writeStreamPart } from './chat-stream.ts';
+import { getMCPServerStatus } from './mcp-manager.ts';
 import { modelMessagesOr400 } from './model-messages.ts';
 import {
   abortOnClose,
@@ -34,18 +34,8 @@ import {
   sendJsonError,
   startEventStream,
 } from './security.ts';
-import {
-  noAnswerNotice,
-  streamErrorMessage,
-  toolErrorEvent,
-  toolLoopOptions,
-} from './tool-loop.ts';
-import { usageEvent } from './usage.ts';
-import {
-  WEB_SEARCH_KEY_REQUIRED_ERROR,
-  createWebSearchTool,
-  getWebSearchProviders,
-} from './web-search.ts';
+import { streamErrorMessage, toolLoopOptions } from './tool-loop.ts';
+import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
 // Initialize Bedrock provider with credential chain
 const bedrock = createAmazonBedrock({
@@ -208,8 +198,7 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
   // Size limit, JSON, and the fields of every chat request (SEC-07, SEC-22)
   const request = await readChatRequest(req, res);
   if (!request) return; // 413 or 400 already sent
-  const { model, messages, max_tokens, enableWebSearch, mcpServers, thinkingEffort, maxToolSteps } =
-    request;
+  const { model, messages, max_tokens, enableWebSearch, thinkingEffort, maxToolSteps } = request;
 
   // The files as Bedrock parts: images and documents, other text files in the text (D-A c)
   const transformedMessages = modelMessagesOr400(res, messages, 'bedrock');
@@ -228,20 +217,10 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
 
   let mcpCleanup: (() => Promise<void>) | undefined;
   try {
-    // Get MCP tools if configured. Inside the try, so a failure after the start still cleans up
-    let mcpTools: Record<string, unknown> = {};
-    if (mcpServers && mcpServers.length > 0) {
-      const mcp = await getMCPTools(mcpServers);
-      mcpTools = mcp.tools;
-      mcpCleanup = mcp.cleanup;
-    }
-
-    // Configure tools - merge web search and MCP tools
-    const allTools: ToolSet = { ...mcpTools } as ToolSet;
-    if (enableWebSearch && webSearchProviders.length > 0) {
-      allTools.webSearch = createWebSearchTool(webSearchProviders);
-    }
-    const tools = Object.keys(allTools).length > 0 ? allTools : undefined;
+    // MCP and web search tools. Inside the try, so a failure after the MCP start still cleans up
+    const chat = await chatTools(request, webSearchProviders);
+    const tools = chat.tools;
+    mcpCleanup = chat.cleanup;
 
     // Cancel streamText when the browser closes the connection
     const abortSignal = abortOnClose(res);
@@ -300,36 +279,8 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
           // once with the nearest effort from the error's list of accepted values.
           retryWith = fallbackReasoningLevel(reasoning, errorText(part.error));
           if (retryWith) break;
-          res.write(`data: ${JSON.stringify({ error: streamErrorMessage(part.error) })}\n\n`);
-        } else if (part.type === 'text-delta') {
-          res.write(`data: ${JSON.stringify({ content: part.text })}\n\n`);
-        } else if (part.type === 'reasoning-delta') {
-          res.write(`data: ${JSON.stringify({ reasoning: part.text })}\n\n`);
-        } else if (part.type === 'tool-call') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolCall: {
-                id: part.toolCallId,
-                name: part.toolName,
-                args: 'input' in part ? part.input : {},
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'tool-error') {
-          res.write(toolErrorEvent(part));
-        } else if (part.type === 'tool-result') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolResult: {
-                id: part.toolCallId,
-                name: part.toolName,
-                result: 'output' in part ? part.output : part,
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'error') {
-          res.write(`data: ${JSON.stringify({ error: streamErrorMessage(part.error) })}\n\n`);
         }
+        writeStreamPart(res, part);
         // Only an error before any output can be retried
         if (part.type !== 'error' && part.type !== 'start' && part.type !== 'start-step') {
           canRetry = false;
@@ -344,27 +295,11 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
       result = startStream(reasoning);
     }
 
-    // Explain a reply that ends with no answer text
-    const notice = await noAnswerNotice(result);
-    if (notice) res.write(`data: ${JSON.stringify({ content: notice })}\n\n`);
-
-    // Usage of each model call and of the reply. Undefined when the stream failed; the error
-    // part above already reported that error, so finish the reply without usage.
-    const usage = await usageEvent(result, startTime);
-    if (usage) res.write(usage);
-
-    res.write('data: [DONE]\n\n');
-    res.end();
-
-    // Clean up stale MCP clients
-    if (mcpCleanup) {
-      mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', errorForLog(err)));
-    }
+    // The notice, the usage (none when the stream failed; the error part reported it), [DONE]
+    await endChatStream(res, result, startTime);
+    cleanUpMcp(mcpCleanup);
   } catch (error) {
-    // Clean up MCP clients on error too
-    if (mcpCleanup) {
-      mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', errorForLog(err)));
-    }
+    cleanUpMcp(mcpCleanup);
     // The browser left and the call stopped: not a stream error
     if (!isAbortAfterClientLeft(error, res))
       console.error('Bedrock AI SDK: Stream error:', errorForLog(error));
