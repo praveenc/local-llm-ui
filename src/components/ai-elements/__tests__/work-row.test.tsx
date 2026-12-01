@@ -207,7 +207,7 @@ describe('WorkRow after a Kiro question', () => {
     await userEvent.click(screen.getByRole('button', { name: /denied/ }));
     expect(screen.getByText('Denied')).toBeVisible();
     expect(screen.getByText('Not answered')).toBeVisible();
-    expect(screen.getByText('Always allowed · Changes rejected')).toBeVisible();
+    expect(screen.getByText('You chose Always allow · Changes rejected')).toBeVisible();
     expect(screen.queryByRole('group')).toBeNull();
   });
 });

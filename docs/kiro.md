@@ -47,6 +47,8 @@ Kiro is an agent, not only a model. Each chat with Kiro is a Kiro session, the s
 - Kiro works in a folder on your computer. New chats use `~/.local-llm-ui/kiro` unless you choose a different folder. Its tools can read and change files and run commands there. See [Choose the folder and the default agent](#choose-the-folder-and-the-default-agent).
 - Kiro asks before it runs some tools. The question shows in the step above the answer. See [Answer Kiro's questions](#answer-kiros-questions).
 - Kiro uses its own tools and MCP servers. For a Kiro model, the chat input does not show web search, MCP tools, inference settings, or **Add photos or files**.
+- The steps above the answer show what Kiro did. A step that loads an MCP tool says **Load tool** and the tool name, and its tooltip names the MCP server. A step that loads a skill says **Use skill** and the skill name. A different Kiro step that has no name says **Tool**. The line above the answer counts these steps as tool loads and skill loads.
+- A step that reads or writes a file shows only the file name, also in its tooltip. The full path can hold your home folder and Kiro's session ids, and a tooltip can show in a screenshot.
 - The chat input shows **Agent** and **Options** for Kiro. See [Choose the agent and the options](#choose-the-agent-and-the-options).
 - **Regenerate** does not show on Kiro replies, because Kiro cannot remove a reply from its session.
 - **Stop** stops the reply and ends an open question. A tool call that has already started can continue to its end.
@@ -132,7 +134,7 @@ Kiro works as it does in the terminal. Its default agent runs Autopilot, so thes
 
 When Kiro asks, the step above the answer opens by itself, and the line above the answer says **Waiting for your answer**. If you are in a different chat, a toast tells you that Kiro waits, and **Open** takes you to the question. The question is under the tool line. It says what Kiro wants, for example "Kiro wants to run", and shows the whole command as code. A long command scrolls in its box. If Kiro sends a command that is longer than 2,000 characters, a line under the box says that only the start shows. Under the question are Kiro's own buttons, in Kiro's order. A shell command or a file write shows **Allow**, **Always allow**, **Deny**, and **Always deny**. Click one button to answer. Kiro waits for your answer, and the reply continues after it.
 
-After your answer, the step says what you chose: **Allowed**, **Always allowed**, **Denied**, or **Always denied**. When you deny a tool, the step does not say **Failed**, and the line above the answer says, for example, `1 denied`. A tool that fails for a different reason still says **Failed**.
+After your answer, the step says what you chose: **Allowed**, **You chose Always allow**, **Denied**, or **You chose Always deny**. After an **Always** answer, the tooltip of these words and the opened step say "Kiro keeps this rule. It may not cover other commands or tools." When you deny a tool, the step does not say **Failed**, and the line above the answer says, for example, `1 denied`. A tool that fails for a different reason still says **Failed**.
 
 Some points to know:
 

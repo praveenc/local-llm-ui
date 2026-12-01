@@ -114,6 +114,73 @@ describe('thoughtLabel', () => {
   });
 });
 
+describe('summarizeWork with Kiro loads', () => {
+  const load = (id: string, overrides: Partial<ToolCallPart> = {}) =>
+    call({ toolName: 'other', args: { id }, ...overrides });
+
+  it('counts loads in words, not as "other calls"', () => {
+    const summary = summarizeWork({
+      hasReasoning: false,
+      provider: 'kiro',
+      toolCalls: [
+        load('tool::srv::search_documentation'),
+        load('tool::srv::read_documentation'),
+        load('skill::periscope'),
+      ],
+    });
+    expect(summary.parts).toEqual(['2 tool loads', '1 skill load']);
+    expect(summary.parts.join(' ')).not.toContain('other');
+  });
+
+  it('counts an unknown call of the kind other as a tool call', () => {
+    const summary = summarizeWork({
+      hasReasoning: false,
+      provider: 'kiro',
+      toolCalls: [call({ toolName: 'other', args: { query: 'x' } }), load('tool::srv::t')],
+    });
+    expect(summary.parts).toEqual(['1 tool call', '1 tool load']);
+  });
+
+  it('counts many kinds as tool calls', () => {
+    const summary = summarizeWork({
+      hasReasoning: false,
+      provider: 'kiro',
+      toolCalls: [
+        load('tool::srv::t'),
+        load('skill::s'),
+        call({ toolName: 'other', args: {} }),
+        call({ toolName: 'read', args: {} }),
+      ],
+    });
+    expect(summary.parts).toEqual(['4 tool calls']);
+  });
+});
+
+describe('currentStep with Kiro loads', () => {
+  const running = (toolName: string, args: Record<string, unknown>) =>
+    currentStep({
+      hasReasoning: false,
+      hasText: false,
+      provider: 'kiro',
+      toolCalls: [call({ toolName, args, status: 'pending' })],
+    });
+
+  it('says what a load does, with the words of the row', () => {
+    expect(running('other', { id: 'tool::srv::search_documentation' })).toBe(
+      'Load tool · search_documentation'
+    );
+    expect(running('other', { id: 'skill::periscope' })).toBe('Use skill · periscope');
+  });
+
+  it('does not show the raw kind or the raw id', () => {
+    const step = running('other', { id: 'tool::srv::search_documentation' });
+    expect(step).not.toContain('other');
+    expect(step).not.toContain('tool::');
+    expect(running('other', {})).toBe('Tool');
+    expect(running('other', { query: 'something' })).toBe('Tool · something');
+  });
+});
+
 describe('currentStep', () => {
   it('names the tool that waits for its result', () => {
     expect(
