@@ -6,6 +6,7 @@
  * Kiro owns the questions, their options and labels, and its "always" rules. The app shows the
  * question, sends the option that the user clicks, and says the answer in words from its kind.
  */
+import { isRecord } from './isRecord.ts';
 
 /** The option kinds of ACP. Kiro can send others: the app then shows the name only. */
 export type KiroPermissionKind = 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always';
@@ -92,9 +93,6 @@ const MAX_ID = 200;
 const MAX_TEXT = 2000;
 const MAX_OPTIONS = 10;
 const MAX_RELATED = 50;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
 const shortString = (value: unknown, max: number): value is string =>
   typeof value === 'string' && value.length > 0 && value.length <= max;

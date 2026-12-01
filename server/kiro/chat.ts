@@ -49,7 +49,7 @@ import type { PromptPermissionHandler } from '../acp/permissions.ts';
 import type { ListSessionsResult } from '../acp/types.ts';
 import { createUpdateMapper } from '../acp/updates.ts';
 import type { AcpStreamEvent } from '../acp/updates.ts';
-import { endStreamWithError, readBodyWithLimit } from '../security.ts';
+import { endStreamWithError, readBodyWithLimit, sendJson } from '../security.ts';
 import {
   AcpError,
   KiroBusyError,
@@ -155,13 +155,6 @@ function within<T>(
     }),
     aborted(signal).then(() => undefined),
   ]).finally(() => clearTimeout(timer));
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(body));
 }
 
 /** The clear text for an error after the stream started */

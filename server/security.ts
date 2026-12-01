@@ -18,6 +18,7 @@ import {
   kindOfFormat,
   messageLimitReason,
 } from '../src/utils/attachments.ts';
+import { isRecord } from '../src/utils/isRecord.ts';
 
 // ─── SEC-13: Same-origin guard ───────────────────────────────────────────────
 //
@@ -321,6 +322,27 @@ export function sendJsonError(res: ServerResponse, status: number, message: stri
   res.end(JSON.stringify({ error: capErrorText(message) }));
 }
 
+/**
+ * Send a JSON reply with a status. The reply is never cached. Extra headers (for example `Allow`)
+ * are set after the default ones. Returns the size of the body in bytes, for a log line.
+ */
+export function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {}
+): number {
+  const text = JSON.stringify(body);
+  const bytes = Buffer.byteLength(text, 'utf8');
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Length', bytes);
+  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+  res.end(text);
+  return bytes;
+}
+
 export interface ChatRequestFile {
   name: string;
   format: string;
@@ -357,10 +379,6 @@ export interface ReadChatRequestOptions {
 }
 
 const MODEL_ID_MAX = 256;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function hasControlCharacter(text: string): boolean {
   for (let i = 0; i < text.length; i++) {

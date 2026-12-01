@@ -21,7 +21,7 @@ import {
   parseKiroPermissionAnswer,
 } from '../../src/utils/kiroPermissions.ts';
 import type { PermissionAnswered, PermissionRegistry } from '../acp/permission-registry.ts';
-import { readBodyWithLimit } from '../security.ts';
+import { readBodyWithLimit, sendJson } from '../security.ts';
 
 export const QUESTION_ENDED = 'This question has ended';
 export const OPTION_NOT_OFFERED = 'Kiro did not offer this option';
@@ -50,13 +50,6 @@ export function kiroPermissionAnswerLine({ toolCallId, kind, meta }: PermissionA
 /** The registry's `onAnswered` for Kiro */
 export function kiroPermissionAnswerLog(answered: PermissionAnswered): void {
   console.log(kiroPermissionAnswerLine(answered));
-}
-
-function sendJson(res: ServerResponse, status: number, body: unknown): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  res.end(JSON.stringify(body));
 }
 
 export function createKiroPermissionHandler(registry: Pick<PermissionRegistry, 'answer'>) {

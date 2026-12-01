@@ -558,6 +558,7 @@ All shared utilities live in `server/security.ts`:
 | `startEventStream(res)` | Set the SSE headers, right before the stream loop | All 7 chat proxies |
 | `abortOnClose(res)` | An `AbortSignal` that aborts when the browser closes the response before it ends | All 7 chat proxies |
 | `sendJsonError(res, status, message)` | JSON error, text capped at 500 characters | Chat proxies, body limits |
+| `sendJson(res, status, body, headers?)` | JSON reply with `Cache-Control: no-store` and `Content-Length`; returns the size in bytes | Kiro, MCP import, provider choice, and the Groq/Cerebras/Anthropic model list routes |
 | `capErrorText(text)` | Cut an error text to 500 characters | Every error text sent to the browser |
 | `isAbortError(error)`, `isAbortAfterClientLeft(error, res)` | Tell an abort after the browser left from a real error (no log, no reply) | Chat proxy catches |
 | `capMaxTokens(requested?)` | Cap maxOutputTokens at 32,768, default 2,048 | All proxies with token params |

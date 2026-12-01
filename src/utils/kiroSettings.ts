@@ -8,6 +8,7 @@
  * (`checkKiroFolderText`) to show a message early; the server makes every check again, with the
  * disk (exists, a folder, owned by the user, writable) and with the real path.
  */
+import { isRecord } from './isRecord.ts';
 import type { KiroStatus } from './kiroStatus.ts';
 
 /** The largest body of POST /api/kiro/settings, in bytes */
@@ -58,9 +59,6 @@ export const KIRO_FOLDER_MESSAGES = {
 } as const;
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** Control, format (bidi and zero-width), and line or paragraph separator characters */
 const BAD_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;

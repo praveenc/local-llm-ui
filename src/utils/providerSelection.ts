@@ -12,6 +12,7 @@
  * Shared code: no DOM and no Node imports.
  */
 import type { Provider } from '../db/types.ts';
+import { isRecord } from './isRecord.ts';
 
 /** Every provider, in the order of the first-run screen */
 export const ALL_PROVIDERS: readonly Provider[] = [
@@ -53,9 +54,6 @@ export interface ProviderSelectionRequest {
 
 export const isProvider = (value: unknown): value is Provider =>
   typeof value === 'string' && (ALL_PROVIDERS as readonly string[]).includes(value);
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** Known ids only, each once, in ALL_PROVIDERS order */
 export const normalizeProviders = (values: readonly unknown[]): Provider[] =>

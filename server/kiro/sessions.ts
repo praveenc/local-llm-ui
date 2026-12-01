@@ -48,7 +48,7 @@ import type {
   KiroSessionsResponse,
 } from '../../src/utils/kiroSessions.ts';
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
-import { readBodyWithLimit } from '../security.ts';
+import { readBodyWithLimit, sendJson } from '../security.ts';
 import { KiroBusyError, KiroSignedOutError } from './agent.ts';
 import type { KiroAgent } from './agent.ts';
 import { defaultKiroEnvironment } from './binary.ts';
@@ -98,18 +98,6 @@ const asRecord = (value: unknown): Record<string, unknown> | undefined =>
   value && typeof value === 'object' && !Array.isArray(value)
     ? (value as Record<string, unknown>)
     : undefined;
-
-/** Sends the body; returns its size in bytes */
-function sendJson(res: ServerResponse, status: number, body: unknown): number {
-  const text = JSON.stringify(body);
-  const bytes = Buffer.byteLength(text, 'utf8');
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  res.setHeader('Content-Length', bytes);
-  res.end(text);
-  return bytes;
-}
 
 const SIGN_IN = { error: 'Sign in to Kiro in Preferences → Providers.', code: 'signed-out' };
 

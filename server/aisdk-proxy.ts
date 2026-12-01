@@ -25,6 +25,7 @@ import {
   endStreamWithError,
   isAbortAfterClientLeft,
   readChatRequest,
+  sendJson,
   sendJsonError,
   startEventStream,
 } from './security.ts';
@@ -184,42 +185,32 @@ async function fetchAnthropicModels(apiKey: string): Promise<Array<{ id: string;
   return models;
 }
 
-function sendModelsJson(res: ServerResponse, status: number, body: unknown) {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify(body));
-}
-
 async function handleModelsRequest(req: IncomingMessage, res: ServerResponse) {
   const url = new URL(req.url || '', 'http://localhost');
   const provider = url.searchParams.get('provider');
 
   if (!provider || !(MODELS_PROVIDERS as readonly string[]).includes(provider)) {
-    res.statusCode = 400;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ error: 'Invalid or missing provider' }));
+    sendJson(res, 400, { error: 'Invalid or missing provider' });
     return;
   }
 
   const apiKey = req.headers['x-api-key'] as string;
   if (!apiKey) {
-    res.statusCode = 401;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ error: `API key required for ${provider}` }));
+    sendJson(res, 401, { error: `API key required for ${provider}` });
     return;
   }
 
   if (provider === 'anthropic') {
     try {
-      sendModelsJson(res, 200, { provider, models: await fetchAnthropicModels(apiKey) });
+      sendJson(res, 200, { provider, models: await fetchAnthropicModels(apiKey) });
     } catch (error) {
       if (error instanceof UpstreamError) {
-        sendModelsJson(res, error.status, { error: error.message });
+        sendJson(res, error.status, { error: error.message });
         return;
       }
       const answer = thrownErrorAnswer(error, provider, apiKey);
       console.error(`AI SDK models proxy error (${provider}):`, answer.message);
-      sendModelsJson(res, answer.status, { error: answer.message });
+      sendJson(res, answer.status, { error: answer.message });
     }
     return;
   }
@@ -235,13 +226,9 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse) {
 
     if (!response.ok) {
       const text = await response.text();
-      res.statusCode = response.status;
-      res.setHeader('Content-Type', 'application/json');
-      res.end(
-        JSON.stringify({
-          error: capModelsError(text, apiKey) || `Failed to fetch ${provider} models`,
-        })
-      );
+      sendJson(res, response.status, {
+        error: capModelsError(text, apiKey) || `Failed to fetch ${provider} models`,
+      });
       return;
     }
 
@@ -259,15 +246,11 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse) {
           .map((m) => ({ id: m.id, ownedBy: m.owned_by }))
       : [];
 
-    res.statusCode = 200;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ provider, models }));
+    sendJson(res, 200, { provider, models });
   } catch (error) {
     const answer = thrownErrorAnswer(error, provider, apiKey);
     console.error(`AI SDK models proxy error (${provider}):`, answer.message);
-    res.statusCode = answer.status;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(JSON.stringify({ error: answer.message }));
+    sendJson(res, answer.status, { error: answer.message });
   }
 }
 
