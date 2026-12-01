@@ -16,7 +16,7 @@ How Local LLM UI works: the provider services, the server proxies, the stored da
 
 ## Provider Services (browser)
 
-`src/services/*.ts` list the models of each provider (`getModels()`). `useAllModels.ts` calls them in parallel. The chat does not go through these services: `useChat.ts` posts to the provider's server proxy and reads one SSE format from all of them (`content`, `reasoning`, `toolCall`, `toolResult`, `metadata`, `error`).
+`src/services/*.ts` list the models of each provider (`getModels()`). `useAllModels.ts` calls them in parallel. The chat does not go through these services: `useChat.ts` posts to the provider's server proxy and reads one SSE format from all of them (`content`, `reasoning`, `toolCall`, `toolResult`, `metadata`, `error`). `createSseLineReader` (`src/utils/sseLines.ts`) splits the stream into `data:` lines and parses their JSON. It skips `[DONE]`, other lines, and malformed JSON. The hook keeps the `TextDecoder` and the handling of each event.
 
 | Service | Provider | Models from |
 |---------|----------|-------------|

@@ -63,6 +63,7 @@ import {
   sessionOptionsToSend,
   snapshotValues,
 } from '../utils/sessionOptions';
+import { createSseLineReader } from '../utils/sseLines';
 import { supportsThinkingEffort, thinkingEffortOptions, withoutMax } from '../utils/thinkingEffort';
 import type { ThinkingEffort } from '../utils/thinkingEffort';
 import { toStoredToolCall } from '../utils/toolResults';
@@ -731,212 +732,193 @@ export function useChat({
         };
 
         // Both Bedrock and Mantle now use SSE format: data: {"content": "..."} or data: {"metadata": {...}}
-        let buffer = '';
+        const sseLines = createSseLineReader();
         while (true) {
           const { done, value } = await reader.read();
           if (done) break;
 
-          buffer += decoder.decode(value, { stream: true });
-          const lines = buffer.split('\n');
-          buffer = lines.pop() || '';
+          for (const parsed of sseLines.push(decoder.decode(value, { stream: true }))) {
+            const now = Date.now();
+            if (parsed.reasoning) reasoningMs += now - lastEventAt;
+            lastEventAt = now;
 
-          for (const line of lines) {
-            if (line.startsWith('data: ')) {
-              const data = line.slice(6).trim();
-              if (data === '[DONE]') continue;
+            // Kiro: the session of this reply. A new session has seen none of the chat.
+            if (kiroRequest && isKiroSessionEvent(parsed.session)) {
+              // A new session has no turns. A known one keeps its turn count, and its time
+              // of the last sync, so a later open adds only the turns made elsewhere (K7). A
+              // known one counts its turns on only when the next event shows that the chat
+              // holds every turn: else the reply stores no count and the next open counts
+              // again, so no sync imports a turn twice or out of order (K11).
+              const known = !parsed.session.created && storedKiro?.sessionId === parsed.session.id;
+              kiroSession = {
+                sessionId: parsed.session.id,
+                seenMessages: parsed.session.created ? 0 : kiroRequest.seenMessages,
+                ...(parsed.session.created && { turns: 0 }),
+                ...(known && storedKiro?.updatedAt && { updatedAt: storedKiro.updatedAt }),
+                // The next sessionOptions event gives the session's values
+                ...(storedKiro?.options && { options: storedKiro.options }),
+              };
+              // The database keeps the stored count until the reply ends: when Kiro refuses
+              // the message (another program holds the session), the next open still adds
+              // the terminal turns from it, in Kiro's order (K11)
+              await setKiroSession(currentConversationId, {
+                ...kiroSession,
+                ...(known && storedKiro?.turns !== undefined && { turns: storedKiro.turns }),
+              });
+              // The server sends it right before Kiro gets the message: "Starting Kiro…" is over
+              run.update({ streamStatus: null });
+            }
+            // Kiro: the session's agent and options, after the session event and on each change.
+            // The service keeps the lists for the controls; the chat's record keeps the values.
+            if (kiroRequest && kiroSession && parsed.sessionOptions !== undefined) {
+              kiroOptionEvents += 1;
+              await saveSessionOptionsEvent(
+                parsed.sessionOptions,
+                currentConversationId,
+                kiroSession.sessionId
+              );
+            }
+            // Kiro: its time of the session before this message. The same time as the chat's
+            // last sync: the chat holds every turn, so it counts on (K11). A new object, not the
+            // record: the React Compiler lint counts a passed record as changed.
+            if (
+              kiroSession &&
+              kiroSession.turns === undefined &&
+              storedKiro?.sessionId === kiroSession.sessionId &&
+              isKiroChatInSync(
+                { turns: storedKiro.turns, updatedAt: storedKiro.updatedAt },
+                parseKiroSessionStamp(parsed.sessionUpdatedBefore)
+              )
+            ) {
+              kiroSession = { ...kiroSession, turns: storedKiro.turns };
+            }
+            // Kiro: an event of the turn shows that Kiro took the message (K11)
+            if (kiroSession && !kiroStarted) {
+              kiroStarted = isKiroTurnEvent(parsed) || kiroOptionEvents > 1;
+            }
+            // Kiro: its time of the session after this turn (K11)
+            if (kiroRequest) {
+              kiroUpdatedAt = parseKiroSessionStamp(parsed.sessionUpdatedAt) ?? kiroUpdatedAt;
+            }
+            // Kiro: its short title replaces the automatic one
+            if (kiroRequest && typeof parsed.title === 'string' && parsed.title.trim()) {
+              await setTitleFromKiro(currentConversationId, parsed.title).catch((err: unknown) =>
+                console.error('Failed to save the Kiro title:', err)
+              );
+            }
+            // Progress before the first output; the first output clears it
+            if (typeof parsed.status === 'string') {
+              run.update({ streamStatus: parsed.status || null });
+            } else if (
+              parsed.content ||
+              parsed.reasoning ||
+              parsed.toolCall ||
+              parsed.toolResult ||
+              parsed.permission
+            ) {
+              run.update({ streamStatus: null });
+            }
 
-              let parsed: Record<string, unknown>;
-              try {
-                parsed = JSON.parse(data) as Record<string, unknown>;
-              } catch {
-                // Skip malformed JSON lines only
-                continue;
-              }
+            // Handle explicit error payloads in stream
+            if (parsed.error) {
+              const streamError = extractErrorMessage(parsed.error) || extractErrorMessage(parsed);
+              throw new Error(streamError || 'Stream error');
+            }
 
-              const now = Date.now();
-              if (parsed.reasoning) reasoningMs += now - lastEventAt;
-              lastEventAt = now;
+            // Handle reasoning content (e.g., MiniMax models)
+            if (parsed.reasoning) {
+              fullReasoning += parsed.reasoning as string;
+              showAssistantMessage();
+            }
 
-              // Kiro: the session of this reply. A new session has seen none of the chat.
-              if (kiroRequest && isKiroSessionEvent(parsed.session)) {
-                // A new session has no turns. A known one keeps its turn count, and its time
-                // of the last sync, so a later open adds only the turns made elsewhere (K7). A
-                // known one counts its turns on only when the next event shows that the chat
-                // holds every turn: else the reply stores no count and the next open counts
-                // again, so no sync imports a turn twice or out of order (K11).
-                const known =
-                  !parsed.session.created && storedKiro?.sessionId === parsed.session.id;
-                kiroSession = {
-                  sessionId: parsed.session.id,
-                  seenMessages: parsed.session.created ? 0 : kiroRequest.seenMessages,
-                  ...(parsed.session.created && { turns: 0 }),
-                  ...(known && storedKiro?.updatedAt && { updatedAt: storedKiro.updatedAt }),
-                  // The next sessionOptions event gives the session's values
-                  ...(storedKiro?.options && { options: storedKiro.options }),
-                };
-                // The database keeps the stored count until the reply ends: when Kiro refuses
-                // the message (another program holds the session), the next open still adds
-                // the terminal turns from it, in Kiro's order (K11)
-                await setKiroSession(currentConversationId, {
-                  ...kiroSession,
-                  ...(known && storedKiro?.turns !== undefined && { turns: storedKiro.turns }),
-                });
-                // The server sends it right before Kiro gets the message: "Starting Kiro…" is over
-                run.update({ streamStatus: null });
-              }
-              // Kiro: the session's agent and options, after the session event and on each change.
-              // The service keeps the lists for the controls; the chat's record keeps the values.
-              if (kiroRequest && kiroSession && parsed.sessionOptions !== undefined) {
-                kiroOptionEvents += 1;
-                await saveSessionOptionsEvent(
-                  parsed.sessionOptions,
-                  currentConversationId,
-                  kiroSession.sessionId
+            // Handle tool call
+            if (parsed.toolCall) {
+              const toolCall = parsed.toolCall as {
+                id: string;
+                name: string;
+                args: Record<string, unknown>;
+              };
+              const { id, name, args } = toolCall;
+              // A question can come before its tool call: keep it
+              const asked = toolCalls.get(id)?.approvals;
+              toolCalls.set(id, {
+                toolName: name,
+                args,
+                status: 'pending',
+                ...(asked && { approvals: asked }),
+              });
+              showAssistantMessage();
+            }
+
+            // Kiro: a question about a tool call, and its end
+            const question = kiroRequest
+              ? parseKiroPermissionQuestion(parsed.permission)
+              : undefined;
+            if (question) {
+              const id = questionTarget(question, [...toolCalls.keys()]);
+              const entry = toolCalls.get(id) ?? questionToolCall(question);
+              toolCalls.set(id, {
+                ...entry,
+                approvals: [...(entry.approvals ?? []), openApproval(question)],
+              });
+              openQuestions.set(question.requestId, id);
+              showAssistantMessage();
+              // The sidebar says "Waiting for your answer"; off screen, a toast says it too
+              run.update({ waiting: true });
+              void notifyReply(currentConversationId, 'waiting');
+            }
+            const answer = kiroRequest
+              ? parseKiroPermissionResult(parsed.permissionResult)
+              : undefined;
+            const answered = answer ? openQuestions.get(answer.requestId) : undefined;
+            const entry = answered ? toolCalls.get(answered) : undefined;
+            if (answer && answered && entry) {
+              openQuestions.delete(answer.requestId);
+              toolCalls.set(answered, {
+                ...entry,
+                approvals: entry.approvals?.map((a) =>
+                  a.requestId === answer.requestId && a.state === 'open'
+                    ? endApproval(a, answer)
+                    : a
+                ),
+              });
+              showAssistantMessage();
+              run.update({ waiting: openQuestions.size > 0 });
+            }
+
+            // Handle tool result
+            if (parsed.toolResult) {
+              const toolResult = parsed.toolResult as {
+                id: string;
+                result?: unknown;
+                /** Set when the tool failed: see server/tool-loop.ts toolErrorEvent */
+                error?: string;
+              };
+              const { id, result, error } = toolResult;
+              const existing = toolCalls.get(id);
+              if (existing) {
+                toolCalls.set(
+                  id,
+                  error
+                    ? { ...existing, result: error, status: 'error' }
+                    : { ...existing, result, status: 'complete' }
                 );
-              }
-              // Kiro: its time of the session before this message. The same time as the chat's
-              // last sync: the chat holds every turn, so it counts on (K11). A new object, not the
-              // record: the React Compiler lint counts a passed record as changed.
-              if (
-                kiroSession &&
-                kiroSession.turns === undefined &&
-                storedKiro?.sessionId === kiroSession.sessionId &&
-                isKiroChatInSync(
-                  { turns: storedKiro.turns, updatedAt: storedKiro.updatedAt },
-                  parseKiroSessionStamp(parsed.sessionUpdatedBefore)
-                )
-              ) {
-                kiroSession = { ...kiroSession, turns: storedKiro.turns };
-              }
-              // Kiro: an event of the turn shows that Kiro took the message (K11)
-              if (kiroSession && !kiroStarted) {
-                kiroStarted = isKiroTurnEvent(parsed) || kiroOptionEvents > 1;
-              }
-              // Kiro: its time of the session after this turn (K11)
-              if (kiroRequest) {
-                kiroUpdatedAt = parseKiroSessionStamp(parsed.sessionUpdatedAt) ?? kiroUpdatedAt;
-              }
-              // Kiro: its short title replaces the automatic one
-              if (kiroRequest && typeof parsed.title === 'string' && parsed.title.trim()) {
-                await setTitleFromKiro(currentConversationId, parsed.title).catch((err: unknown) =>
-                  console.error('Failed to save the Kiro title:', err)
-                );
-              }
-              // Progress before the first output; the first output clears it
-              if (typeof parsed.status === 'string') {
-                run.update({ streamStatus: parsed.status || null });
-              } else if (
-                parsed.content ||
-                parsed.reasoning ||
-                parsed.toolCall ||
-                parsed.toolResult ||
-                parsed.permission
-              ) {
-                run.update({ streamStatus: null });
-              }
-
-              // Handle explicit error payloads in stream
-              if (parsed.error) {
-                const streamError =
-                  extractErrorMessage(parsed.error) || extractErrorMessage(parsed);
-                throw new Error(streamError || 'Stream error');
-              }
-
-              // Handle reasoning content (e.g., MiniMax models)
-              if (parsed.reasoning) {
-                fullReasoning += parsed.reasoning as string;
                 showAssistantMessage();
               }
+            }
 
-              // Handle tool call
-              if (parsed.toolCall) {
-                const toolCall = parsed.toolCall as {
-                  id: string;
-                  name: string;
-                  args: Record<string, unknown>;
-                };
-                const { id, name, args } = toolCall;
-                // A question can come before its tool call: keep it
-                const asked = toolCalls.get(id)?.approvals;
-                toolCalls.set(id, {
-                  toolName: name,
-                  args,
-                  status: 'pending',
-                  ...(asked && { approvals: asked }),
-                });
-                showAssistantMessage();
-              }
-
-              // Kiro: a question about a tool call, and its end
-              const question = kiroRequest
-                ? parseKiroPermissionQuestion(parsed.permission)
-                : undefined;
-              if (question) {
-                const id = questionTarget(question, [...toolCalls.keys()]);
-                const entry = toolCalls.get(id) ?? questionToolCall(question);
-                toolCalls.set(id, {
-                  ...entry,
-                  approvals: [...(entry.approvals ?? []), openApproval(question)],
-                });
-                openQuestions.set(question.requestId, id);
-                showAssistantMessage();
-                // The sidebar says "Waiting for your answer"; off screen, a toast says it too
-                run.update({ waiting: true });
-                void notifyReply(currentConversationId, 'waiting');
-              }
-              const answer = kiroRequest
-                ? parseKiroPermissionResult(parsed.permissionResult)
-                : undefined;
-              const answered = answer ? openQuestions.get(answer.requestId) : undefined;
-              const entry = answered ? toolCalls.get(answered) : undefined;
-              if (answer && answered && entry) {
-                openQuestions.delete(answer.requestId);
-                toolCalls.set(answered, {
-                  ...entry,
-                  approvals: entry.approvals?.map((a) =>
-                    a.requestId === answer.requestId && a.state === 'open'
-                      ? endApproval(a, answer)
-                      : a
-                  ),
-                });
-                showAssistantMessage();
-                run.update({ waiting: openQuestions.size > 0 });
-              }
-
-              // Handle tool result
-              if (parsed.toolResult) {
-                const toolResult = parsed.toolResult as {
-                  id: string;
-                  result?: unknown;
-                  /** Set when the tool failed: see server/tool-loop.ts toolErrorEvent */
-                  error?: string;
-                };
-                const { id, result, error } = toolResult;
-                const existing = toolCalls.get(id);
-                if (existing) {
-                  toolCalls.set(
-                    id,
-                    error
-                      ? { ...existing, result: error, status: 'error' }
-                      : { ...existing, result, status: 'complete' }
-                  );
-                  showAssistantMessage();
-                }
-              }
-
-              // Handle regular content
-              if (parsed.content) {
-                fullContent += parsed.content as string;
-                showAssistantMessage();
-              } else if (parsed.metadata) {
-                const metadata = parsed.metadata as { usage?: unknown; latencyMs?: unknown };
-                const usage =
-                  metadata.usage && typeof metadata.usage === 'object'
-                    ? parseMessageUsage({ ...metadata.usage, latencyMs: metadata.latencyMs })
-                    : undefined;
-                // Mantle sends no latency: measure it here
-                if (usage) usageData = { latencyMs: Date.now() - startTime, ...usage };
-              }
+            // Handle regular content
+            if (parsed.content) {
+              fullContent += parsed.content as string;
+              showAssistantMessage();
+            } else if (parsed.metadata) {
+              const metadata = parsed.metadata as { usage?: unknown; latencyMs?: unknown };
+              const usage =
+                metadata.usage && typeof metadata.usage === 'object'
+                  ? parseMessageUsage({ ...metadata.usage, latencyMs: metadata.latencyMs })
+                  : undefined;
+              // Mantle sends no latency: measure it here
+              if (usage) usageData = { latencyMs: Date.now() - startTime, ...usage };
             }
           }
         }
