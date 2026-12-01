@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.2] - 2026-12-01
+
+PR numbers link to GitHub.
+
+Version 1.7.2 is a fix release for Kiro chats. The steps of a Kiro reply now say what they do: a tool load, a skill load, a read with its file name, and an answer that you chose. The server log says which tool and which answer each Kiro question got. The Kiro guide and the security notes say which Kiro calls ask, from a check of kiro-cli 3.8.0.
+
+**Upgrade notes.**
+
+- No action is necessary. Chats, saved prompts, and preferences do not change, and there is no database change.
+- A Kiro step that said **Always allowed** or **Always denied** now says **You chose Always allow** or **You chose Always deny**. Chats from before this version show the new words too ([#247]).
+- The terminal line of each answer to a Kiro question now has the option kind and Kiro's tool name. The security rule SEC-17 changes for this ([#248]).
+
 ### 2026-12
 
 #### Fixed
@@ -606,7 +618,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.1...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.2...HEAD
+[1.7.2]: https://github.com/praveenc/local-llm-ui/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/praveenc/local-llm-ui/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/praveenc/local-llm-ui/compare/v1.6.0...v1.7.0
 [1.6.0]: https://github.com/praveenc/local-llm-ui/compare/v1.5.0...v1.6.0
