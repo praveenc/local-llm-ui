@@ -85,7 +85,7 @@ The rules for the folder:
 
 The app keeps the setting in `~/.local-llm-ui/kiro-settings.json` on the computer that runs `npm run dev`, not in your browser. If you delete the folder later, new Kiro chats show a message and ask you to choose a different folder. If you delete the default folder `~/.local-llm-ui/kiro`, the app makes it again the next time that Kiro CLI starts.
 
-The folder is where Kiro starts. It is not a sandbox: Kiro's tools can reach other files, and reads run without a question (see [Answer Kiro's questions](#answer-kiros-questions)).
+The folder is where Kiro starts. It is not a sandbox: Kiro's tools can reach other files. With kiro-cli 3.8.0, a read of a file in the folder ran without a question, and a read of a file outside the folder asked (see [Answer Kiro's questions](#answer-kiros-questions)).
 
 The folder applies to new chats only. A chat that you already started, and a session that you open from the sidebar, keep the folder of their own Kiro session.
 
@@ -133,7 +133,7 @@ Kiro works as it does in the terminal. Its default agent runs Autopilot, so thes
 - Kiro asks before it writes a file.
 - Kiro asks before it uses an MCP tool or loads a skill. In a check with kiro-cli 3.8.0, Kiro asked also with Autopilot on.
 
-In the same check, a file read did not ask also with Autopilot off. Before the first call of an MCP tool in a session, Kiro loads the tool. This load step did not ask, with Autopilot on or off. The tool call after it asked.
+In the same check, a read of a file in the folder did not ask, also with Autopilot off. A read of a file outside the folder asked, with Autopilot on. Before the first call of an MCP tool in a session, Kiro loads the tool. This load step did not ask, with Autopilot on or off. The tool call after it asked.
 
 When Kiro asks, the step above the answer opens by itself, and the line above the answer says **Waiting for your answer**. If you are in a different chat, a toast tells you that Kiro waits, and **Open** takes you to the question. The question is under the tool line. It says what Kiro wants, for example "Kiro wants to run", and shows the whole command as code. A long command scrolls in its box. If Kiro sends a command that is longer than 2,000 characters, a line under the box says that only the start shows. Under the question are Kiro's own buttons, in Kiro's order. A shell command or a file write shows **Allow**, **Always allow**, **Deny**, and **Always deny**. Click one button to answer. Kiro waits for your answer, and the reply continues after it.
 
