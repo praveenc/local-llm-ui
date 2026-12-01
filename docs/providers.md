@@ -57,7 +57,7 @@ The app uses the standard AWS credential chain. Use one of these methods:
 - The AWS CLI: `aws configure`
 - Environment variables: `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`
 
-The default Region is `us-west-2`. To use a different Region, set `AWS_REGION`. You can also copy `.env.example` to `.env` and set the values there.
+The default Region is `us-west-2`. To use a different Region, set `AWS_REGION` in the shell that runs `npm run dev`, for example `AWS_REGION=us-east-1 npm run dev`. Do not put AWS values in a `.env` file: Vite does not give `.env` values to the dev server, so the app does not see them.
 
 The AWS identity needs these IAM permissions:
 

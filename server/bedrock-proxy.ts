@@ -26,7 +26,7 @@ interface InferenceProfileSummary {
 
 // Initialize clients with credentials from environment
 const clientOptions = {
-  region: process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'us-west-2',
+  region: process.env.AWS_REGION || 'us-west-2',
 };
 
 const bedrockClient = new BedrockClient(clientOptions);

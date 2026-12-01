@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-11
+
+#### Fixed
+
+- The docs now give a way to set the AWS Region that works: set `AWS_REGION` in the shell that runs `npm run dev`. Before, the docs and `.env.example` said to put `AWS_REGION` and AWS keys in a `.env` file, but the dev server never read that file, and Bedrock used `us-west-2` with no message. `.env.example` is gone ([#265])
+
 ## [1.7.2] - 2026-12-01
 
 PR numbers link to GitHub.
@@ -19,7 +25,7 @@ Version 1.7.2 is a fix release for Kiro chats. The steps of a Kiro reply now say
 - A Kiro step that said **Always allowed** or **Always denied** now says **You chose Always allow** or **You chose Always deny**. Chats from before this version show the new words too ([#247]).
 - The terminal line of each answer to a Kiro question now has the option kind and Kiro's tool name. The security rule SEC-17 changes for this ([#248]).
 
-### 2026-12
+### 2026-11
 
 #### Fixed
 
@@ -496,6 +502,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#265]: https://github.com/praveenc/local-llm-ui/pull/265
 [#248]: https://github.com/praveenc/local-llm-ui/pull/248
 [#247]: https://github.com/praveenc/local-llm-ui/pull/247
 [#240]: https://github.com/praveenc/local-llm-ui/pull/240

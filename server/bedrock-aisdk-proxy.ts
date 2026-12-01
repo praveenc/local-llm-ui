@@ -49,7 +49,7 @@ import {
 
 // Initialize Bedrock provider with credential chain
 const bedrock = createAmazonBedrock({
-  region: process.env.AWS_REGION || process.env.VITE_AWS_REGION || 'us-west-2',
+  region: process.env.AWS_REGION || 'us-west-2',
   credentialProvider: fromNodeProviderChain(),
 });
 
