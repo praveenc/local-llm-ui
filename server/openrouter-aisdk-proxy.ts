@@ -13,12 +13,7 @@ import { errorMessageOr, extractErrorMessage } from '../src/utils/errorMessage.t
 import { buildReasoningParams } from '../src/utils/thinkingEffort.ts';
 import { runChatStream } from './chat-stream.ts';
 import { hasPdf, modelMessagesOr400 } from './model-messages.ts';
-import {
-  capErrorText,
-  errorForLog,
-  readChatRequest,
-  sendJsonError,
-} from './security.ts';
+import { capErrorText, errorForLog, readChatRequest, sendJsonError } from './security.ts';
 import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';

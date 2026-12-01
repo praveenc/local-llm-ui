@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.3] - 2026-12-01
+
+PR numbers link to GitHub.
+
+Version 1.7.3 is a fix and clean-up release from an audit of the project. The server logs no longer show the request of a failed model call, and the docs give a way to set the AWS Region that works. The other changes do not change what you see: the chat proxies share one stream module, unused code is gone, and the code is about 1,200 lines shorter, and each pull request now runs a **Check** workflow (lint, Prettier, tests, build) ([#264], [#266], [#267], [#268], [#270]).
+
+**Upgrade notes.**
+
+- No action is necessary. Chats, saved prompts, and preferences do not change, and there is no database change.
+- To use an AWS Region other than `us-west-2`, set `AWS_REGION` in the shell that runs `npm run dev`. A `.env` file has no effect on the server, and the app no longer reads `VITE_AWS_REGION` ([#265]).
+- `npm run test:ui`, `npm run test:coverage`, and `make test-ui` are gone. They needed packages that the project does not install ([#267]).
+
 ### 2026-12
 
 #### Fixed
@@ -508,8 +520,13 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#270]: https://github.com/praveenc/local-llm-ui/pull/270
 [#269]: https://github.com/praveenc/local-llm-ui/pull/269
+[#268]: https://github.com/praveenc/local-llm-ui/pull/268
+[#267]: https://github.com/praveenc/local-llm-ui/pull/267
+[#266]: https://github.com/praveenc/local-llm-ui/pull/266
 [#265]: https://github.com/praveenc/local-llm-ui/pull/265
+[#264]: https://github.com/praveenc/local-llm-ui/pull/264
 [#248]: https://github.com/praveenc/local-llm-ui/pull/248
 [#247]: https://github.com/praveenc/local-llm-ui/pull/247
 [#240]: https://github.com/praveenc/local-llm-ui/pull/240
@@ -632,7 +649,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.2...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.3...HEAD
+[1.7.3]: https://github.com/praveenc/local-llm-ui/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/praveenc/local-llm-ui/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/praveenc/local-llm-ui/compare/v1.7.0...v1.7.1
 [1.7.0]: https://github.com/praveenc/local-llm-ui/compare/v1.6.0...v1.7.0
