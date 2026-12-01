@@ -1,8 +1,6 @@
 import { LMStudioClient } from '@lmstudio/sdk';
 import type { IncomingMessage, ServerResponse } from 'http';
 
-import { setCORSHeaders } from './security.ts';
-
 // LMStudio SDK client - connects via WebSocket to LM Studio
 let client: LMStudioClient | null = null;
 let clientConnectionFailed = false;
@@ -96,15 +94,6 @@ export async function handleLMStudioRequest(
 ): Promise<void> {
   const url = new URL(req.url || '', `http://${req.headers.host}`);
   const pathname = url.pathname;
-
-  // Set CORS headers (SEC-05: restricted to dev server origins)
-  setCORSHeaders(req, res);
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 200;
-    res.end();
-    return;
-  }
 
   try {
     if (pathname === '/api/lmstudio-sdk/models') {

@@ -220,24 +220,9 @@ env: { ...getSafeEnv(), ...config.env }
 
 **Before**: `Access-Control-Allow-Origin: *` on all proxies — any website could make requests.
 
-**After** (`server/security.ts: setCORSHeaders()`):
-```typescript
-const ALLOWED_ORIGINS = new Set([
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
-]);
-```
+**After** (2026-03, `server/security.ts: setCORSHeaders()`): only the dev server origins (`localhost` and `127.0.0.1`, ports 5173 and 5174) got the CORS header. Same-origin requests (no `Origin` header) always worked.
 
-Only recognized dev server origins get the CORS header. Same-origin requests (no `Origin` header) always work.
-
-**Superseded in part by SEC-13**: the guard now rejects every cross-origin request to `/api`, also from the origins in this list, before a proxy can set the header.
-
-**For custom headers** (e.g., Mantle API key):
-```typescript
-setCORSHeaders(req, res, 'Content-Type, X-Mantle-Api-Key, X-Mantle-Region');
-```
+**Replaced by SEC-13** (2026-11): the guard rejects every cross-site request and every cross-site preflight to `/api` before a proxy runs. So the CORS header never got to a browser that needed it. `setCORSHeaders`, `ALLOWED_ORIGINS`, and the `OPTIONS` branches of five proxies are gone (#255). A same-origin `OPTIONS` request now goes to the route like any other method. Do not add CORS headers to a route: the app calls only its own origin.
 
 ### SEC-07: Request Body Size Limits
 
@@ -505,15 +490,13 @@ env: { ...process.env, ...userEnv }
 env: { ...getSafeEnv(), ...userEnv }
 ```
 
-### 2. Never Use CORS Wildcard
+### 2. Never Add CORS Headers
 
 ```typescript
-// ❌ Any website can hit your API
+// ❌ Any website can read your API
 res.setHeader('Access-Control-Allow-Origin', '*');
 
-// ✅ Import and use the shared utility
-import { setCORSHeaders } from './security';
-setCORSHeaders(req, res);
+// ✅ No CORS header. apiGuardPlugin (SEC-13) rejects cross-site requests and preflights
 ```
 
 ### 3. Always Limit Request Body Size
@@ -569,7 +552,6 @@ All shared utilities live in `server/security.ts`:
 |----------|---------|---------|
 | `apiGuardPlugin()` | Vite plugin that rejects cross-site and non-JSON requests to `/api` (SEC-13) | `vite.config.ts`, first plugin, `enforce: 'pre'` |
 | `checkApiRequest(req)` | The rules of the guard; returns `null` or a 403/415 rejection | `createApiGuard()` |
-| `setCORSHeaders(req, res, headers?)` | Restrict CORS to dev server origins | All proxies with CORS |
 | `readBodyWithLimit(req, res, maxSize?)` | Read body with a limit in bytes (default 10MB), returns null + 413 on overflow | All routes that read a body |
 | `limitStreamedBody(req, res, maxSize?)` | Limit a body that a proxy pipes upstream; 413 and destroy over the limit (SEC-07) | `/api/ollama`, `/api/lmstudio` (`PLAIN_PROXY_BODY_LIMIT`, 16 KB), in `vite.config.ts` |
 | `readChatRequest(req, res, options?)` | Body limit, JSON, and the chat field checks; 400/413 JSON and null on a bad body (SEC-22) | All 7 chat proxies |
@@ -653,6 +635,7 @@ Items identified but not yet implemented (long-term):
 | 2026-11-27 | Import of MCP servers from other tools (SEC-24) | 16 in two reviews (a URL query or user info in an argument, also after `--flag=`, reached the scan; `-e` values, header values, and a password with a raw `/`, `?`, or `#` were not masked; `Not now` stored key text; broken entries merged into one row; the scan had the host path of a command and of path arguments; a file that grew during the read; Cancel and an unmounted panel during the read; the "Already added" check missed a `~/` path; the read body counted characters on this base; and 2 nits) | 12 of 16 fixed, 1 documented (the "same server" compare uses masked values), 3 left as nits |
 | 2026-11-28 | Provider choice file and provider gate (SEC-25) | 0 (new route: same-origin guard, 1 KB body, fixed path, no keys in the file) | — |
 | 2026-12-01 | Kiro permission answer log (SEC-17, #244) | 1 (each answer wrote the same line, with no option kind and no tool name; the new kind and name pass a fixed list and a strict pattern) | 1 of 1 |
+| 2026-11-30 | CORS helper after SEC-13 (SEC-05, #255) | 1 (`setCORSHeaders` and the `OPTIONS` branches had no effect, because the guard rejects cross-site requests first; removed) | 1 of 1 |
 
 ---
 
@@ -660,7 +643,7 @@ Items identified but not yet implemented (long-term):
 
 ```
 server/
-├── security.ts             # Shared: same-origin guard, CORS, body limits, chat request checks, error cap, token cap
+├── security.ts             # Shared: same-origin guard, body limits, chat request checks, error cap, token cap
 ├── mcp-manager.ts          # MCP: command shape and argument checks, env allowlist, SSRF, timeout, validation
 ├── mcp-command.ts          # MCP: find the program of a stdio server on PATH (SEC-23)
 ├── mcp-import.ts           # MCP import: the fixed list of other tools' files, scan (no values) and read (selected servers) (SEC-24)

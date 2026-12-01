@@ -6,8 +6,6 @@ import {
 } from '@aws-sdk/client-bedrock';
 import type { IncomingMessage, ServerResponse } from 'http';
 
-import { setCORSHeaders } from './security.ts';
-
 interface InferenceProfileModel {
   modelArn?: string;
   modelName?: string;
@@ -37,15 +35,6 @@ export async function handleBedrockRequest(
 ): Promise<void> {
   const url = new URL(req.url || '', `http://${req.headers.host}`);
   const pathname = url.pathname;
-
-  // Set CORS headers (SEC-05: restricted to dev server origins)
-  setCORSHeaders(req, res);
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 200;
-    res.end();
-    return;
-  }
 
   try {
     if (pathname === '/api/bedrock/models') {

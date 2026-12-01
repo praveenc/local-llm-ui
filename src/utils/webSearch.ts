@@ -46,12 +46,6 @@ export const WEB_SEARCH_KEY_HEADERS: Record<WebSearchProvider, string> = {
 /** Comma-separated providers, in the order the server tries them */
 export const WEB_SEARCH_ORDER_HEADER = 'X-Web-Search-Order';
 
-/** Request headers that carry web search settings, for CORS allow lists */
-export const WEB_SEARCH_HEADER_NAMES = [
-  ...WEB_SEARCH_PROVIDERS.map((p) => WEB_SEARCH_KEY_HEADERS[p]),
-  WEB_SEARCH_ORDER_HEADER,
-].join(', ');
-
 export const isWebSearchProvider = (value: unknown): value is WebSearchProvider =>
   typeof value === 'string' && (WEB_SEARCH_PROVIDERS as readonly string[]).includes(value);
 

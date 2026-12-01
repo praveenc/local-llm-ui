@@ -1,7 +1,6 @@
 /**
  * Shared security utilities for server proxies.
  *
- * SEC-05: CORS origin restriction
  * SEC-07: Request body size limits
  * SEC-09: maxOutputTokens cap
  * SEC-13: Same-origin guard for every /api route
@@ -20,40 +19,11 @@ import {
   messageLimitReason,
 } from '../src/utils/attachments.ts';
 
-// ─── SEC-05: CORS ────────────────────────────────────────────────────────────
-
-const ALLOWED_ORIGINS = new Set([
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
-]);
-
-/**
- * Set CORS headers restricted to known dev server origins.
- * Falls back to blocking if the origin isn't recognized.
- */
-export function setCORSHeaders(
-  req: IncomingMessage,
-  res: ServerResponse,
-  allowedHeaders = 'Content-Type'
-): void {
-  const origin = req.headers.origin ?? '';
-  if (ALLOWED_ORIGINS.has(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-  } else {
-    // No CORS header = browser blocks the request
-    // Still allow same-origin requests (no Origin header)
-  }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', allowedHeaders);
-}
-
 // ─── SEC-13: Same-origin guard ───────────────────────────────────────────────
 //
-// The CORS headers above only stop a page on another site from reading a response. They do not
-// stop the request: a cross-site form post or a no-cors fetch with a text/plain body reaches the
-// proxy, which parses it as JSON. That started a chat with the host's AWS credentials or API keys,
+// The CORS headers of SEC-05 (now removed) only stopped a page on another site from reading a
+// response. They did not stop the request: a cross-site form post or a no-cors fetch with a
+// text/plain body reaches the proxy, which parses it as JSON. That started a chat with the host's AWS credentials or API keys,
 // and through /api/bedrock-aisdk/mcp-status it could start any program on the host as an MCP
 // server (a name on PATH or a full path), for example `npx -y <package>`. This guard rejects
 // those requests before any proxy sees them.

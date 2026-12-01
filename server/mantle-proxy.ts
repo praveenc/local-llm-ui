@@ -15,7 +15,6 @@ import {
   endStreamWithError,
   isAbortAfterClientLeft,
   readChatRequest,
-  setCORSHeaders,
   startEventStream,
 } from './security.ts';
 import { openAIUsage } from './usage.ts';
@@ -52,15 +51,6 @@ export async function handleMantleRequest(
 ): Promise<void> {
   const url = new URL(req.url || '', `http://${req.headers.host}`);
   const pathname = url.pathname;
-
-  // Set CORS headers (SEC-05: restricted to dev server origins)
-  setCORSHeaders(req, res, 'Content-Type, X-Mantle-Api-Key, X-Mantle-Region');
-
-  if (req.method === 'OPTIONS') {
-    res.statusCode = 200;
-    res.end();
-    return;
-  }
 
   // Extract API key and region from headers
   const apiKey = req.headers['x-mantle-api-key'] as string | undefined;
