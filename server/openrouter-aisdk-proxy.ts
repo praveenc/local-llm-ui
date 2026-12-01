@@ -13,7 +13,6 @@ import type { Connect } from 'vite';
 
 import { errorMessageOr, extractErrorMessage } from '../src/utils/errorMessage.ts';
 import { buildReasoningParams } from '../src/utils/thinkingEffort.ts';
-import { WEB_SEARCH_HEADER_NAMES } from '../src/utils/webSearch.ts';
 import { getMCPTools } from './mcp-manager.ts';
 import { hasPdf, modelMessagesOr400 } from './model-messages.ts';
 import {
@@ -24,7 +23,6 @@ import {
   isAbortAfterClientLeft,
   readChatRequest,
   sendJsonError,
-  setCORSHeaders,
   startEventStream,
 } from './security.ts';
 import { noAnswerNotice, toolErrorEvent, toolLoopOptions } from './tool-loop.ts';
@@ -286,14 +284,6 @@ export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
 
     if (!pathname.startsWith('/api/openrouter/')) {
       return next();
-    }
-
-    setCORSHeaders(req, res, `Content-Type, X-Api-Key, ${WEB_SEARCH_HEADER_NAMES}`);
-
-    if (req.method === 'OPTIONS') {
-      res.statusCode = 200;
-      res.end();
-      return;
     }
 
     if (req.method === 'GET' && pathname === '/api/openrouter/models') {

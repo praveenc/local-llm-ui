@@ -10,7 +10,6 @@
  * is on. The plugin runs after `apiGuardPlugin` (same-origin guard, SEC-13) and before every
  * provider proxy and `server.proxy`. The browser never sends a path.
  */
-import type { ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 
 import type { Provider } from '../src/db/types.ts';
@@ -21,7 +20,7 @@ import {
 } from '../src/utils/providerSelection.ts';
 import { getProviderSettings } from './provider-settings.ts';
 import type { ProviderSettings } from './provider-settings.ts';
-import { readBodyWithLimit } from './security.ts';
+import { readBodyWithLimit, sendJson } from './security.ts';
 
 /**
  * Route prefix → provider. A prefix matches the path itself or the path plus `/…`, so
@@ -62,19 +61,6 @@ export function routeProvider(pathname: string, search: URLSearchParams): RouteP
     return isProvider(value) ? { kind: 'provider', provider: value } : { kind: 'unknown' };
   }
   return { kind: 'none' };
-}
-
-function sendJson(
-  res: ServerResponse,
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {}
-): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
-  res.end(JSON.stringify(body));
 }
 
 export function createProvidersProxy(

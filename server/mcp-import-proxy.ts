@@ -16,23 +16,10 @@ import type { Connect } from 'vite';
 import { MAX_READ_KEYS, MAX_READ_KEY_LENGTH } from '../src/utils/mcpImport.ts';
 import { createMCPImporter } from './mcp-import.ts';
 import type { MCPImporter, MCPImporterOptions } from './mcp-import.ts';
-import { readBodyWithLimit } from './security.ts';
+import { readBodyWithLimit, sendJson } from './security.ts';
 
 export const MCP_IMPORT_SCAN_BODY_LIMIT = 1024;
 export const MCP_IMPORT_READ_BODY_LIMIT = 16 * 1024;
-
-function sendJson(
-  res: ServerResponse,
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {}
-): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
-  res.end(JSON.stringify(body));
-}
 
 /** The keys of a read body, or an error text */
 export function parseReadRequest(json: unknown): { keys: string[] } | { error: string } {

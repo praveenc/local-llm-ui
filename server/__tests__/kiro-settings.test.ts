@@ -26,12 +26,11 @@ import type { KiroEnvironment } from '../kiro/binary.ts';
 import {
   KIRO_FOLDER_UNAVAILABLE,
   KiroFolderError,
-  KiroPrivateDirError,
   createKiroSettings,
-  ensurePrivateDir,
   getKiroSettings,
   kiroSettingsFor,
 } from '../kiro/settings.ts';
+import { PrivateDirError, ensurePrivateDir } from '../private-files.ts';
 import { createApiGuard } from '../security.ts';
 
 const SIGNED_IN: KiroStatus = {
@@ -418,8 +417,8 @@ describe('ensurePrivateDir', () => {
   });
 
   it('exports a typed error for a folder of another owner', () => {
-    expect(new KiroPrivateDirError('not-owned').reason).toBe('not-owned');
-    expect(new KiroPrivateDirError('not-folder').message).toBe('is not a folder');
+    expect(new PrivateDirError('not-owned').reason).toBe('not-owned');
+    expect(new PrivateDirError('not-folder').message).toBe('is not a folder');
   });
 
   it('gives the plain save error when ~/.local-llm-ui sits under a file', async () => {

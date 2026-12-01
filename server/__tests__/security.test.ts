@@ -3,7 +3,7 @@ import { type IncomingMessage, type Server, createServer, request } from 'http';
 import type { AddressInfo } from 'net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { endStreamWithError, limitStreamedBody } from '../security';
+import { endStreamWithError, limitStreamedBody, sendJson } from '../security';
 
 /** Run a handler in a real HTTP server and return the response */
 async function serve(handler: Parameters<typeof createServer>[1]) {
@@ -12,11 +12,28 @@ async function serve(handler: Parameters<typeof createServer>[1]) {
   const { port } = server.address() as AddressInfo;
   try {
     const response = await fetch(`http://127.0.0.1:${port}/`);
-    return { status: response.status, body: await response.text() };
+    return { status: response.status, headers: response.headers, body: await response.text() };
   } finally {
     server.close();
   }
 }
+
+describe('sendJson', () => {
+  it('sends the status, JSON, no-store, and the extra headers, and returns the size', async () => {
+    let bytes: number | undefined;
+    const { status, headers, body } = await serve((_req, res) => {
+      bytes = sendJson(res, 405, { error: 'Method not allowed', name: 'é' }, { Allow: 'POST' });
+    });
+    expect(status).toBe(405);
+    expect(headers.get('content-type')).toBe('application/json');
+    expect(headers.get('cache-control')).toBe('no-store');
+    expect(headers.get('allow')).toBe('POST');
+    expect(JSON.parse(body)).toEqual({ error: 'Method not allowed', name: 'é' });
+    // é is 2 bytes in UTF-8
+    expect(bytes).toBe(body.length + 1);
+    expect(headers.get('content-length')).toBe(String(bytes));
+  });
+});
 
 describe('endStreamWithError', () => {
   it('writes the error as an SSE event when the stream has started', async () => {

@@ -1,7 +1,6 @@
 /**
  * Shared security utilities for server proxies.
  *
- * SEC-05: CORS origin restriction
  * SEC-07: Request body size limits
  * SEC-09: maxOutputTokens cap
  * SEC-13: Same-origin guard for every /api route
@@ -19,41 +18,13 @@ import {
   kindOfFormat,
   messageLimitReason,
 } from '../src/utils/attachments.ts';
-
-// ─── SEC-05: CORS ────────────────────────────────────────────────────────────
-
-const ALLOWED_ORIGINS = new Set([
-  'http://localhost:5173',
-  'http://localhost:5174',
-  'http://127.0.0.1:5173',
-  'http://127.0.0.1:5174',
-]);
-
-/**
- * Set CORS headers restricted to known dev server origins.
- * Falls back to blocking if the origin isn't recognized.
- */
-export function setCORSHeaders(
-  req: IncomingMessage,
-  res: ServerResponse,
-  allowedHeaders = 'Content-Type'
-): void {
-  const origin = req.headers.origin ?? '';
-  if (ALLOWED_ORIGINS.has(origin)) {
-    res.setHeader('Access-Control-Allow-Origin', origin);
-  } else {
-    // No CORS header = browser blocks the request
-    // Still allow same-origin requests (no Origin header)
-  }
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', allowedHeaders);
-}
+import { isRecord } from '../src/utils/isRecord.ts';
 
 // ─── SEC-13: Same-origin guard ───────────────────────────────────────────────
 //
-// The CORS headers above only stop a page on another site from reading a response. They do not
-// stop the request: a cross-site form post or a no-cors fetch with a text/plain body reaches the
-// proxy, which parses it as JSON. That started a chat with the host's AWS credentials or API keys,
+// The CORS headers of SEC-05 (now removed) only stopped a page on another site from reading a
+// response. They did not stop the request: a cross-site form post or a no-cors fetch with a
+// text/plain body reaches the proxy, which parses it as JSON. That started a chat with the host's AWS credentials or API keys,
 // and through /api/bedrock-aisdk/mcp-status it could start any program on the host as an MCP
 // server (a name on PATH or a full path), for example `npx -y <package>`. This guard rejects
 // those requests before any proxy sees them.
@@ -351,6 +322,27 @@ export function sendJsonError(res: ServerResponse, status: number, message: stri
   res.end(JSON.stringify({ error: capErrorText(message) }));
 }
 
+/**
+ * Send a JSON reply with a status. The reply is never cached. Extra headers (for example `Allow`)
+ * are set after the default ones. Returns the size of the body in bytes, for a log line.
+ */
+export function sendJson(
+  res: ServerResponse,
+  status: number,
+  body: unknown,
+  headers: Record<string, string> = {}
+): number {
+  const text = JSON.stringify(body);
+  const bytes = Buffer.byteLength(text, 'utf8');
+  res.statusCode = status;
+  res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
+  res.setHeader('Content-Length', bytes);
+  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
+  res.end(text);
+  return bytes;
+}
+
 export interface ChatRequestFile {
   name: string;
   format: string;
@@ -387,10 +379,6 @@ export interface ReadChatRequestOptions {
 }
 
 const MODEL_ID_MAX = 256;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 function hasControlCharacter(text: string): boolean {
   for (let i = 0; i < text.length; i++) {

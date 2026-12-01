@@ -7,6 +7,7 @@
  * The list and the transcript come from Kiro (`session/list`, `session/load` with replay). The
  * app does not read Kiro's files for them.
  */
+import { isRecord } from './isRecord.ts';
 import { KIRO_SESSION_ID } from './kiroChat.ts';
 import { parseSessionOptionsSnapshot } from './sessionOptions.ts';
 import type { SessionOptionsSnapshot } from './sessionOptions.ts';
@@ -143,9 +144,6 @@ export interface KiroSessionSync {
 // --- parsing ---
 
 type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** The longest date text that the app keeps from Kiro */
 const ISO_MAX_CHARS = 40;

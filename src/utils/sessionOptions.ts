@@ -5,6 +5,7 @@
  * picks back as `sessionOptions` in the chat request. Shared by the browser and the server, so
  * no DOM or Node imports. The names, descriptions, and values are the agent's own (D15).
  */
+import { isRecord } from './isRecord.ts';
 
 /** The most entries that a chat request's `sessionOptions` may have; the rest are dropped */
 export const MAX_SESSION_OPTION_ENTRIES = 20;
@@ -57,9 +58,6 @@ export interface SessionOptionsSnapshot {
 
 /** What a conversation stores: option id → current value (mode included). Values only. */
 export type SessionOptionValues = Record<string, string>;
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  !!value && typeof value === 'object' && !Array.isArray(value);
 
 /** Keys that must never become own properties of a plain object built from a request */
 const UNSAFE_KEYS = new Set(['__proto__', 'constructor', 'prototype']);

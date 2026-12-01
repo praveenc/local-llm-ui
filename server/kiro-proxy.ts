@@ -62,7 +62,7 @@ import type { KiroSettings } from './kiro/settings.ts';
 import { createKiroStatusReader } from './kiro/status.ts';
 import { createKiroUsage } from './kiro/usage.ts';
 import type { KiroUsageReader } from './kiro/usage.ts';
-import { readBodyWithLimit } from './security.ts';
+import { readBodyWithLimit, sendJson } from './security.ts';
 
 interface KiroStatusSource {
   read(refresh?: boolean): Promise<KiroStatus>;
@@ -105,19 +105,6 @@ const LOGOUT_BODY_LIMIT = 1024;
 const HEARTBEAT_MS = 15_000;
 
 type Res = Parameters<Connect.NextHandleFunction>[1];
-
-function sendJson(
-  res: Res,
-  status: number,
-  body: unknown,
-  headers: Record<string, string> = {}
-): void {
-  res.statusCode = status;
-  res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Cache-Control', 'no-store');
-  for (const [name, value] of Object.entries(headers)) res.setHeader(name, value);
-  res.end(JSON.stringify(body));
-}
 
 export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
   // Created on the first request, so importing this file does not read the home folder

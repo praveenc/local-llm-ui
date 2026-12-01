@@ -22,7 +22,7 @@ import {
   parseProvidersFile,
 } from '../src/utils/providerSelection.ts';
 import type { ProviderSelection } from '../src/utils/providerSelection.ts';
-import { ensurePrivateDir } from './kiro/settings.ts';
+import { ensurePrivateDir, errorCode } from './private-files.ts';
 
 const SETTINGS_FOLDER = '.local-llm-ui';
 const SETTINGS_FILE = 'providers.json';
@@ -43,9 +43,6 @@ const NOT_SET_UP: ProviderSelection = { configured: false, enabled: [...ALL_PROV
 
 /** Read errors that stay until someone fixes the file */
 const PERSISTENT_ERROR_CODES = new Set(['EACCES', 'EPERM']);
-
-const errorCode = (error: unknown) =>
-  error && typeof error === 'object' && 'code' in error ? String(error.code) : undefined;
 
 export function createProviderSettings(options: ProviderSettingsOptions): ProviderSettings {
   const uid = () => options.uid ?? process.getuid?.();

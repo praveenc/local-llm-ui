@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  WEB_SEARCH_HEADER_NAMES,
   buildWebSearchHeaders,
   getPrimaryWebSearchProvider,
   getWebSearchOrder,
@@ -68,12 +67,6 @@ describe('buildWebSearchHeaders', () => {
         webSearchFallback: false,
       })
     ).toEqual({ 'X-Web-Search-Order': 'brave', 'X-Brave-Api-Key': 'b' });
-  });
-
-  it('lists every header for CORS', () => {
-    expect(WEB_SEARCH_HEADER_NAMES).toBe(
-      'X-Brave-Api-Key, X-Exa-Api-Key, X-Tavily-Api-Key, X-Web-Search-Order'
-    );
   });
 });
 
