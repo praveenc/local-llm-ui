@@ -6,32 +6,20 @@
  * Supports web search (Brave Search, Exa, or Tavily), MCP tools, reasoning deltas, and SSE streaming.
  */
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
-import { streamText } from 'ai';
-import type { ToolSet } from 'ai';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 
 import { errorMessageOr, extractErrorMessage } from '../src/utils/errorMessage.ts';
 import { buildReasoningParams } from '../src/utils/thinkingEffort.ts';
-import { getMCPTools } from './mcp-manager.ts';
+import { runChatStream } from './chat-stream.ts';
 import { hasPdf, modelMessagesOr400 } from './model-messages.ts';
 import {
-  abortOnClose,
   capErrorText,
-  capMaxTokens,
-  endStreamWithError,
-  isAbortAfterClientLeft,
+  errorForLog,
   readChatRequest,
   sendJsonError,
-  startEventStream,
 } from './security.ts';
-import { noAnswerNotice, toolErrorEvent, toolLoopOptions } from './tool-loop.ts';
-import { usageEvent } from './usage.ts';
-import {
-  WEB_SEARCH_KEY_REQUIRED_ERROR,
-  createWebSearchTool,
-  getWebSearchProviders,
-} from './web-search.ts';
+import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
 
@@ -267,7 +255,7 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse): P
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ provider: 'openrouter', models }));
   } catch (error) {
-    console.error('OpenRouter models proxy error:', error);
+    console.error('OpenRouter models proxy error:', errorForLog(error));
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
     res.end(
@@ -321,119 +309,25 @@ export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
       return;
     }
 
-    let mcpCleanup: (() => Promise<void>) | undefined;
-    try {
-      const openrouter = createOpenAICompatible({
-        name: 'openrouter',
-        baseURL: OPENROUTER_BASE_URL,
-        apiKey,
-        includeUsage: true,
-      });
-      const startTime = Date.now();
-
-      let mcpTools: Record<string, unknown> = {};
-      if (request.mcpServers && request.mcpServers.length > 0) {
-        const mcp = await getMCPTools(request.mcpServers);
-        mcpTools = mcp.tools;
-        mcpCleanup = mcp.cleanup;
-      }
-
-      const allTools: ToolSet = { ...mcpTools } as ToolSet;
-      if (request.enableWebSearch && webSearchProviders.length > 0) {
-        allTools.webSearch = createWebSearchTool(webSearchProviders);
-      }
-      const tools = Object.keys(allTools).length > 0 ? allTools : undefined;
-
-      // Cancel streamText when the browser closes the connection
-      const abortSignal = abortOnClose(res);
-
-      // A PDF for a model that cannot read files: the free parser, never the paid default
-      const providerOptions = hasPdf(request.messages)
-        ? await pdfProviderOptions(request.model, apiKey)
-        : undefined;
-
-      const result = await streamText({
-        model: openrouter(request.model),
-        ...(providerOptions && { providerOptions }),
-        // AI SDK 7 rejects system messages in `messages` by default; the local user owns the whole prompt
-        allowSystemInMessages: true,
-        messages,
-        maxOutputTokens: capMaxTokens(request.max_tokens),
-        tools,
-        abortSignal,
+    await runChatStream(res, request, messages, webSearchProviders, {
+      logPrefix: 'OpenRouter AI SDK Proxy error:',
+      call: async () => ({
+        model: createOpenAICompatible({
+          name: 'openrouter',
+          baseURL: OPENROUTER_BASE_URL,
+          apiKey,
+          includeUsage: true,
+        })(request.model),
+        // A PDF for a model that cannot read files: the free parser, never the paid default
+        ...(hasPdf(request.messages) && {
+          providerOptions: await pdfProviderOptions(request.model, apiKey),
+        }),
         // Sent to OpenRouter as reasoning_effort, only for models that accept it
         ...buildReasoningParams('openrouter', request.model, request.thinkingEffort),
-        // Tool loop that always ends with an answer (see tool-loop.ts)
-        ...toolLoopOptions(tools, { maxSteps: request.maxToolSteps }),
-      });
-
-      startEventStream(res);
-
-      for await (const part of result.stream) {
-        if (part.type === 'text-delta') {
-          res.write(`data: ${JSON.stringify({ content: part.text })}\n\n`);
-        } else if (part.type === 'reasoning-delta') {
-          res.write(`data: ${JSON.stringify({ reasoning: part.text })}\n\n`);
-        } else if (part.type === 'tool-call') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolCall: {
-                id: part.toolCallId,
-                name: part.toolName,
-                args: 'input' in part ? part.input : {},
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'tool-error') {
-          res.write(toolErrorEvent(part));
-        } else if (part.type === 'tool-result') {
-          res.write(
-            `data: ${JSON.stringify({
-              toolResult: {
-                id: part.toolCallId,
-                name: part.toolName,
-                result: 'output' in part ? part.output : part,
-              },
-            })}\n\n`
-          );
-        } else if (part.type === 'error') {
-          res.write(
-            `data: ${JSON.stringify({
-              error: capErrorText(getSafeErrorMessage(part.error, 'OpenRouter streaming error')),
-            })}\n\n`
-          );
-        }
-      }
-
-      // Explain a reply that ends with no answer text
-      const notice = await noAnswerNotice(result);
-      if (notice) res.write(`data: ${JSON.stringify({ content: notice })}\n\n`);
-
-      // Usage of each model call and of the reply; none when the stream failed
-      const usage = await usageEvent(result, startTime);
-      if (usage) res.write(usage);
-
-      res.write('data: [DONE]\n\n');
-      res.end();
-
-      if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
-      }
-    } catch (error) {
-      if (mcpCleanup) {
-        mcpCleanup().catch((err: unknown) => console.warn('[MCP] Cleanup error:', err));
-      }
-
-      // The browser left and the call stopped: not a proxy error, and no one to answer
-      if (isAbortAfterClientLeft(error, res)) return;
-      console.error('OpenRouter AI SDK Proxy error:', error);
-
-      const errorMessage = getSafeErrorMessage(error, 'OpenRouter request failed');
-
-      // The stream has started: report the error as an SSE event, so the chat shows it
-      if (endStreamWithError(res, errorMessage)) return;
-
-      sendJsonError(res, 500, errorMessage);
-    }
+      }),
+      errorMessage: (error) => getSafeErrorMessage(error, 'OpenRouter request failed'),
+      streamError: (error) =>
+        capErrorText(getSafeErrorMessage(error, 'OpenRouter streaming error')),
+    });
   };
 }

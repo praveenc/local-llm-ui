@@ -142,7 +142,7 @@ describe('Groq and Cerebras chat proxy after the browser left', () => {
         { ...body(), mcpServers: [MCP_SERVER] },
         KEY
       );
-      expect(log).toHaveBeenCalledWith('AI SDK Proxy error (groq):', expect.any(Error));
+      expect(log).toHaveBeenCalledWith('AI SDK Proxy error (groq):', 'Error: spawn npx ENOENT');
     } finally {
       log.mockRestore();
       mcpSpy.mockClear();

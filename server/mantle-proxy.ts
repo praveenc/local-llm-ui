@@ -13,6 +13,7 @@ import {
   capErrorText,
   capMaxTokens,
   endStreamWithError,
+  errorForLog,
   isAbortAfterClientLeft,
   readChatRequest,
   startEventStream,
@@ -96,7 +97,7 @@ export async function handleMantleRequest(
   } catch (error) {
     // The browser left and the upstream call stopped: nothing to report
     if (isAbortAfterClientLeft(error, res)) return;
-    console.error('Mantle proxy error:', error);
+    console.error('Mantle proxy error:', errorForLog(error));
     const err = error as Error;
 
     // The chat stream has started, so the status and headers are sent

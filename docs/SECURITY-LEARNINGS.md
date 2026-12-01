@@ -537,10 +537,12 @@ res.end(JSON.stringify({ error: err.message, errorDetail: err.stack }));
 
 // ✅ Sanitized and capped
 sendJsonError(res, 500, 'Internal server error'); // JSON, at most 500 characters
-console.error('Full error (server-side only):', err); // log server-side
+console.error('Proxy error:', errorForLog(err)); // the reason only, never the object
 ```
 
 Every error text that a proxy sends to the browser is at most 500 characters (`MAX_ERROR_LENGTH`, `capErrorText()`): the SSE `error` event (`endStreamWithError`, `streamErrorMessage` in the tool loop, and the stream-part writes), the JSON `error` before a stream starts (`sendJsonError`), and `errorDetail` (Bedrock, Mantle). The cut never leaves half of a surrogate pair. Do not echo a request value (a header, a provider name) in an error.
+
+A log line gives the reason of an error: `errorForLog(error)` returns the name, the message, and the status code, cut to 300 characters, with no control characters. Do not pass the error object to `console.error`. An AI SDK `APICallError` holds the request to the provider in `requestBodyValues`, and the log then shows the system prompt (#260).
 
 ---
 
@@ -560,6 +562,7 @@ All shared utilities live in `server/security.ts`:
 | `sendJsonError(res, status, message)` | JSON error, text capped at 500 characters | Chat proxies, body limits |
 | `sendJson(res, status, body, headers?)` | JSON reply with `Cache-Control: no-store` and `Content-Length`; returns the size in bytes | Kiro, MCP import, provider choice, and the Groq/Cerebras/Anthropic model list routes |
 | `capErrorText(text)` | Cut an error text to 500 characters | Every error text sent to the browser |
+| `errorForLog(error)` | The name, message, and status code of an error for a log line, not the object | Every proxy log of an error |
 | `isAbortError(error)`, `isAbortAfterClientLeft(error, res)` | Tell an abort after the browser left from a real error (no log, no reply) | Chat proxy catches |
 | `capMaxTokens(requested?)` | Cap maxOutputTokens at 32,768, default 2,048 | All proxies with token params |
 
@@ -635,6 +638,7 @@ Items identified but not yet implemented (long-term):
 | 2026-11-27 | MCP command allowlist removed (SEC-23) | 3 (the check lowercased the command and the spawn did not; the command was not trimmed for the spawn; argument and URL errors showed their values) | 3 of 3 |
 | 2026-11-27 | Import of MCP servers from other tools (SEC-24) | 16 in two reviews (a URL query or user info in an argument, also after `--flag=`, reached the scan; `-e` values, header values, and a password with a raw `/`, `?`, or `#` were not masked; `Not now` stored key text; broken entries merged into one row; the scan had the host path of a command and of path arguments; a file that grew during the read; Cancel and an unmounted panel during the read; the "Already added" check missed a `~/` path; the read body counted characters on this base; and 2 nits) | 12 of 16 fixed, 1 documented (the "same server" compare uses masked values), 3 left as nits |
 | 2026-11-28 | Provider choice file and provider gate (SEC-25) | 0 (new route: same-origin guard, 1 KB body, fixed path, no keys in the file) | — |
+| 2026-11-30 | Proxy error logs (#260) | 1 (the chat proxies logged the whole error object, so an `APICallError` showed the request body with the system prompt) | 1 of 1 |
 | 2026-12-01 | Kiro permission answer log (SEC-17, #244) | 1 (each answer wrote the same line, with no option kind and no tool name; the new kind and name pass a fixed list and a strict pattern) | 1 of 1 |
 | 2026-11-30 | CORS helper after SEC-13 (SEC-05, #255) | 1 (`setCORSHeaders` and the `OPTIONS` branches had no effect, because the guard rejects cross-site requests first; removed) | 1 of 1 |
 

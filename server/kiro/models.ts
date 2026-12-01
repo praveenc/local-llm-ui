@@ -16,6 +16,7 @@ import { parseKiroModels } from '../../src/utils/kiroModels.ts';
 import type { KiroModel } from '../../src/utils/kiroModels.ts';
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import type { SessionOptionsSnapshot } from '../../src/utils/sessionOptions.ts';
+import { errorForLog } from '../security.ts';
 import { KiroSignedOutError } from './agent.ts';
 import type { KiroAgent } from './agent.ts';
 import { kiroSessionOptions } from './chat-options.ts';
@@ -84,10 +85,7 @@ export function createKiroModelList(options: KiroModelListOptions): KiroModelLis
       try {
         await agent.deleteSession(sessionId);
       } catch (error) {
-        console.warn(
-          '[kiro] could not delete the model-list session:',
-          error instanceof Error ? error.message : error
-        );
+        console.warn('[kiro] could not delete the model-list session:', errorForLog(error));
       }
     }
   }
