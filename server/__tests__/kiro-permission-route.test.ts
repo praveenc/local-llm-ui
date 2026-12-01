@@ -108,7 +108,7 @@ describe('POST /api/kiro/permission log (#244)', () => {
     expect(lines()).toHaveLength(1);
   });
 
-  it('says tool for an id with no prefix (read, MCP, skill load)', async () => {
+  it('says tool for an id with no prefix and no Kiro tool id', async () => {
     const { registry, url } = await setup();
     const asked = ask(registry, PLAIN_ID);
     expect((await post(url, { requestId: ID, optionId: 'accept' })).status).toBe(200);
