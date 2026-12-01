@@ -77,11 +77,6 @@ export function parseKiroWhoami(output: string): KiroAccount | null | undefined 
   return account;
 }
 
-/** True when Kiro can be used: kiro-cli 3 is installed and signed in */
-export function isKiroReady(status: KiroStatus | undefined): boolean {
-  return status?.state === 'signed-in';
-}
-
 export function kiroAccountLabel(type: KiroAccountType): string {
   switch (type) {
     case 'builder-id':

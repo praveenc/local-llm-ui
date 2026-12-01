@@ -1,4 +1,4 @@
-.PHONY: dev build lint lint-fix format test test-run test-ui check fix clean help
+.PHONY: dev build lint lint-fix format test test-run check fix clean help
 
 # Fail a pipeline when any command in it fails (so `npm ... | tail` keeps npm's exit code)
 # (SHELL with flags, since macOS GNU Make 3.81 has no .SHELLFLAGS)
@@ -54,9 +54,6 @@ test-run:
 test:
 	npm run test
 
-test-ui:
-	npm run test:ui
-
 # Combined commands with proper error handling
 check:
 	@echo "→ Linting..."; \
@@ -89,7 +86,6 @@ help:
 	@echo "  format    Run Prettier"
 	@echo "  test      Run tests (watch mode)"
 	@echo "  test-run  Run tests once"
-	@echo "  test-ui   Run tests with UI"
 	@echo "  check     Run lint + tests"
 	@echo "  fix       Run format + lint-fix"
 	@echo "  clean     Remove build artifacts"

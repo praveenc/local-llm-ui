@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  isKiroReady,
   isSupportedKiroVersion,
   kiroAccountLabel,
   kiroDefaultProviderError,
@@ -66,22 +65,6 @@ describe('parseKiroWhoami', () => {
       expect(parseKiroWhoami(output)).toBeUndefined();
     }
   );
-});
-
-describe('isKiroReady', () => {
-  it('is true only when signed in', () => {
-    expect(
-      isKiroReady({
-        state: 'signed-in',
-        path: '~/.local/bin/kiro-cli',
-        version: '3.5.0',
-        account: { type: 'api-key' },
-      })
-    ).toBe(true);
-    expect(isKiroReady({ state: 'signed-out', path: 'k', version: '3.5.0' })).toBe(false);
-    expect(isKiroReady({ state: 'not-installed' })).toBe(false);
-    expect(isKiroReady(undefined)).toBe(false);
-  });
 });
 
 describe('kiroAccountLabel', () => {

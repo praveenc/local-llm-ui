@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { getMediaTypeFromFormat, lookupFormat, lookupMediaType } from '../mediaTypes';
+import { getMediaTypeFromFormat, lookupMediaType } from '../mediaTypes';
 
 describe('mediaTypes', () => {
   it('maps a format to its media type in both letter cases', () => {
@@ -14,11 +14,5 @@ describe('mediaTypes', () => {
 
   it('falls back to a binary media type', () => {
     expect(getMediaTypeFromFormat('exe')).toBe('application/octet-stream');
-  });
-
-  it('maps a media type back to one format', () => {
-    expect(lookupFormat('image/jpeg')).toBe('jpg');
-    expect(lookupFormat('text/markdown')).toBe('md');
-    expect(lookupFormat('application/zip')).toBeUndefined();
   });
 });
