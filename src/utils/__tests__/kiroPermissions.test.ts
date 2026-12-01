@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  approvalNote,
   approvalOutcome,
   approvalWords,
   endApproval,
@@ -144,12 +145,26 @@ describe('approvals', () => {
     const words = (kind: string, outcome: 'answered' | 'cancelled' | 'timeout' = 'answered') =>
       approvalWords(endApproval(open, { requestId: REQUEST_ID, kind, outcome }));
     expect(words('allow_once')).toBe('Allowed');
-    expect(words('allow_always')).toBe('Always allowed');
+    expect(words('allow_always')).toBe('You chose Always allow');
     expect(words('reject_once')).toBe('Denied');
-    expect(words('reject_always')).toBe('Always denied');
+    expect(words('reject_always')).toBe('You chose Always deny');
     expect(words('something_new')).toBe('Answered');
     expect(words('reject_once', 'timeout')).toBe('Not answered');
     expect(words('reject_once', 'cancelled')).toBe('Not answered');
+  });
+
+  it('gives the scope note for an "always" answer only', () => {
+    const open = openApproval(shell);
+    const note = (kind: string, outcome: 'answered' | 'timeout' = 'answered') =>
+      approvalNote(endApproval(open, { requestId: REQUEST_ID, kind, outcome }));
+    const text = 'Kiro keeps this rule. It may not cover other commands or tools.';
+    expect(note('allow_always')).toBe(text);
+    expect(note('reject_always')).toBe(text);
+    expect(note('allow_once')).toBeUndefined();
+    expect(note('reject_once')).toBeUndefined();
+    expect(note('reject_always', 'timeout')).toBeUndefined();
+    expect(approvalNote({ state: 'answered', kind: 'allow_always', review: true })).toBeUndefined();
+    expect(approvalNote({ state: 'open' })).toBeUndefined();
   });
 
   it('says "Changes accepted" and "Changes rejected" for a review', () => {

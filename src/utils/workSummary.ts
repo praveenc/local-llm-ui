@@ -5,6 +5,7 @@
  */
 import type { Provider } from '../db/types';
 import type { ToolCallPart } from '../types/ai-messages';
+import { otherCallLabel } from './kiroOtherCall';
 import { approvalOutcome, openQuestion } from './kiroPermissions';
 import { argsSummary } from './toolCallSummary';
 import { isToolCallFailed, isWebSearchTool, parseSearchResults, toolLabel } from './toolResults';
@@ -31,6 +32,18 @@ export function thoughtLabel(reasoningMs?: number): string {
   const seconds = Math.round(reasoningMs / 1000);
   if (seconds < 60) return `Thought ${seconds} s`;
   return `Thought ${Math.floor(seconds / 60)} min ${seconds % 60} s`;
+}
+
+/**
+ * What the summary counts a call as, for example "fetch call". A Kiro call of the kind `other`
+ * has no name of its own: it counts as a "tool load", a "skill load", or a "tool call".
+ */
+function callNoun(t: ToolCallPart, provider?: Provider): string {
+  if (t.toolName !== 'other') return `${toolLabel(t.toolName, provider)} call`;
+  const { name } = otherCallLabel(t.args);
+  if (name === 'Load tool') return 'tool load';
+  if (name === 'Use skill') return 'skill load';
+  return 'tool call';
 }
 
 export function summarizeWork({
@@ -60,13 +73,13 @@ export function summarizeWork({
   const others = toolCalls.filter((t) => !isWebSearchTool(t.toolName));
   const byName = new Map<string, number>();
   for (const t of others) {
-    const name = toolLabel(t.toolName, provider);
-    byName.set(name, (byName.get(name) ?? 0) + 1);
+    const noun = callNoun(t, provider);
+    byName.set(noun, (byName.get(noun) ?? 0) + 1);
   }
   if (byName.size > MAX_NAMED_TOOLS) {
     parts.push(plural(others.length, 'tool call'));
   } else {
-    for (const [name, count] of byName) parts.push(`${plural(count, `${name} call`)}`);
+    for (const [noun, count] of byName) parts.push(plural(count, noun));
   }
 
   const outcomes = toolCalls.map((t) => approvalOutcome(t.approvals));
@@ -106,6 +119,12 @@ export function currentStep({
     const target = argsSummary(pending.args);
     if (isWebSearchTool(pending.toolName)) {
       return target ? `Searching “${shorten(target)}”` : 'Searching';
+    }
+    if (pending.toolName === 'other') {
+      // The same words as the row: "Load tool · <tool>", "Use skill · <skill>", "Tool"
+      const label = otherCallLabel(pending.args);
+      const detail = label.detail ?? target;
+      return detail ? `${label.name} · ${shorten(detail)}` : label.name;
     }
     const name = toolLabel(pending.toolName, provider);
     return target ? `Running ${name} · ${shorten(target)}` : `Running ${name}`;

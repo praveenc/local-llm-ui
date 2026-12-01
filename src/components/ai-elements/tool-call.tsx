@@ -10,7 +10,13 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 import type { ToolCallPart } from '../../types/ai-messages';
-import { approvalOutcome, approvalWords, openQuestion } from '../../utils/kiroPermissions';
+import { otherCallLabel } from '../../utils/kiroOtherCall';
+import {
+  approvalNote,
+  approvalOutcome,
+  approvalWords,
+  openQuestion,
+} from '../../utils/kiroPermissions';
 import { argsSummary } from '../../utils/toolCallSummary';
 import {
   type SearchResult,
@@ -39,18 +45,20 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
   const question = openQuestion(toolCall.approvals);
   // A question that ended without an answer, or a denied tool, ends a tool that is still pending
   const isPending = toolCall.status === 'pending' && !approvalOutcome(toolCall.approvals);
-  const answers = (toolCall.approvals ?? [])
-    .filter((a) => a.state !== 'open')
-    .map(approvalWords)
-    .join(' · ');
+  const answered = (toolCall.approvals ?? []).filter((a) => a.state !== 'open');
+  const answers = answered.map(approvalWords).join(' · ');
+  // The scope of an "always" answer: a tooltip on the label, and the same words when opened
+  const notes = [...new Set(answered.map(approvalNote).filter((n): n is string => !!n))];
   const isError = toolCall.status === 'error';
 
   const searchResults = isWebSearch ? parseSearchResults(toolCall.result) : null;
   const searchInfo = isWebSearch ? parseSearchInfo(toolCall.result) : {};
   const showError = isToolCallFailed(toolCall);
   const searchFailed = showError && !isError;
-  const summary = argsSummary(toolCall.args);
-  const name = isWebSearch ? 'Web search' : shortToolName(toolCall.toolName);
+  // Kiro's tool and skill loads have the kind `other`: the row says what they do, not their id
+  const other = toolCall.toolName === 'other' ? otherCallLabel(toolCall.args) : undefined;
+  const summary = other?.detail ?? argsSummary(toolCall.args);
+  const name = isWebSearch ? 'Web search' : (other?.name ?? shortToolName(toolCall.toolName));
   const domains = [...new Set((searchResults ?? []).map((r) => hostnameOf(r.url)))];
   const output =
     !isWebSearch || (!searchResults && !searchFailed) ? toolResultText(toolCall.result) : '';
@@ -63,7 +71,7 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
         aria-expanded={isPending ? undefined : isExpanded}
         className="flex w-full min-w-0 items-center gap-1.5 rounded px-1 py-1 text-left text-muted-foreground hover:bg-muted/60 hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:hover:bg-transparent"
         disabled={isPending}
-        title={toolCall.toolName}
+        title={other ? (other.tooltip ?? other.name) : toolCall.toolName}
       >
         {isPending ? (
           <Loader2 className="size-3.5 shrink-0 animate-spin" aria-hidden />
@@ -81,7 +89,7 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
         ) : (
           <Wrench className="size-3.5 shrink-0" aria-hidden />
         )}
-        <span className="shrink-0 font-medium text-foreground">{name}</span>
+        <span className="min-w-0 max-w-[45%] truncate font-medium text-foreground">{name}</span>
         {summary && (
           <span className="min-w-0 flex-1 truncate" title={summary}>
             {isWebSearch ? `“${summary}”` : summary}
@@ -95,7 +103,7 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
           )
         )}
         {!question && (answers || showError) && (
-          <span className="ml-auto shrink-0">
+          <span className="ml-auto shrink-0" title={notes.join(' ') || undefined}>
             {answers}
             {showError && (
               <>
@@ -125,6 +133,11 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
 
       {isExpanded && !isPending && (
         <div className="space-y-1.5 pb-2 pl-6 pr-1 pt-1">
+          {notes.map((note) => (
+            <p key={note} className="text-muted-foreground">
+              {note}
+            </p>
+          ))}
           {searchFailed && (
             <p className="rounded bg-destructive/10 p-2 text-destructive">{searchInfo.error}</p>
           )}

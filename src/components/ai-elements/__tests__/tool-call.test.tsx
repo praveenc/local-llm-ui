@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import type { ToolCallPart } from '../../../types/ai-messages';
-import { argsSummary } from '../../../utils/toolCallSummary';
 import { ToolCall } from '../tool-call';
 import { WorkRow } from '../work-row';
 
@@ -23,16 +22,6 @@ const searchResult = {
     { title: 'B', url: 'https://b.test/y', content: 'y' },
   ],
 };
-
-describe('argsSummary', () => {
-  it('prefers the query, then a url or path, then any string', () => {
-    expect(argsSummary({ query: 'knowledge graphs', timeRange: 'year' })).toBe('knowledge graphs');
-    expect(argsSummary({ url: 'https://a.test/x', raw: false })).toBe('https://a.test/x');
-    expect(argsSummary({ count: 3, label: ' hello ' })).toBe('hello');
-    expect(argsSummary({ count: 3 })).toBeUndefined();
-    expect(argsSummary(undefined)).toBeUndefined();
-  });
-});
 
 const renderStep = (toolCall: ToolCallPart) =>
   render(
@@ -197,5 +186,137 @@ describe('ToolCall with Kiro approvals', () => {
     );
     expect(screen.getByText('Kiro wants you to review the changes')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Accept changes' })).toBeEnabled();
+  });
+});
+
+describe('ToolCall with Kiro loads', () => {
+  it('says what a tool load does, and puts the server in the tooltip', () => {
+    renderStep(
+      part({
+        toolName: 'other',
+        args: { id: 'tool::builder-mcp::InternalSearch' },
+      })
+    );
+    const button = screen.getByRole('button');
+    expect(screen.getByText('Load tool')).toBeInTheDocument();
+    expect(screen.getByText('InternalSearch')).toBeInTheDocument();
+    expect(button).not.toHaveTextContent('other');
+    expect(button).not.toHaveTextContent('tool::');
+    expect(button).toHaveAttribute('title', 'MCP server: builder-mcp');
+  });
+
+  it('says what a skill load does', () => {
+    renderStep(part({ toolName: 'other', args: { id: 'skill::periscope' } }));
+    const button = screen.getByRole('button');
+    expect(screen.getByText('Use skill')).toBeInTheDocument();
+    expect(screen.getByText('periscope')).toBeInTheDocument();
+    expect(button).not.toHaveTextContent('other');
+    expect(button).not.toHaveTextContent('skill::');
+    // The tooltip says the label, not the raw kind
+    expect(button).toHaveAttribute('title', 'Use skill');
+  });
+
+  it('says "Tool" and keeps the summary for any other call of the kind other', () => {
+    renderStep(part({ toolName: 'other', args: { query: 'something' } }));
+    expect(screen.getByText('Tool')).toBeInTheDocument();
+    expect(screen.getByText('something')).toBeInTheDocument();
+    expect(screen.getByRole('button')).not.toHaveTextContent('other');
+    expect(screen.getByRole('button')).toHaveAttribute('title', 'Tool');
+  });
+
+  it('does not change the label of a call that is not of the kind other', () => {
+    renderStep(part({ toolName: 'fetch', args: { id: 'skill::periscope' } }));
+    expect(screen.getByText('fetch')).toBeInTheDocument();
+    expect(screen.getByRole('button')).toHaveTextContent('skill::periscope');
+  });
+});
+
+describe('ToolCall with a file path', () => {
+  const path =
+    '/home/user/.kiro/sessions/0123456789abcdef/sess_00000000-0000-4000-8000-000000000000/tool-outputs/result.txt';
+
+  it('shows the base name of a read, in the row and in its tooltip', () => {
+    renderStep(part({ toolName: 'read', args: { path, offset: null, limit: 1 } }));
+    const button = screen.getByRole('button');
+    expect(button).toHaveTextContent('read');
+    expect(screen.getByText('result.txt')).toHaveAttribute('title', 'result.txt');
+    expect(button.textContent).not.toContain('sess_');
+    expect(button.textContent).not.toContain('/home/user');
+    expect(document.body.innerHTML).not.toContain('sess_');
+  });
+
+  it('shows the base name of a file_path argument', () => {
+    renderStep(part({ toolName: 'read', args: { file_path: path } }));
+    expect(screen.getByRole('button')).toHaveTextContent('result.txt');
+    expect(screen.getByRole('button').textContent).not.toContain('sess_');
+  });
+
+  it('keeps a url in full', () => {
+    renderStep(part({ toolName: 'fetch', args: { url: 'https://a.test/dir/page' } }));
+    expect(screen.getByRole('button')).toHaveTextContent('https://a.test/dir/page');
+  });
+});
+
+describe('ToolCall with an "always" answer', () => {
+  const note = 'Kiro keeps this rule. It may not cover other commands or tools.';
+  const shell = (kind: string, extra: Partial<ToolCallPart> = {}) =>
+    part({
+      toolName: 'run_command',
+      args: { command: 'echo hi' },
+      approvals: [{ requestId: 'r1', state: 'answered', kind }],
+      ...extra,
+    });
+
+  it('says that the user chose Always allow, with the scope as a tooltip', () => {
+    renderStep(shell('allow_always'));
+    const label = screen.getByText(/You chose Always allow/);
+    expect(label).toHaveAttribute('title', note);
+    expect(screen.queryByText(/Always allowed/)).not.toBeInTheDocument();
+  });
+
+  it('says that the user chose Always deny, with the scope as a tooltip', () => {
+    renderStep(
+      shell('reject_always', { status: 'error', result: 'The user rejected this tool call' })
+    );
+    expect(screen.getByText('You chose Always deny')).toHaveAttribute('title', note);
+  });
+
+  it('shows the scope in words when the row is opened', async () => {
+    const user = userEvent.setup();
+    renderStep(shell('allow_always'));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByText(note)).toBeVisible();
+  });
+
+  it('adds no scope to a one-time answer', async () => {
+    const user = userEvent.setup();
+    renderStep(shell('allow_once', { result: 'ok' }));
+    const label = screen.getByText('Allowed');
+    expect(label).not.toHaveAttribute('title');
+    await user.click(screen.getByRole('button'));
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+  });
+
+  it('keeps the label and the failed state on the row, with room to shrink the summary', () => {
+    renderStep(
+      shell('allow_always', {
+        status: 'error',
+        result: 'Command exited with status 1',
+        args: { command: 'echo ' + 'very-long-argument-'.repeat(10) },
+        toolName: 'search_documentation_with_a_long_name',
+      })
+    );
+    const button = screen.getByRole('button');
+    expect(button).toHaveTextContent('You chose Always allow · Failed');
+    // The classes keep the row on one line at 390 px: the label does not shrink and the
+    // summary and the name cut their text
+    const label = screen.getByText(/You chose Always allow/);
+    expect(label).toHaveClass('shrink-0');
+    expect(screen.getByText(/very-long-argument/)).toHaveClass('min-w-0', 'truncate');
+    const name = screen.getByText('search_documentation_with_a_long_name');
+    expect(name).toHaveClass('min-w-0', 'truncate');
+    expect(name).not.toHaveClass('shrink-0');
+    expect(button).toHaveClass('min-w-0', 'w-full');
   });
 });

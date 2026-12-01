@@ -237,13 +237,13 @@ export function readStoredApprovals(value: unknown): StoredToolApproval[] | unde
 
 const ANSWER_WORDS: Readonly<Record<string, string>> = {
   allow_once: 'Allowed',
-  allow_always: 'Always allowed',
+  allow_always: 'You chose Always allow',
   reject_once: 'Denied',
-  reject_always: 'Always denied',
+  reject_always: 'You chose Always deny',
 };
 
 /**
- * The answer in words: "Allowed", "Always denied", "Changes accepted", "Not answered", or
+ * The answer in words: "Allowed", "You chose Always deny", "Changes accepted", "Not answered", or
  * "Waiting for your answer" while it is open.
  */
 export function approvalWords(approval: Pick<ToolApproval, 'state' | 'kind' | 'review'>): string {
@@ -254,6 +254,25 @@ export function approvalWords(approval: Pick<ToolApproval, 'state' | 'kind' | 'r
     return approval.kind?.startsWith('allow') ? 'Changes accepted' : 'Answered';
   }
   return (approval.kind && ANSWER_WORDS[approval.kind]) ?? 'Answered';
+}
+
+/**
+ * What an "always" answer covers. Kiro owns the rule and offers the scopes session, workspace and
+ * user. The app does not know which one Kiro uses, so the sentence names no scope.
+ */
+export const ALWAYS_RULE_NOTE = 'Kiro keeps this rule. It may not cover other commands or tools.';
+
+/**
+ * The note for an "always" answer, in the same words as the label. Undefined for the other
+ * answers, and for a review of changes (its label says "Changes accepted" or "rejected").
+ */
+export function approvalNote(
+  approval: Pick<ToolApproval, 'state' | 'kind' | 'review'>
+): string | undefined {
+  if (approval.state !== 'answered' || approval.review) return undefined;
+  return approval.kind === 'allow_always' || approval.kind === 'reject_always'
+    ? ALWAYS_RULE_NOTE
+    : undefined;
 }
 
 /**
