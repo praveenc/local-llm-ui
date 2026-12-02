@@ -232,3 +232,7 @@ samconfig.toml
 # Personal agent instructions (see AGENTS.md)
 CLAUDE.local.md
 AGENTS.local.md
+
+# Playwright (make e2e)
+test-results/
+playwright-report/

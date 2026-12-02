@@ -1,4 +1,4 @@
-.PHONY: dev build lint lint-fix format test test-run check fix clean help
+.PHONY: dev build lint lint-fix format test test-run check e2e verify fix clean help
 
 # Fail a pipeline when any command in it fails (so `npm ... | tail` keeps npm's exit code)
 # (SHELL with flags, since macOS GNU Make 3.81 has no .SHELLFLAGS)
@@ -61,6 +61,19 @@ check:
 	echo "→ Testing..." && \
 	npm run test:run 2>&1 | tail -n 5 && \
 	echo "✓ All checks passed"
+
+# Browser scenarios: the real dev server and UI in Chromium (see playwright.config.ts)
+e2e:
+	$(call run,npx playwright test,✓ Browser scenarios passed)
+
+# The full check before a change is done: static checks, unit tests, build, browser scenarios,
+# and the diff report against main (scripts/verify-report.mjs). See docs/verification.md.
+verify:
+	@$(MAKE) --no-print-directory check && \
+	echo "→ Format check..." && npm run format:check 2>&1 | tail -n 1 && \
+	echo "→ Building..." && $(MAKE) --no-print-directory build TAIL_LINES=1 && \
+	echo "→ Browser scenarios..." && $(MAKE) --no-print-directory e2e TAIL_LINES=2 && \
+	echo "→ Diff report..." && node scripts/verify-report.mjs
 
 fix:
 	@echo "→ Formatting..."; \

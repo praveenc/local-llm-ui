@@ -1,5 +1,7 @@
-# Runs the same checks as `make check` and `make build` on each pull request and on main.
-# A pull request that breaks lint, formatting, a test, or the build then shows a failed check.
+# Runs the same checks as `make verify` on each pull request and on main (docs/verification.md).
+# - check: lint, formatting, unit tests, and the build.
+# - verify: the browser scenarios, and the diff report against the base branch. New unused
+#   code fails the report; its warnings go to the job summary for the reviewer.
 name: Check
 
 on:
@@ -29,3 +31,28 @@ jobs:
       - run: npm run format:check
       - run: npm run test:run
       - run: npm run build
+
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The diff report compares the branch with the base branch
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-results
+          path: test-results/
+          retention-days: 7
+      - run: node scripts/verify-report.mjs
+        env:
+          VERIFY_BASE: origin/${{ github.base_ref || 'main' }}
