@@ -1,0 +1,56 @@
+/**
+ * Shared setup for the browser scenarios.
+ *
+ * - `pageGuard` (automatic): a scenario fails when the page throws or logs `console.error`.
+ *   A runtime error that a unit test cannot see then fails the run.
+ * - A fake Ollama with one model, so that a run does not depend on a local model server.
+ * - `fakeChat(events)`: the chat route answers with these SSE events, in the format of
+ *   `server/chat-stream.ts`, then `[DONE]`.
+ */
+import { test as base, expect } from '@playwright/test';
+
+export const FAKE_MODEL = 'e2e-model:1b';
+
+type ChatEvent = Record<string, unknown>;
+
+interface Fixtures {
+  pageGuard: void;
+  fakeChat: (events: ChatEvent[]) => Promise<void>;
+}
+
+export const test = base.extend<Fixtures>({
+  pageGuard: [
+    async ({ page }, use) => {
+      const errors: string[] = [];
+      page.on('pageerror', (error) => errors.push(`Uncaught: ${error.message}`));
+      page.on('console', (message) => {
+        if (message.type() === 'error') errors.push(`console.error: ${message.text()}`);
+      });
+      await page.route('**/api/ollama/api/tags', (route) =>
+        route.fulfill({ json: { models: [{ name: FAKE_MODEL, capabilities: ['completion'] }] } })
+      );
+      await use();
+      expect(errors, 'The page threw or logged an error').toEqual([]);
+    },
+    { auto: true },
+  ],
+
+  fakeChat: async ({ page }, use) => {
+    await use(async (events) => {
+      const body = [...events.map((e) => `data: ${JSON.stringify(e)}\n\n`), 'data: [DONE]\n\n'];
+      await page.route('**/api/ollama-aisdk/chat', (route) =>
+        route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: body.join('') })
+      );
+    });
+  },
+});
+
+export { expect };
+
+/** Sends a message in the open chat */
+export async function sendMessage(page: import('@playwright/test').Page, text: string) {
+  const input = page.getByRole('textbox', { name: 'Message' });
+  await expect(input).toBeEnabled();
+  await input.fill(text);
+  await page.getByRole('button', { name: 'Submit' }).click();
+}

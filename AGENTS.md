@@ -18,6 +18,7 @@ How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that y
 ## Setup and run
 
 - Node.js 22.12 or later. Run `npm install`. It runs only `husky` (the Git hooks). There is no postinstall step.
+- For the browser scenarios, install Chromium one time: `npx playwright install chromium`.
 - Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are Vite middleware in `vite.config.ts`. There is no production server.
 - `npm run preview` serves static files only. Chats do not work there.
 - AWS credentials and `AWS_REGION` for Bedrock come from the usual AWS chain and the shell that runs `npm run dev`. Vite does not put `.env` values in `process.env`, so a `.env` file has no effect on the server.
@@ -28,7 +29,9 @@ How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that y
 Use the `make` targets. They keep the output short.
 
 ```bash
+make verify                     # everything below + browser scenarios + diff report
 make check                      # lint + all tests
+make e2e                        # browser scenarios (Playwright)
 make fix                        # Prettier + ESLint fixes
 make build                      # type check + production build
 make check VERBOSE=1            # full output, to debug a failure
@@ -39,11 +42,13 @@ npm run dev                     # the app, for a manual check
 
 ## Before you say that a change is done
 
-1. Run `make check` and `make build`. Both must pass. If a test fails, give its name and its output. Do not hide a failure, and do not skip a test to make the run pass.
-2. Add or update tests for the behavior that you changed.
-3. Update the docs that the change affects (see [Docs to update](#docs-to-update)).
-4. Add an entry to `docs/CHANGELOG.md` for a change that a user can see.
-5. Say what you did not check. For example: "I did not test this in a browser."
+1. Run `make verify`. It must pass. If a step fails, give its name and its output. Do not hide a failure, and do not skip a test to make the run pass. See [docs/verification.md](docs/verification.md).
+2. Add or update tests for the behavior that you changed. A feature that a user can see also gets a browser scenario in `e2e/`.
+3. Read the diff report. Remove the new unused code that it lists. Give the reason for each WARN in the pull request. A refactor must not grow the product code.
+4. Put the report table in the pull request **Tests** section.
+5. Update the docs that the change affects (see [Docs to update](#docs-to-update)).
+6. Add an entry to `docs/CHANGELOG.md` for a change that a user can see.
+7. Say what you did not check. For example: "I did not test this with a real provider."
 
 ## Code map
 
@@ -113,6 +118,7 @@ A user who already has `~/.local-llm-ui/providers.json` gets the new provider tu
 - A component that calls a TanStack Query hook needs a `QueryClientProvider`. Many component tests render without one. Pass the data as a prop, or mock the hook, as `src/components/sidebar/__tests__/PreferencesDialog.test.tsx` does.
 - Test the behavior that a user sees: roles and accessible names (`getByRole('button', { name: 'Retry' })`), not class names.
 - A test for a bug must fail without the fix. Check this one time before you finish.
+- Browser scenarios are in `e2e/` (Playwright). They use the fakes in `e2e/fixtures.ts`, not a real provider. A scenario fails on any page error or `console.error`.
 
 ## Docs to update
 
