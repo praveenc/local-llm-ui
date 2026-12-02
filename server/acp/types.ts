@@ -7,7 +7,7 @@ export interface Loose {
   [key: string]: unknown;
 }
 
-export interface Meta {
+interface Meta {
   _meta?: Loose;
 }
 
@@ -22,7 +22,7 @@ export interface InitializeParams {
   clientInfo: { name: string; version: string };
 }
 
-export interface AuthMethod extends Loose {
+interface AuthMethod extends Loose {
   id: string;
   name?: string;
   description?: string;
@@ -41,7 +41,7 @@ export interface InitializeResult extends Loose {
 
 // --- sessions ---
 
-export interface ConfigOptionValue extends Loose, Meta {
+interface ConfigOptionValue extends Loose, Meta {
   value: string;
   name: string;
   description?: string;
@@ -56,7 +56,7 @@ export interface ConfigOption extends Loose, Meta {
   options?: ConfigOptionValue[];
 }
 
-export interface NewSessionParams {
+interface NewSessionParams {
   cwd: string;
   mcpServers: unknown[];
 }
@@ -86,7 +86,7 @@ export interface ListSessionsParams {
 }
 
 /** One entry of session/list. Agents add their own fields in `_meta`. */
-export interface AgentSessionInfo extends Loose, Meta {
+interface AgentSessionInfo extends Loose, Meta {
   sessionId: string;
   cwd: string;
   title?: string;
@@ -102,41 +102,30 @@ export interface CloseSessionParams {
   sessionId: string;
 }
 
-export interface SetConfigOptionParams {
-  sessionId: string;
-  configId: string;
-  value: string;
-}
-
 export interface SetConfigOptionResult extends Loose {
   configOptions?: ConfigOption[];
 }
 
 // --- prompt ---
 
-export interface TextContent extends Loose, Meta {
+interface TextContent extends Loose, Meta {
   type: 'text';
   text: string;
 }
 
-export interface ImageContent extends Loose, Meta {
+interface ImageContent extends Loose, Meta {
   type: 'image';
   data: string;
   mimeType: string;
   uri?: string;
 }
 
-export interface ResourceContent extends Loose, Meta {
+interface ResourceContent extends Loose, Meta {
   type: 'resource';
   resource: Loose & { uri: string; mimeType?: string; text?: string; blob?: string };
 }
 
 export type ContentBlock = TextContent | ImageContent | ResourceContent;
-
-export interface PromptParams {
-  sessionId: string;
-  prompt: ContentBlock[];
-}
 
 export type StopReason = 'end_turn' | 'cancelled' | 'max_tokens' | 'max_turn_requests' | 'refusal';
 
@@ -146,7 +135,7 @@ export interface PromptResult extends Loose {
 
 // --- session/update ---
 
-export interface ChunkUpdate extends Loose, Meta {
+interface ChunkUpdate extends Loose, Meta {
   sessionUpdate: 'agent_message_chunk' | 'agent_thought_chunk';
   content: ContentBlock | (Loose & { type: string });
 }
@@ -163,23 +152,23 @@ export interface ToolCallUpdate extends Loose, Meta {
 }
 
 /** The agent puts its own details in `_meta` */
-export interface SessionInfoUpdate extends Loose, Meta {
+interface SessionInfoUpdate extends Loose, Meta {
   sessionUpdate: 'session_info_update';
   title?: string;
 }
 
-export interface ConfigOptionUpdate extends Loose, Meta {
+interface ConfigOptionUpdate extends Loose, Meta {
   sessionUpdate: 'config_option_update';
   configOptions: ConfigOption[];
 }
 
-export interface AvailableCommandsUpdate extends Loose, Meta {
+interface AvailableCommandsUpdate extends Loose, Meta {
   sessionUpdate: 'available_commands_update';
   availableCommands: unknown[];
 }
 
 /** Any other kind that the agent sends */
-export interface OtherUpdate extends Loose {
+interface OtherUpdate extends Loose {
   sessionUpdate: string;
 }
 

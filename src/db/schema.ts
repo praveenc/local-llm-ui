@@ -5,7 +5,7 @@ import Dexie, { type EntityTable } from 'dexie';
 
 import type { Conversation, Message, SavedPrompt, StoredAttachment } from './types';
 
-export interface ConversationDB extends Dexie {
+interface ConversationDB extends Dexie {
   conversations: EntityTable<Conversation, 'id'>;
   messages: EntityTable<Message, 'id'>;
   savedPrompts: EntityTable<SavedPrompt, 'id'>;

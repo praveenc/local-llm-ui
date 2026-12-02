@@ -86,13 +86,13 @@ import {
   pendingSessionOptions,
 } from './useSessionOptions';
 
-export type ChatStatus = 'idle' | 'streaming' | 'submitted' | 'error';
+type ChatStatus = 'idle' | 'streaming' | 'submitted' | 'error';
 
 /**
  * A file to send with a message: base64 `bytes`. A file whose bytes were not kept (D-C) has no
  * `bytes`: regenerate and retry send it as a text line and keep its name.
  */
-export interface ChatFile {
+interface ChatFile {
   name: string;
   format: string;
   bytes?: string;
@@ -1410,7 +1410,7 @@ function filesOf(message: UIMessage): ChatFile[] {
  * it can. The same rule as the composer: the files that `filesOf` keeps must be ones that the
  * model reads, and the message must have text or a file to send.
  */
-export function resendBlockReason(
+function resendBlockReason(
   model: { provider: string; accepts?: FileAccepts },
   content: string,
   message: UIMessage,
@@ -1483,10 +1483,10 @@ function withFilesNotKept(messages: UIMessage[], id: string, kept: boolean[]): U
 }
 
 /** The line that stands for a file that the request does not carry (D-E) */
-export const earlierFileLine = (name: string): string => `[Earlier file: ${quoteFileName(name)}]`;
+const earlierFileLine = (name: string): string => `[Earlier file: ${quoteFileName(name)}]`;
 
 /** The line for a file of the new message whose bytes the app did not keep */
-export const notKeptFileLine = (name: string): string => `[File not kept: ${quoteFileName(name)}]`;
+const notKeptFileLine = (name: string): string => `[File not kept: ${quoteFileName(name)}]`;
 
 const utf8 = new TextEncoder();
 /** The bytes of a value in the request's JSON */

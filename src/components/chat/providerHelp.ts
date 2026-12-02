@@ -24,9 +24,9 @@ export interface ProviderHelp {
 
 const OPEN_PREFERENCES: ProviderAction = { kind: 'preferences', label: 'Open Preferences' };
 
-export const AWS_CREDENTIALS_DOCS =
+const AWS_CREDENTIALS_DOCS =
   'https://docs.aws.amazon.com/cli/latest/userguide/cli-configure-files.html';
-export const LMSTUDIO_SERVER_DOCS = 'https://lmstudio.ai/docs/app/api';
+const LMSTUDIO_SERVER_DOCS = 'https://lmstudio.ai/docs/app/api';
 
 export function getProviderHelp(provider: ProviderModels): ProviderHelp {
   const error = provider.error || 'Currently unavailable';

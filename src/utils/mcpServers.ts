@@ -36,7 +36,7 @@ export function serverConnectionKey(config: MCPServerConfig): string {
 }
 
 /** How many tool names the check result lists before it says "and N more" */
-export const MAX_LISTED_TOOLS = 10;
+const MAX_LISTED_TOOLS = 10;
 
 /** Tool names in one line: the first ones, comma separated, then "and N more" */
 export function summarizeToolNames(tools: string[], limit: number = MAX_LISTED_TOOLS): string {

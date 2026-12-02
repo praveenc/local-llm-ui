@@ -39,9 +39,9 @@ import { KIRO_STATUS_QUERY_KEY, useKiroStatus } from './useKiroStatus';
 /** The section's window (Last 7 days, Last 30 days, All): UI state kept in the browser */
 export const KIRO_SESSIONS_WINDOW_STORAGE_KEY = 'local-llm-ui-kiro-sessions-window';
 
-export const KIRO_SESSIONS_QUERY_KEY = ['kiro-sessions'] as const;
+const KIRO_SESSIONS_QUERY_KEY = ['kiro-sessions'] as const;
 
-export function loadKiroSessionWindow(): KiroSessionWindow {
+function loadKiroSessionWindow(): KiroSessionWindow {
   try {
     const stored = localStorage.getItem(KIRO_SESSIONS_WINDOW_STORAGE_KEY);
     if (stored === null) return DEFAULT_KIRO_SESSION_WINDOW;

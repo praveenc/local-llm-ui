@@ -8,10 +8,7 @@
  */
 import { isRecord } from './isRecord.ts';
 
-/** The option kinds of ACP. Kiro can send others: the app then shows the name only. */
-export type KiroPermissionKind = 'allow_once' | 'allow_always' | 'reject_once' | 'reject_always';
-
-export interface KiroPermissionOption {
+interface KiroPermissionOption {
   optionId: string;
   /** Kiro's label, for example "Allow" or "Accept changes" */
   name: string;
@@ -44,7 +41,7 @@ export interface KiroPermissionQuestion {
  * How a question ended. `answered`: the user clicked an option. `cancelled`: Stop, a closed
  * stream, or a crash. `timeout`: no answer in 10 minutes (the server sent the reject_once option).
  */
-export type KiroPermissionOutcome = 'answered' | 'cancelled' | 'timeout';
+type KiroPermissionOutcome = 'answered' | 'cancelled' | 'timeout';
 
 /** SSE `{ permissionResult }`: a question ended. Sent for every question that was sent. */
 export interface KiroPermissionResult {
@@ -100,7 +97,7 @@ const shortString = (value: unknown, max: number): value is string =>
 const cutText = (value: unknown): string | undefined =>
   typeof value === 'string' && value ? value.slice(0, MAX_TEXT) : undefined;
 
-export function isRejectKind(kind: string | undefined): boolean {
+function isRejectKind(kind: string | undefined): boolean {
   return kind === 'reject_once' || kind === 'reject_always';
 }
 
@@ -258,7 +255,7 @@ export function approvalWords(approval: Pick<ToolApproval, 'state' | 'kind' | 'r
  * What an "always" answer covers. Kiro owns the rule and offers the scopes session, workspace and
  * user. The app does not know which one Kiro uses, so the sentence names no scope.
  */
-export const ALWAYS_RULE_NOTE = 'Kiro keeps this rule. It may not cover other commands or tools.';
+const ALWAYS_RULE_NOTE = 'Kiro keeps this rule. It may not cover other commands or tools.';
 
 /**
  * The note for an "always" answer, in the same words as the label. Undefined for the other

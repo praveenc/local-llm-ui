@@ -75,7 +75,7 @@ const PING_MS = 15_000;
 const STAMP_WAIT_MS = 1_000;
 const BUSY_TEXT = 'Kiro is still answering in this chat. Wait for the reply, or click Stop.';
 /** The text for an error that the route does not know: the detail goes to the terminal only */
-export const KIRO_CHAT_FAILED = 'Kiro failed. See the terminal that runs npm run dev.';
+const KIRO_CHAT_FAILED = 'Kiro failed. See the terminal that runs npm run dev.';
 
 export type KiroChatAgent = Pick<
   KiroAgent,

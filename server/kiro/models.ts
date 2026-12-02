@@ -22,7 +22,7 @@ import type { KiroAgent } from './agent.ts';
 import { kiroSessionOptions } from './chat-options.ts';
 import { KiroFolderError } from './settings.ts';
 
-export type KiroModelListResult =
+type KiroModelListResult =
   | {
       state: 'ok';
       models: KiroModel[];
@@ -37,7 +37,7 @@ export type KiroModelListResult =
 export const KIRO_MODELS_FAILED =
   'Kiro could not list its models. See the terminal that runs npm run dev.';
 
-export interface KiroModelListRequest {
+interface KiroModelListRequest {
   /** Load again, to get Kiro's current agent list, without a status re-read (D26) */
   refreshOptions?: boolean;
 }

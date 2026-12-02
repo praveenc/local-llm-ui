@@ -41,11 +41,11 @@ const optionName = (option: ConfigOption) =>
   typeof option.name === 'string' && option.name ? option.name : 'an option';
 
 /** The browser's text for a value that the option does not list. Never echoes the value. */
-export const kiroOptionValueError = (option: ConfigOption) =>
+const kiroOptionValueError = (option: ConfigOption) =>
   `Kiro does not offer this value for ${optionName(option)}. Pick another value.`;
 
 /** The browser's text when Kiro did not take a listed value (read-back) */
-export const kiroOptionNotTakenError = (option: ConfigOption) =>
+const kiroOptionNotTakenError = (option: ConfigOption) =>
   `Kiro did not change ${optionName(option)}. Try again.`;
 
 /**

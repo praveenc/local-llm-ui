@@ -35,10 +35,10 @@ export const MAX_MESSAGE_FILE_BYTES = 7.5 * 1024 * 1024;
 export const MAX_FILES_PER_MESSAGE = MAX_IMAGES_PER_MESSAGE + MAX_DOCUMENTS_PER_MESSAGE;
 
 /** Image formats that every image-reading provider takes */
-export const IMAGE_FORMATS = ['png', 'jpg', 'jpeg', 'gif', 'webp'] as const;
-export const OFFICE_FORMATS = ['doc', 'docx', 'xls', 'xlsx'] as const;
+const IMAGE_FORMATS = ['png', 'jpg', 'jpeg', 'gif', 'webp'] as const;
+const OFFICE_FORMATS = ['doc', 'docx', 'xls', 'xlsx'] as const;
 /** Text formats: decoded as UTF-8 and put into the message text */
-export const TEXT_FORMATS = [
+const TEXT_FORMATS = [
   'txt',
   'md',
   'csv',

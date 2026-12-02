@@ -23,8 +23,8 @@ import {
 import type { PermissionAnswered, PermissionRegistry } from '../acp/permission-registry.ts';
 import { readBodyWithLimit, sendJson } from '../security.ts';
 
-export const QUESTION_ENDED = 'This question has ended';
-export const OPTION_NOT_OFFERED = 'Kiro did not offer this option';
+const QUESTION_ENDED = 'This question has ended';
+const OPTION_NOT_OFFERED = 'Kiro did not offer this option';
 
 const LOG_KINDS = new Set(['allow_once', 'allow_always', 'reject_once', 'reject_always']);
 /** A tool name for the log: letters, digits, `_` and `-`, at most 64 characters */

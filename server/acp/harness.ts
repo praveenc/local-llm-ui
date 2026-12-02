@@ -23,7 +23,7 @@ export type AgentErrorKind =
   | 'crashed'
   | 'cancel-timeout';
 
-export interface AgentLaunch {
+interface AgentLaunch {
   /** Absolute path; spawned with no shell */
   command: string;
   args: readonly string[];
@@ -32,7 +32,7 @@ export interface AgentLaunch {
   env: NodeJS.ProcessEnv;
 }
 
-export interface HarnessNames {
+interface HarnessNames {
   /** In messages about the agent: "<agent> is still answering in this chat" */
   agent: string;
   /** In messages about the program: "<cli> is not signed in" */

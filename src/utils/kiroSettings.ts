@@ -64,7 +64,7 @@ type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 const BAD_CHARACTERS = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
 
 /** Folders that Kiro may never use, and nothing inside them (Linux and macOS) */
-export const KIRO_SYSTEM_FOLDERS: readonly string[] = [
+const KIRO_SYSTEM_FOLDERS: readonly string[] = [
   '/etc',
   '/usr',
   '/bin',
@@ -81,7 +81,7 @@ export const KIRO_SYSTEM_FOLDERS: readonly string[] = [
   '/snap',
 ];
 /** More system folders on macOS */
-export const KIRO_MACOS_SYSTEM_FOLDERS: readonly string[] = [
+const KIRO_MACOS_SYSTEM_FOLDERS: readonly string[] = [
   '/System',
   '/Library',
   '/private',

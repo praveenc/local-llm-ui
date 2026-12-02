@@ -52,7 +52,7 @@ interface ImportFile {
 }
 
 /** The fixed list (DECISIONS item 25), in the order that decides which tool a group shows */
-export function importFiles(platform: NodeJS.Platform = process.platform): ImportFile[] {
+function importFiles(platform: NodeJS.Platform = process.platform): ImportFile[] {
   return [
     { tool: 'kiro', path: '.kiro/settings/mcp.json', adapter: 'generic' },
     { tool: 'pi', path: '.pi/agent/mcp.json', adapter: 'generic' },

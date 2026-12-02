@@ -3,8 +3,8 @@
 The app calculates the cost of a reply from its token usage. This page records the Claude prices that `src/utils/pricing.ts` uses, and how the app applies them.
 
 - **Source:** [platform.claude.com/docs/en/about-claude/pricing](https://platform.claude.com/docs/en/about-claude/pricing)
-- **Copied on:** 2026-11-24 (`CLAUDE_PRICES_DATE` in `src/utils/pricing.ts`)
-- When you change a price, change `CLAUDE_PRICES` and `CLAUDE_PRICES_DATE` in the same commit, and update this page.
+- **Copied on:** 2026-11-24 (the comment above `CLAUDE_PRICES` in `src/utils/pricing.ts`)
+- When you change a price, change `CLAUDE_PRICES` and the date in its comment in the same commit, and update this page.
 
 ## Prices
 

@@ -22,10 +22,10 @@ export const PROMPT_NAME_MAX_LENGTH = 100;
 /** The category of an imported prompt, so that you can find the imports with the filter */
 export const IMPORTED_PROMPT_CATEGORY = 'imported';
 
-export type PromptFileSkip = 'type' | 'size' | 'empty' | 'binary' | 'duplicate' | 'read';
+type PromptFileSkip = 'type' | 'size' | 'empty' | 'binary' | 'duplicate' | 'read';
 
 /** Why a file did not become a prompt, in words */
-export const PROMPT_FILE_SKIP_TEXT: Record<PromptFileSkip, string> = {
+const PROMPT_FILE_SKIP_TEXT: Record<PromptFileSkip, string> = {
   type: 'not a .md or .txt file',
   size: 'larger than 256 KB',
   empty: 'no prompt text',

@@ -2,7 +2,7 @@ import type { ModelInfo } from './types';
 
 const BEDROCK_BASE_URL = '/api/bedrock';
 
-export class BedrockService {
+class BedrockService {
   async getModels(): Promise<ModelInfo[]> {
     try {
       const response = await fetch(`${BEDROCK_BASE_URL}/models`);

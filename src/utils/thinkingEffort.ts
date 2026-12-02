@@ -40,7 +40,7 @@ export const THINKING_EFFORT_OPTIONS: ReadonlyArray<{ value: ThinkingEffort; lab
  * Max: only Kiro models offer it, and only when the model lists it (`thinkingEffortOptions`).
  * Other providers get XHigh for it (`withoutMax`), for example after a model change.
  */
-export const MAX_THINKING_EFFORT_OPTION = { value: 'max', label: 'Max' } as const;
+const MAX_THINKING_EFFORT_OPTION = { value: 'max', label: 'Max' } as const;
 
 const ALL_THINKING_EFFORTS: ReadonlyArray<{ value: ThinkingEffort; label: string }> = [
   ...THINKING_EFFORT_OPTIONS,

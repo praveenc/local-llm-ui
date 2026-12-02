@@ -78,7 +78,7 @@ const PROVIDER_NAMES: Record<Provider, string> = {
 
 const ALL_MODELS_QUERY_KEY = ['all-models'] as const;
 /** The query of Kiro's models; invalidate it to ask Kiro again */
-export const KIRO_MODELS_QUERY_KEY = [...ALL_MODELS_QUERY_KEY, 'kiro'] as const;
+const KIRO_MODELS_QUERY_KEY = [...ALL_MODELS_QUERY_KEY, 'kiro'] as const;
 
 /** Set when the Kiro status changed, so the next model fetch skips the server cache */
 let kiroRefreshPending = false;
@@ -125,7 +125,7 @@ function shouldLogProviderError(provider: Provider, err: unknown): boolean {
  * The providers to probe: the ones that are on, and of those with a key, only the ones whose key
  * is set
  */
-export function getProvidersToFetch(
+function getProvidersToFetch(
   preferences: UserPreferences,
   enabled: readonly Provider[] = ALL_PROVIDERS
 ): Provider[] {

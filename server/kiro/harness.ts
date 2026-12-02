@@ -35,10 +35,10 @@ export const KIRO_APP_OWNED_OPTION_IDS: readonly string[] = ['model', 'effortLev
  */
 export const KIRO_PROCESS_WIDE_OPTION_IDS: readonly string[] = ['contentCollection'];
 
-export const KIRO_ACP_ARGS = ['acp', '--agent-engine', 'v3', '--auth-method', 'cli'];
+const KIRO_ACP_ARGS = ['acp', '--agent-engine', 'v3', '--auth-method', 'cli'];
 
 /** The Kiro extension methods that `extension()` may call */
-export const KIRO_EXTENSION_METHODS: readonly string[] = ['_kiro/account/getUsage'];
+const KIRO_EXTENSION_METHODS: readonly string[] = ['_kiro/account/getUsage'];
 
 /** What the app knows of a live session, also from updates outside a prompt */
 export interface KiroSessionInfo {

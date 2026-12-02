@@ -22,7 +22,7 @@ import type { UIMessage } from '../types/ai-messages';
 export type ReplyStatus = 'submitted' | 'streaming' | 'idle' | 'error';
 
 /** How a reply ended */
-export type ReplyOutcome = 'done' | 'failed' | 'stopped';
+type ReplyOutcome = 'done' | 'failed' | 'stopped';
 
 /** What the sidebar says about a chat with a running reply */
 export type ReplyActivity = 'replying' | 'waiting';

@@ -10,19 +10,13 @@
  * Logs lifecycle lines only. Never log prompt text, tool input, or the account.
  */
 import { AcpAgent } from '../acp/agent.ts';
-import type { AcpAgentOptions, AgentState, AgentTimeouts } from '../acp/agent.ts';
+import type { AcpAgentOptions } from '../acp/agent.ts';
 import { createKiroHarness } from './harness.ts';
 import type { KiroHarnessOptions, KiroSessionInfo } from './harness.ts';
 
-export { AcpError, AcpTimeoutError } from '../acp/client.ts';
-export { denyPermission, optionIdForKind } from '../acp/permissions.ts';
-export type {
-  PermissionDecision,
-  PermissionEnd,
-  PermissionHandler,
-  PermissionQuestion,
-  PromptPermissionHandler,
-} from '../acp/permissions.ts';
+export { AcpError } from '../acp/client.ts';
+export { optionIdForKind } from '../acp/permissions.ts';
+export type { PermissionEnd, PermissionQuestion } from '../acp/permissions.ts';
 export {
   KiroBusyError,
   KiroCancelTimeoutError,
@@ -33,11 +27,7 @@ export {
   KiroSessionError,
   KiroSignedOutError,
 } from './errors.ts';
-export { KIRO_EXTENSION_METHODS } from './harness.ts';
 export type { KiroSessionInfo } from './harness.ts';
-
-export type KiroAgentTimeouts = AgentTimeouts;
-export type KiroAgentState = AgentState;
 
 export interface KiroAgentOptions extends AcpAgentOptions, KiroHarnessOptions {}
 

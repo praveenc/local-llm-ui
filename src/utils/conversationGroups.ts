@@ -4,7 +4,7 @@
  * the stored open state of each group. No DOM or React imports.
  */
 
-export type RelativeGroupKey = 'today' | 'yesterday' | 'previous-7-days' | 'previous-30-days';
+type RelativeGroupKey = 'today' | 'yesterday' | 'previous-7-days' | 'previous-30-days';
 /** A relative group, or a month group such as 'month-2025-10' */
 export type ConversationGroupKey = RelativeGroupKey | `month-${number}-${string}`;
 

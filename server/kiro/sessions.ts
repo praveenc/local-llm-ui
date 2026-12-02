@@ -86,7 +86,7 @@ interface Entry {
 
 const BODY_LIMIT = 1024;
 const STAMP_WAIT_MS = 1_000;
-export const KIRO_SESSIONS_FAILED =
+const KIRO_SESSIONS_FAILED =
   'Kiro could not list your sessions. See the terminal that runs npm run dev.';
 export const KIRO_SESSION_OPEN_FAILED =
   'Kiro could not open this session. See the terminal that runs npm run dev.';

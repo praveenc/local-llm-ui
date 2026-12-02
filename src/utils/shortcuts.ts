@@ -6,7 +6,7 @@
 
 type KeyLike = Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey'>;
 
-export const isMac = (): boolean =>
+const isMac = (): boolean =>
   typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform);
 
 /** Cmd+K on macOS, Ctrl+K elsewhere; either one is accepted */
@@ -17,7 +17,7 @@ export const isModelPickerShortcut = (e: KeyLike): boolean =>
 export const isFocusComposerShortcut = (e: KeyLike, target: EventTarget | null): boolean =>
   e.key === '/' && !e.metaKey && !e.ctrlKey && !e.altKey && !isEditableTarget(target);
 
-export const isEditableTarget = (target: EventTarget | null): boolean => {
+const isEditableTarget = (target: EventTarget | null): boolean => {
   if (!(target instanceof HTMLElement)) return false;
   return (
     target.isContentEditable ||

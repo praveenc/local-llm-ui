@@ -225,7 +225,7 @@ export const PromptInputActionAddAttachments = ({
   );
 };
 
-export type PromptInputMessage = {
+type PromptInputMessage = {
   text: string;
   files: FileUIPart[];
 };
@@ -718,9 +718,9 @@ export const PromptInputTools = ({ className, ...props }: PromptInputToolsProps)
   <div className={cn('flex items-center gap-1', className)} {...props} />
 );
 
-export type PromptInputButtonProps = ComponentProps<typeof InputGroupButton>;
+type PromptInputButtonProps = ComponentProps<typeof InputGroupButton>;
 
-export const PromptInputButton = ({
+const PromptInputButton = ({
   variant = 'ghost',
   className,
   size,
@@ -834,9 +834,9 @@ export const PromptInputSubmit = ({
   );
 };
 
-export type PromptInputHoverCardProps = ComponentProps<typeof HoverCard>;
+type PromptInputHoverCardProps = ComponentProps<typeof HoverCard>;
 
-export const PromptInputHoverCard = ({
+const PromptInputHoverCard = ({
   openDelay = 0,
   closeDelay = 0,
   ...props
@@ -844,9 +844,9 @@ export const PromptInputHoverCard = ({
   <HoverCard closeDelay={closeDelay} openDelay={openDelay} {...props} />
 );
 
-export type PromptInputHoverCardContentProps = ComponentProps<typeof HoverCardContent>;
+type PromptInputHoverCardContentProps = ComponentProps<typeof HoverCardContent>;
 
-export const PromptInputHoverCardContent = ({
+const PromptInputHoverCardContent = ({
   align = 'start',
   ...props
 }: PromptInputHoverCardContentProps) => <HoverCardContent align={align} {...props} />;

@@ -5,7 +5,7 @@
 import type { ChildProcess } from 'child_process';
 import type { Readable, Writable } from 'stream';
 
-export const DEFAULT_MAX_LINE_BYTES = 64 * 1024 * 1024;
+const DEFAULT_MAX_LINE_BYTES = 64 * 1024 * 1024;
 
 export class AcpError extends Error {
   readonly code: number;

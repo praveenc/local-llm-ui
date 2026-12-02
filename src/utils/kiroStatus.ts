@@ -4,7 +4,7 @@
  */
 
 /** Lowest supported major version. Kiro CLI 2 has no v3 engine. */
-export const MIN_KIRO_MAJOR_VERSION = 3;
+const MIN_KIRO_MAJOR_VERSION = 3;
 
 export type KiroAccountType = 'builder-id' | 'identity-center' | 'api-key' | 'other';
 
@@ -24,8 +24,6 @@ export type KiroStatus =
   | { state: 'unsupported'; path: string; version: string }
   | { state: 'signed-out'; path: string; version: string }
   | { state: 'signed-in'; path: string; version: string; account: KiroAccount };
-
-export type KiroState = KiroStatus['state'];
 
 /** The version in `kiro-cli --version` output ("kiro-cli 3.5.0"), or undefined */
 export function parseKiroVersion(output: string): string | undefined {

@@ -11,7 +11,7 @@ import { kiroService } from '../services';
 import type { KiroUsage } from '../utils/kiroUsage';
 import { useKiroStatus } from './useKiroStatus';
 
-export const KIRO_USAGE_QUERY_KEY = ['kiro-usage'] as const;
+const KIRO_USAGE_QUERY_KEY = ['kiro-usage'] as const;
 
 export function useKiroUsage(): KiroUsage | null | undefined {
   const { status } = useKiroStatus();

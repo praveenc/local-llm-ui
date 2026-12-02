@@ -8,7 +8,7 @@
 import type { ThinkingEffort } from './thinkingEffort.ts';
 
 /** Kiro's effort levels, lowest first. `none` turns thinking off. */
-export const KIRO_EFFORT_LEVELS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+const KIRO_EFFORT_LEVELS = ['none', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type KiroEffortLevel = (typeof KIRO_EFFORT_LEVELS)[number];
 
 export interface KiroModel {

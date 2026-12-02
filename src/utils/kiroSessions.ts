@@ -13,7 +13,7 @@ import { parseSessionOptionsSnapshot } from './sessionOptions.ts';
 import type { SessionOptionsSnapshot } from './sessionOptions.ts';
 
 /** Kiro's title of a session that was never used (D19) */
-export const KIRO_NEW_SESSION_TITLE = 'New Session';
+const KIRO_NEW_SESSION_TITLE = 'New Session';
 /** The list keeps at most this many sessions, newest first */
 export const KIRO_SESSIONS_MAX = 2_000;
 /** The server keeps the parsed list this long (ms) */

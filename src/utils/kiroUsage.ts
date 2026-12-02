@@ -8,7 +8,7 @@
  * … } }`. The app shows Kiro's own numbers and never works them out again.
  */
 
-export interface KiroCredits {
+interface KiroCredits {
   /** Credits used in this billing cycle */
   used: number;
   /** The credit limit. Not meaningful when `hasLimit` is false. */

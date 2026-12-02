@@ -268,5 +268,3 @@ const modelDetail = (model: UnifiedModel): string => {
     .filter(Boolean)
     .join(' · ');
 };
-
-export default ModelSelectorButton;
