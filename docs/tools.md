@@ -27,6 +27,25 @@ Free plans can change. Look at the pricing page of each provider for the current
 
 The globe button shows only when a provider has a key. Web search is then on in each new chat, and the button shows a filled circle in the theme color. Its tooltip says **Web search enabled**. To turn web search off for one chat, click the button. The next new chat, or a chat that you open from the sidebar, starts with web search on again. To start each chat with web search off, turn off **Search the web by default** in **Preferences → Web Search**.
 
+### When a provider fails
+
+The app tells you why a provider failed, and when you can search with it again:
+
+| Problem | Message (example) | Toast |
+|---|---|---|
+| Too many requests in a short time | **Too many requests at a time. Try again in 12 s.** | Yes |
+| No credit or no monthly quota left | **The monthly quota is used up. It resets on 1 Jan.** | Yes |
+| A spending limit that you set is reached | **The monthly usage limit that you set is reached. It resets on 1 Jan.** | Yes |
+| The provider does not accept the key | **The API key is not valid. Check it in Preferences > Web Search.** | Yes |
+| No answer, or the provider is down | **No answer in 15 s.** | Only if no other provider answered |
+
+The free credits and the monthly quotas of all three providers reset on the first day of each month (UTC).
+
+- If all providers fail, a **Web search failed** toast gives the reason for each provider.
+- If a provider fails and the next provider answers, a **Web search used** toast names the provider that answered. It shows only for a rate limit, no quota, or a bad key. You would not see these problems otherwise, because the search worked.
+- The same problem of the same provider shows one toast in 10 minutes.
+- The search step above the answer also shows the reasons. Click the step to see them.
+
 Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
 
 The model decides how many searches it makes. For a wide question, it often splits the question into several searches, one for each part. To limit this, lower **Max Tool Steps** or ask for one search in your message.

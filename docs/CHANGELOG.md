@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- Web search errors say what is wrong and what to do. Before, a failed provider showed only an HTTP status, for example `HTTP 402 (NO_MORE_CREDITS: No more credits)`. Now the app reads the error codes of Brave Search, Exa, and Tavily. It tells a rate limit, no credit or quota left, a spending limit, and a bad key apart, and gives the reset date or the wait time. A toast shows when all providers fail. A toast also shows when a fallback answered after a rate limit, no quota, or a bad key, because the search worked and the problem was not visible before ([#275])
+
 ## [1.7.4] - 2026-12-01
 
 PR numbers link to GitHub.
@@ -543,6 +549,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#275]: https://github.com/praveenc/local-llm-ui/pull/275
 [#273]: https://github.com/praveenc/local-llm-ui/pull/273
 [#270]: https://github.com/praveenc/local-llm-ui/pull/270
 [#269]: https://github.com/praveenc/local-llm-ui/pull/269

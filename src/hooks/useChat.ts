@@ -22,6 +22,7 @@ import { kiroService } from '../services/kiro';
 import { prepareKiroSend } from '../services/kiroSyncs';
 import { notifyReply } from '../services/replyNotices';
 import type { KiroModelMeta } from '../services/types';
+import { notifyWebSearch } from '../services/webSearchNotices';
 import type { FilePart, MessagePart, ToolCallPart, UIMessage } from '../types/ai-messages';
 import {
   base64Size,
@@ -66,7 +67,7 @@ import {
 import { createSseLineReader } from '../utils/sseLines';
 import { supportsThinkingEffort, thinkingEffortOptions, withoutMax } from '../utils/thinkingEffort';
 import type { ThinkingEffort } from '../utils/thinkingEffort';
-import { toStoredToolCall } from '../utils/toolResults';
+import { isWebSearchTool, toStoredToolCall } from '../utils/toolResults';
 import { type MessageUsage, parseMessageUsage } from '../utils/usage';
 import { buildWebSearchHeaders } from '../utils/webSearch';
 import { useConversation, useConversationMutations } from './index';
@@ -896,6 +897,9 @@ export function useChat({
               };
               const { id, result, error } = toolResult;
               const existing = toolCalls.get(id);
+              if (existing && !error && isWebSearchTool(existing.toolName)) {
+                notifyWebSearch(result);
+              }
               if (existing) {
                 toolCalls.set(
                   id,

@@ -127,3 +127,43 @@ export const buildWebSearchHeaders = (prefs: WebSearchPreferences): Record<strin
   }
   return headers;
 };
+
+/**
+ * Why a provider failed. The browser shows a toast for some kinds: see
+ * src/services/webSearchNotices.ts.
+ * - `rate-limited`: too many requests in a short time (HTTP 429).
+ * - `quota`: no credit or no monthly quota left, or a spending limit is reached.
+ * - `auth`: the provider does not accept the API key.
+ * - `timeout`, `unavailable`: no answer, or an outage. These usually pass.
+ */
+export type WebSearchIssueKind =
+  'rate-limited' | 'quota' | 'auth' | 'timeout' | 'unavailable' | 'other';
+
+export interface WebSearchIssue {
+  provider: WebSearchProvider;
+  kind: WebSearchIssueKind;
+  /** One or two sentences for the user, without the provider name */
+  message: string;
+}
+
+const ISSUE_KINDS: readonly WebSearchIssueKind[] = [
+  'rate-limited',
+  'quota',
+  'auth',
+  'timeout',
+  'unavailable',
+  'other',
+];
+
+/** The issues of a web search tool output. Drops entries that are not valid. */
+export const parseWebSearchIssues = (value: unknown): WebSearchIssue[] => {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (v): v is WebSearchIssue =>
+      typeof v === 'object' &&
+      v !== null &&
+      isWebSearchProvider((v as WebSearchIssue).provider) &&
+      ISSUE_KINDS.includes((v as WebSearchIssue).kind) &&
+      typeof (v as WebSearchIssue).message === 'string'
+  );
+};
