@@ -624,7 +624,6 @@ Items identified but not yet implemented (long-term):
 | CSP/security headers | SEC-12 | Not applicable to Vite dev server; needed for production |
 | Human-in-the-loop for MCP tools | LLM06 | Significant UX/architecture work |
 | MCP tool output sandboxing | LLM01 | Requires framework-level support |
-| zod 3.x inside `@lmstudio/sdk` (GHSA-mrhx-c7xc-m3w5, high) | Dependency | No patched zod 3 exists. `@lmstudio/sdk` 2.1.0 (latest) needs zod 3 and fails at import with zod 4 (`innerType is not a function`). It only parses responses from the local LM Studio server, not user input. Revisit when the SDK moves to zod 4. |
 
 ---
 
@@ -641,6 +640,7 @@ Items identified but not yet implemented (long-term):
 | 2026-11-30 | Proxy error logs (#260) | 1 (the chat proxies logged the whole error object, so an `APICallError` showed the request body with the system prompt) | 1 of 1 |
 | 2026-12-01 | Kiro permission answer log (SEC-17, #244) | 1 (each answer wrote the same line, with no option kind and no tool name; the new kind and name pass a fixed list and a strict pattern) | 1 of 1 |
 | 2026-11-30 | CORS helper after SEC-13 (SEC-05, #255) | 1 (`setCORSHeaders` and the `OPTIONS` branches had no effect, because the guard rejects cross-site requests first; removed) | 1 of 1 |
+| 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
 
@@ -664,7 +664,7 @@ server/
 ├── bedrock-aisdk-proxy.ts  # Bedrock AI SDK (uses security.ts)
 ├── bedrock-proxy.ts        # Legacy Bedrock (uses security.ts)
 ├── lmstudio-aisdk-proxy.ts # LM Studio chat (uses security.ts)
-├── lmstudio-proxy.ts       # LM Studio SDK model list (reads no body)
+├── lmstudio-proxy.ts       # LM Studio model list from its REST API (reads no body)
 ├── mantle-proxy.ts         # Bedrock Mantle (uses security.ts)
 └── ollama-aisdk-proxy.ts   # Ollama (uses security.ts)
 ```

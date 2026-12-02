@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- `npm audit` reports 0 vulnerabilities. Advisories from 2026-12-01 covered cross-spawn (critical), minimatch, ws, and zod 3 (high). cross-spawn, minimatch, and ws are updated. zod 3 has no fix, so the app no longer uses `@lmstudio/sdk`, which needed it ([#273])
+
+#### Changed
+
+- The LM Studio model list comes from LM Studio's REST API (`/api/v1/models`), not from the LM Studio SDK. The picker still shows all downloaded LLMs with the same names. The model id is now LM Studio's model key. For most models the key is the same as the old id. A chat that used a model whose key is different (for example `qwen3.8-27b-uncensored-mlx` instead of `orcarouter/Qwen3.8-27B-Uncensored-MLX`) does not find its model: select the model again. An LM Studio with no REST API shows only the loaded models ([#273])
+
 ## [1.7.3] - 2026-12-01
 
 PR numbers link to GitHub.
@@ -520,6 +530,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#273]: https://github.com/praveenc/local-llm-ui/pull/273
 [#270]: https://github.com/praveenc/local-llm-ui/pull/270
 [#269]: https://github.com/praveenc/local-llm-ui/pull/269
 [#268]: https://github.com/praveenc/local-llm-ui/pull/268

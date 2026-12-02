@@ -5,7 +5,6 @@ const LMSTUDIO_BASE_URL = '/api/lmstudio/v1';
 const LMSTUDIO_SDK_URL = '/api/lmstudio-sdk';
 
 export interface LMStudioModelInfo extends ModelInfo {
-  modelKey?: string;
   maxContextLength?: number;
   architecture?: string;
   paramsString?: string;
@@ -22,7 +21,7 @@ export class LMStudioService {
 
   async getModels(): Promise<LMStudioModelInfo[]> {
     try {
-      // Try SDK endpoint first (shows all downloaded models)
+      // The server's REST list first (all downloaded models)
       const sdkResponse = await fetch(`${this.sdkUrl}/models`);
 
       if (sdkResponse.ok) {
@@ -33,7 +32,6 @@ export class LMStudioService {
             (model: {
               modelId: string;
               modelName: string;
-              modelKey?: string;
               maxContextLength?: number;
               architecture?: string;
               paramsString?: string;
@@ -41,19 +39,18 @@ export class LMStudioService {
             }) => ({
               modelId: model.modelId,
               modelName: model.modelName,
-              modelKey: model.modelKey,
               provider: 'lmstudio' as const,
               maxContextLength: model.maxContextLength,
               architecture: model.architecture,
               paramsString: model.paramsString,
-              // The SDK list says whether the model reads images (D-A c)
+              // LM Studio says whether the model reads images (D-A c)
               vision: model.vision === true,
             })
           );
         }
       } else {
         const errorData = await sdkResponse.json().catch(() => ({}));
-        // If SDK returns an error, throw it so we can show proper error message
+        // Show the server's error text
         if (errorData.error) {
           throw new Error(errorData.error);
         }
