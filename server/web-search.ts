@@ -4,7 +4,8 @@
  * One `webSearch` tool that calls Brave Search, Exa, or Tavily. It tries the providers in the
  * order that the browser sends. When a provider fails (no quota left, rate limit, bad key,
  * timeout, or outage), it tries the next one. The result has the same shape for all
- * providers, so the chat UI shows it the same way.
+ * providers, so the chat UI shows it the same way. Each failure gets a kind and a message
+ * from the provider's documented error codes (see `toIssue`).
  *
  * API keys come from request headers. Do not log them.
  */
@@ -19,7 +20,7 @@ import {
   WEB_SEARCH_PROVIDER_LABELS,
   isWebSearchProvider,
 } from '../src/utils/webSearch.ts';
-import type { WebSearchProvider } from '../src/utils/webSearch.ts';
+import type { WebSearchIssue, WebSearchProvider } from '../src/utils/webSearch.ts';
 
 export interface WebSearchProviderKey {
   provider: WebSearchProvider;
@@ -42,6 +43,8 @@ export interface WebSearchOutput {
   results: WebSearchResult[];
   /** Providers that failed before a provider returned results, or all of them */
   failures?: string[];
+  /** The same failures with their kind, for the browser's toasts */
+  issues?: WebSearchIssue[];
   /** Set when all providers failed */
   error?: string;
 }
@@ -112,29 +115,34 @@ export async function searchWeb(
   timeRange?: TimeRange,
   abortSignal?: AbortSignal
 ): Promise<WebSearchOutput> {
-  const failures: string[] = [];
+  const issues: WebSearchIssue[] = [];
 
   for (const { provider, apiKey } of providers) {
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
     try {
       const results = await SEARCHERS[provider](apiKey, query, timeRange, signal);
-      return { query, provider, results, ...(failures.length > 0 && { failures }) };
+      return { query, provider, results, ...(issues.length > 0 && failureFields(issues)) };
     } catch (error) {
       if (abortSignal?.aborted) throw error;
-      const failure = `${WEB_SEARCH_PROVIDER_LABELS[provider]}: ${describeError(error)}`;
-      console.warn(`[web search] ${failure}`);
-      failures.push(failure);
+      const issue = toIssue(provider, error);
+      // The kind and the status only: the message can hold text from the provider
+      console.warn(
+        `[web search] ${WEB_SEARCH_PROVIDER_LABELS[provider]}: ${issue.kind}` +
+          (error instanceof SearchError ? ` (HTTP ${error.status})` : '')
+      );
+      issues.push(issue);
     }
   }
 
+  const { failures } = failureFields(issues);
   return {
     query,
     results: [],
-    failures,
+    ...(issues.length > 0 && { failures, issues }),
     error:
-      failures.length > 0
-        ? `Web search failed. ${failures.join('; ')}`
+      issues.length > 0
+        ? `Web search failed. ${failures.join(' ')}`
         : 'Web search failed: no provider has an API key.',
   };
 }
@@ -306,10 +314,47 @@ async function requestJson(
     body = undefined;
   }
   if (!response.ok) {
-    const detail = errorDetail(body);
-    throw new Error(`HTTP ${response.status}${detail ? ` (${detail})` : ''}`);
+    throw new SearchError(
+      response.status,
+      errorCode(body),
+      errorDetail(body),
+      retryAfterSeconds(response.headers)
+    );
   }
   return body;
+}
+
+/** An answer with an error status from a search provider */
+export class SearchError extends Error {
+  readonly status: number;
+  /** Brave `error.code` or Exa `tag`, for example `QUOTA_LIMITED` */
+  readonly code: string | undefined;
+  readonly retryAfter: number | undefined;
+
+  constructor(status: number, code?: string, detail?: string, retryAfter?: number) {
+    super(`HTTP ${status}${detail ? ` (${detail})` : ''}`);
+    this.name = 'SearchError';
+    this.status = status;
+    this.code = code;
+    this.retryAfter = retryAfter;
+  }
+}
+
+/** Brave `{ error: { code } }` or Exa `{ tag }` */
+function errorCode(body: unknown): string | undefined {
+  if (!body || typeof body !== 'object') return undefined;
+  const { error, tag } = body as Record<string, unknown>;
+  if (error && typeof error === 'object') {
+    const { code } = error as Record<string, unknown>;
+    if (typeof code === 'string') return code;
+  }
+  return typeof tag === 'string' ? tag : undefined;
+}
+
+/** `Retry-After` in seconds. Exa and Tavily can send it; Brave does not. */
+function retryAfterSeconds(headers: Headers): number | undefined {
+  const value = Number(headers.get('retry-after'));
+  return Number.isFinite(value) && value > 0 ? Math.ceil(value) : undefined;
 }
 
 /** The error text from a Brave, Exa, or Tavily error body */
@@ -334,11 +379,78 @@ function errorDetail(body: unknown): string | undefined {
   return text ? text.slice(0, MAX_ERROR_CHARS) : undefined;
 }
 
-function describeError(error: unknown): string {
-  if (error instanceof Error && error.name === 'TimeoutError') {
-    return `no response in ${REQUEST_TIMEOUT_MS / 1000} s`;
+/** The failure text for the model and the tool row: "Exa: No credits are left. ..." */
+function failureFields(issues: WebSearchIssue[]): { failures: string[]; issues: WebSearchIssue[] } {
+  return {
+    failures: issues.map((i) => `${WEB_SEARCH_PROVIDER_LABELS[i.provider]}: ${i.message}`),
+    issues,
+  };
+}
+
+/** "1 Jan": the free credits and monthly quotas of all three providers reset on the 1st (UTC) */
+export function nextMonthlyReset(now = new Date()): string {
+  const reset = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1));
+  return reset.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+const KEY_MESSAGE = 'The API key is not valid. Check it in Preferences > Web Search.';
+
+/**
+ * The kind and the message of a failure. The codes come from the providers' docs:
+ * - Brave: https://api-dashboard.search.brave.com/documentation/guides/rate-limiting
+ * - Exa: https://exa.ai/docs/admin/error-codes.md
+ * - Tavily: https://docs.tavily.com/documentation/rate-limits (429). The docs read on
+ *   2026-12-01 do not list 432 and 433; Tavily sends them when the plan credits or the
+ *   pay-as-you-go limit run out.
+ */
+export function toIssue(provider: WebSearchProvider, error: unknown): WebSearchIssue {
+  const issue = (kind: WebSearchIssue['kind'], message: string): WebSearchIssue => ({
+    provider,
+    kind,
+    message,
+  });
+  // AbortSignal.timeout() rejects with a DOMException, which is not always an Error
+  if ((error as { name?: unknown } | null)?.name === 'TimeoutError') {
+    return issue('timeout', `No answer in ${REQUEST_TIMEOUT_MS / 1000} s.`);
   }
-  return error instanceof Error ? error.message : String(error);
+  if (!(error instanceof SearchError)) {
+    return issue('unavailable', 'Could not connect. Check the network connection.');
+  }
+
+  const { status, code, retryAfter } = error;
+  const reset = nextMonthlyReset();
+  if (status === 429 && code === 'QUOTA_LIMITED') {
+    return issue('quota', `The monthly quota is used up. It resets on ${reset}.`);
+  }
+  if (status === 429) {
+    const wait = retryAfter ? `in ${retryAfter} s` : 'in a moment';
+    return issue('rate-limited', `Too many requests at a time. Try again ${wait}.`);
+  }
+  if (status === 401 || status === 403) return issue('auth', KEY_MESSAGE);
+  if (status === 402 || status === 432 || status === 433) {
+    switch (code) {
+      case 'CREDIT_EXHAUSTED':
+        return issue(
+          'quota',
+          `The credit is used up. The free credit renews on ${reset}. To search before then, add credit in the Brave Search dashboard.`
+        );
+      case 'USAGE_LIMIT_EXCEEDED':
+        return issue(
+          'quota',
+          `The monthly usage limit that you set is reached. It resets on ${reset}.`
+        );
+      case 'API_KEY_BUDGET_EXCEEDED':
+        return issue('quota', 'The spending limit of this API key is reached.');
+      case 'TEAM_BUDGET_EXCEEDED':
+        return issue('quota', 'The spending limit of the team is reached.');
+    }
+    if (status === 433) return issue('quota', 'The pay-as-you-go limit is reached.');
+    return issue('quota', `No credits are left. The free credits renew on ${reset}.`);
+  }
+  if (status >= 500) {
+    return issue('unavailable', `The service is not available (HTTP ${status}). Try again later.`);
+  }
+  return issue('other', `${error.message}.`);
 }
 
 function startOf(timeRange: TimeRange): string {
