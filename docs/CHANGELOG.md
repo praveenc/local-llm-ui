@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.4] - 2026-12-01
+
+PR numbers link to GitHub.
+
+Version 1.7.4 is a security fix release. `npm audit` reports 0 vulnerabilities again, after new advisories of 2026-12-01 for cross-spawn (critical), minimatch, ws, and zod 3. The app no longer uses the LM Studio SDK, because it needs zod 3, which has no fix. The LM Studio model list now comes from LM Studio's REST API.
+
+**Upgrade notes.**
+
+- Run `npm install` after you pull this version, so that the fixed packages install and `@lmstudio/sdk` is removed.
+- Chats, saved prompts, and preferences do not change, and there is no database change.
+- The id of an LM Studio model is now LM Studio's model key. For most models it is the same as before. A chat that used a model with a different key does not find its model: select the model again ([#273]).
+- The model picker shows all downloaded LM Studio models only when LM Studio has its REST API (`/api/v1/models`). Without it, the picker shows only the loaded models ([#273]).
+
 ### 2026-12
 
 #### Fixed
@@ -660,7 +673,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.3...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.4...HEAD
+[1.7.4]: https://github.com/praveenc/local-llm-ui/compare/v1.7.3...v1.7.4
 [1.7.3]: https://github.com/praveenc/local-llm-ui/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/praveenc/local-llm-ui/compare/v1.7.1...v1.7.2
 [1.7.1]: https://github.com/praveenc/local-llm-ui/compare/v1.7.0...v1.7.1
