@@ -29,7 +29,7 @@ export interface WebSearchProviderKey {
 
 export type TimeRange = 'day' | 'week' | 'month' | 'year';
 
-export interface WebSearchResult {
+interface WebSearchResult {
   title: string;
   url: string;
   content: string;
@@ -55,7 +55,7 @@ export const WEB_SEARCH_KEY_REQUIRED_ERROR =
 const MAX_RESULTS = 5;
 const MAX_CONTENT_CHARS = 1500;
 const MAX_ERROR_CHARS = 200;
-export const REQUEST_TIMEOUT_MS = 15_000;
+const REQUEST_TIMEOUT_MS = 15_000;
 
 const TIME_RANGE_DAYS: Record<TimeRange, number> = { day: 1, week: 7, month: 31, year: 365 };
 const BRAVE_FRESHNESS: Record<TimeRange, string> = {

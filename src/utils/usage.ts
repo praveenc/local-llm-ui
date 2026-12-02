@@ -169,8 +169,8 @@ export function addUsage(usages: Array<MessageUsage | undefined>): UsageTotals {
 /** How full the context window is: from 70% it is near the limit, from 90% almost full */
 export type ContextLevel = 'ok' | 'near' | 'full';
 
-export const CONTEXT_NEAR = 0.7;
-export const CONTEXT_FULL = 0.9;
+const CONTEXT_NEAR = 0.7;
+const CONTEXT_FULL = 0.9;
 
 export function contextLevel(usedTokens: number, maxTokens: number): ContextLevel {
   const fraction = maxTokens > 0 ? usedTokens / maxTokens : 0;

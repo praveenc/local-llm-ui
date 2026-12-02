@@ -47,7 +47,7 @@ const errorText = (error: unknown) =>
  * turns that the terminal made before it are not imported. Without `count` such a chat is left
  * as it is (a send: the next open counts). Never rejects: the chat keeps its messages.
  */
-export async function syncKiroChat(
+async function syncKiroChat(
   conversationId: string,
   { count = false, onSync }: { count?: boolean; onSync?: () => void } = {}
 ): Promise<void> {

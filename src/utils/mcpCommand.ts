@@ -48,7 +48,7 @@ export function classifyCommand(raw: string): CommandShape {
  * Characters that the app refuses in an argument. No shell runs, so they do nothing there; the
  * rule stays as a second line of defense (SEC-01).
  */
-export const SHELL_METACHAR_PATTERN = /[;&|`$(){}!<>]/;
+const SHELL_METACHAR_PATTERN = /[;&|`$(){}!<>]/;
 
 /** The number (from 1) of the first argument with a refused character, or null */
 export function findDisallowedArgument(args: readonly string[]): number | null {

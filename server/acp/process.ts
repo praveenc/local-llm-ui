@@ -110,7 +110,7 @@ interface PsRow {
   pgid: number;
 }
 
-export function parsePs(output: string): PsRow[] {
+function parsePs(output: string): PsRow[] {
   const rows: PsRow[] = [];
   for (const line of output.split('\n')) {
     const [pid, ppid, pgid] = line.trim().split(/\s+/).map(Number);
@@ -125,7 +125,7 @@ export function parsePs(output: string): PsRow[] {
  * The child's group and the group of every descendant, without the group of this app
  * and without group 0 or 1.
  */
-export function descendantGroups(rows: PsRow[], root: number): number[] {
+function descendantGroups(rows: PsRow[], root: number): number[] {
   const own = rows.find((r) => r.pid === process.pid)?.pgid;
   const byParent = new Map<number, PsRow[]>();
   for (const row of rows) {
@@ -149,7 +149,7 @@ export function descendantGroups(rows: PsRow[], root: number): number[] {
 }
 
 /** The groups of the root and all its descendants now, from one `ps` snapshot */
-export function snapshotGroups(root: number): Promise<number[]> {
+function snapshotGroups(root: number): Promise<number[]> {
   return new Promise((resolve) => {
     execFile('ps', PS_ARGS, { encoding: 'utf8', maxBuffer: PS_MAX_BUFFER }, (error, stdout) => {
       resolve(error ? [root] : descendantGroups(parsePs(stdout), root));
@@ -192,7 +192,7 @@ export async function recordProcessGroups(child: ChildProcess): Promise<void> {
 }
 
 /** The groups recorded for the child, with its own group */
-export function recordedGroups(child: ChildProcess): number[] {
+function recordedGroups(child: ChildProcess): number[] {
   return [...(tracked.get(child) ?? [])];
 }
 

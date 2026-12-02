@@ -14,7 +14,7 @@
 const PREFERENCES_KEY = 'local-llm-ui-preferences';
 
 /** Old localStorage entry → field of the preferences object */
-export const LEGACY_API_KEYS = [
+const LEGACY_API_KEYS = [
   ['GROQ_API_KEY', 'groqApiKey'],
   ['CEREBRAS_API_KEY', 'cerebrasApiKey'],
   ['ANTHROPIC_API_KEY', 'anthropicApiKey'],

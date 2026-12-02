@@ -17,7 +17,7 @@ export type Provider =
   | 'anthropic'
   | 'openrouter'
   | 'kiro';
-export type MessageRole = 'user' | 'assistant' | 'system';
+type MessageRole = 'user' | 'assistant' | 'system';
 export type ConversationStatus = 'active' | 'archived';
 /** The user's thumbs up or thumbs down on an assistant message */
 export type MessageFeedback = 'helpful' | 'not-helpful';
@@ -57,7 +57,7 @@ export interface NewAttachment {
   data?: ArrayBuffer;
 }
 
-export interface MessageParameters {
+interface MessageParameters {
   maxTokens?: number;
   thinkingEffort?: ThinkingEffort;
 }
@@ -136,8 +136,7 @@ export interface KiroConversationSession extends KiroSessionSync {
   options?: SessionOptionValues;
 }
 
-// Input types for creating new records (id is auto-generated)
-export type CreateConversationInput = Omit<Conversation, 'id'>;
+// Input type for a new message (id is auto-generated)
 export type CreateMessageInput = Omit<Message, 'id'>;
 
 /**

@@ -15,9 +15,9 @@ export type KiroLoginEvent =
   | { state: 'done'; status: KiroStatus }
   | { state: 'error'; message: string };
 
-export const START_URL_ERROR =
+const START_URL_ERROR =
   'Enter the start URL of your IAM Identity Center, for example https://my-company.awsapps.com/start';
-export const REGION_ERROR = 'Enter a Region, for example us-east-1';
+const REGION_ERROR = 'Enter a Region, for example us-east-1';
 
 /** Hosts of the sign-in pages that every account can use */
 const AWSAPPS_SUFFIXES = ['.awsapps.com', '.awsapps.cn'];

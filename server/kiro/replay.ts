@@ -35,7 +35,7 @@ export const KIRO_REPLAY_NO_RESULT = 'The reply ended before this tool returned 
 /** Room for the other fields of the response, in bytes */
 const ENVELOPE_BYTES = 64 * 1024;
 
-export type KiroReplayResult = Pick<
+type KiroReplayResult = Pick<
   KiroSessionOpenResponse,
   'messages' | 'turns' | 'imagesLeftOut' | 'turnsLeftOut' | 'model'
 >;

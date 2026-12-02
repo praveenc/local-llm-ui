@@ -8,10 +8,10 @@
  * Keep this file free of DOM and Node imports.
  */
 
-export type ClaudeFamily = 'fable' | 'mythos' | 'opus' | 'sonnet' | 'haiku';
+type ClaudeFamily = 'fable' | 'mythos' | 'opus' | 'sonnet' | 'haiku';
 
 /** Where a Bedrock request runs. Regional endpoints cost more for Claude 4.5 and later. */
-export type BedrockRouting = 'global' | 'regional';
+type BedrockRouting = 'global' | 'regional';
 
 export interface ClaudeModel {
   family: ClaudeFamily;

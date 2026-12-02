@@ -22,7 +22,7 @@ export const MCP_IMPORT_SCAN_BODY_LIMIT = 1024;
 export const MCP_IMPORT_READ_BODY_LIMIT = 16 * 1024;
 
 /** The keys of a read body, or an error text */
-export function parseReadRequest(json: unknown): { keys: string[] } | { error: string } {
+function parseReadRequest(json: unknown): { keys: string[] } | { error: string } {
   if (typeof json !== 'object' || json === null || Array.isArray(json)) {
     return { error: 'The request needs a list of keys' };
   }

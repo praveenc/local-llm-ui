@@ -14,7 +14,7 @@ export type ColorTheme = 'neutral' | 'cosmic-night' | 'cobaltz' | 'rose-pine';
 export const DEFAULT_COLOR_THEME: ColorTheme = 'neutral';
 
 /** Colors for the small preview in the theme picker */
-export interface ThemeSwatch {
+interface ThemeSwatch {
   /** Variant name shown under the theme name, for example "Dawn" */
   name: string;
   background: string;

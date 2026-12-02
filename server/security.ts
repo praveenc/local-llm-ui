@@ -366,7 +366,7 @@ export function sendJson(
   return bytes;
 }
 
-export interface ChatRequestFile {
+interface ChatRequestFile {
   name: string;
   format: string;
   /** base64 */
@@ -547,7 +547,7 @@ export function abortOnClose(res: ServerResponse): AbortSignal {
  * True for the error of a call that `abortOnClose` stopped. It checks the name only: `fetch` throws
  * a DOMException, which is not an `Error` of every realm.
  */
-export function isAbortError(error: unknown): boolean {
+function isAbortError(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&

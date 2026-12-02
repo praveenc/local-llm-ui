@@ -13,7 +13,7 @@ import { getModelContextLimits } from './modelContext';
 import type { MessageUsage, StepUsage } from './usage';
 
 /** USD per million tokens */
-export interface Rates {
+interface Rates {
   input: number;
   output: number;
   /** Writing to the prompt cache (5-minute cache) */
@@ -22,7 +22,7 @@ export interface Rates {
   cacheRead: number;
 }
 
-export interface PriceList {
+interface PriceList {
   rates: Rates;
   /** Higher rates for a model call whose input is over the threshold (Claude Haiku 5.5) */
   longPrompt?: { overInputTokens: number; rates: Rates };
@@ -33,10 +33,6 @@ export interface PriceList {
 
 export type Price = { kind: 'priced'; list: PriceList } | { kind: 'free' } | { kind: 'unknown' };
 
-/** The date that CLAUDE_PRICES was copied from the pricing page */
-export const CLAUDE_PRICES_DATE = '2026-11-24';
-export const CLAUDE_PRICES_SOURCE = 'https://platform.claude.com/docs/en/about-claude/pricing';
-
 const rates = (input: number, output: number, cacheWrite: number, cacheRead: number): Rates => ({
   input,
   output,
@@ -46,8 +42,8 @@ const rates = (input: number, output: number, cacheWrite: number, cacheRead: num
 
 /**
  * Claude API prices in USD per million tokens: input, output, 5-minute cache write, cache read.
- * Copied from CLAUDE_PRICES_SOURCE on CLAUDE_PRICES_DATE. The Claude 3 rows are from the same
- * page before those models left it. See docs/ANTHROPIC_PRICING.md.
+ * Copied from https://platform.claude.com/docs/en/about-claude/pricing on 2026-11-24. The
+ * Claude 3 rows are from the same page before those models left it. See docs/ANTHROPIC_PRICING.md.
  */
 const CLAUDE_PRICES: Record<string, Pick<PriceList, 'rates' | 'longPrompt'>> = {
   'fable-5-2': { rates: rates(8, 40, 10, 0.2) },
@@ -133,7 +129,7 @@ export function priceFor(provider: Provider, modelId: string): Price {
 }
 
 /** USD for one model call */
-export function stepCost(list: PriceList, step: StepUsage): number {
+function stepCost(list: PriceList, step: StepUsage): number {
   const r =
     list.longPrompt && step.inputTokens > list.longPrompt.overInputTokens
       ? list.longPrompt.rates

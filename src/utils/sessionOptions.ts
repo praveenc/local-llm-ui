@@ -13,9 +13,9 @@ export const MAX_SESSION_OPTION_ENTRIES = 20;
 export const MAX_SESSION_OPTION_CHARS = 200;
 /** Names and descriptions are cut to these sizes for the browser */
 export const MAX_SESSION_OPTION_NAME_CHARS = 120;
-export const MAX_SESSION_OPTION_DESCRIPTION_CHARS = 300;
+const MAX_SESSION_OPTION_DESCRIPTION_CHARS = 300;
 /** The most values of one option that the browser gets (the agent list can be long) */
-export const MAX_SESSION_OPTION_VALUES = 200;
+const MAX_SESSION_OPTION_VALUES = 200;
 
 export interface SessionOptionValue {
   value: string;

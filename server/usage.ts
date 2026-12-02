@@ -23,7 +23,7 @@ interface StreamResultLike {
 }
 
 /** One model call. AI SDK input tokens already include the tokens read from or written to the cache. */
-export function toStepUsage(usage: UsageLike): StepUsage {
+function toStepUsage(usage: UsageLike): StepUsage {
   return {
     inputTokens: usage?.inputTokens ?? 0,
     outputTokens: usage?.outputTokens ?? 0,

@@ -47,7 +47,7 @@ const KIND_NAMES: Record<FileKind, string> = {
  * Refuse a request whose files the provider cannot take at all. Images count as possible for
  * the providers where they depend on the model (the browser checks the model).
  */
-export function checkMessageFiles(messages: ChatRequestMessage[], provider: Provider): void {
+function checkMessageFiles(messages: ChatRequestMessage[], provider: Provider): void {
   const accepts = fileAccepts(provider, { vision: true });
   for (const message of messages) {
     for (const file of message.files ?? []) {
@@ -77,7 +77,7 @@ function escapeAttribute(text: string): string {
 }
 
 /** The line for a file that does not decode as text */
-export const notReadableLine = (name: string): string =>
+const notReadableLine = (name: string): string =>
   `[File not readable as text: ${quoteFileName(name)}]`;
 
 /**
@@ -177,7 +177,7 @@ export function toModelMessages(
 }
 
 /** True when `error` is a refused file */
-export function isFileNotAccepted(error: unknown): error is FileNotAcceptedError {
+function isFileNotAccepted(error: unknown): error is FileNotAcceptedError {
   return error instanceof FileNotAcceptedError;
 }
 

@@ -36,7 +36,7 @@ const TOOL_LABELS: Record<string, string> = Object.fromEntries(
   MCP_IMPORT_TOOLS.map((tool) => [tool.id, tool.label])
 );
 
-export const toolLabel = (id: string): string => TOOL_LABELS[id] ?? id;
+const toolLabel = (id: string): string => TOOL_LABELS[id] ?? id;
 
 /** ok: read; missing: no file; too-large: over 4 MB; unreadable: not a file or not JSON */
 export type ScannedFileStatus = 'ok' | 'missing' | 'too-large' | 'unreadable';
@@ -97,7 +97,7 @@ export const FILE_STATUS_TEXT: Record<Exclude<ScannedFileStatus, 'ok' | 'missing
 export const MAX_READ_KEYS = 100;
 export const MAX_READ_KEY_LENGTH = 300;
 /** Longer names are left out of the scan, so that each key fits in MAX_READ_KEY_LENGTH */
-export const MAX_SERVER_NAME_LENGTH = 200;
+const MAX_SERVER_NAME_LENGTH = 200;
 
 export const readKey = (tool: string, revision: string, name: string): string =>
   `${tool}:${revision}:${name}`;
@@ -153,7 +153,7 @@ export function shortHash(text: string): string {
  * The command with the home folder written as `~/`, when the home folder is the one whose
  * `shortHash` the scan sent. The same form as the server's view of a file command.
  */
-export function homeFormByHash(command: string, homeHash: string | undefined): string {
+function homeFormByHash(command: string, homeHash: string | undefined): string {
   const trimmed = command.trim();
   if (!homeHash || !trimmed.startsWith('/')) return trimmed;
   for (let i = trimmed.indexOf('/', 1); i !== -1; i = trimmed.indexOf('/', i + 1)) {
@@ -419,7 +419,7 @@ export function sameServerKey(server: SameServerShape): string {
 
 // ─── The list ─────────────────────────────────────────────────────────────────
 
-export type ImportRowState = 'importable' | 'added' | 'blocked';
+type ImportRowState = 'importable' | 'added' | 'blocked';
 
 /** One row of the import list: the same server from one or more tools */
 export interface ImportRow {
@@ -441,7 +441,7 @@ export interface ImportRow {
 }
 
 /** "Kiro", "Kiro and Pi", "Kiro, Pi, and Cursor" */
-export function joinLabels(labels: readonly string[]): string {
+function joinLabels(labels: readonly string[]): string {
   if (labels.length <= 1) return labels[0] ?? '';
   if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
   return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
@@ -542,10 +542,7 @@ export const importableRows = (rows: readonly ImportRow[]): ImportRow[] =>
   rows.filter((row) => row.state === 'importable');
 
 /** The importable rows whose key "Not now" did not store (hashes, `dismissKey`) */
-export function newImportRows(
-  rows: readonly ImportRow[],
-  dismissed: readonly string[] = []
-): ImportRow[] {
+function newImportRows(rows: readonly ImportRow[], dismissed: readonly string[] = []): ImportRow[] {
   const seen = new Set(dismissed);
   return importableRows(rows).filter((row) => !seen.has(row.dismissKey));
 }

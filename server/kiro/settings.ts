@@ -41,8 +41,7 @@ export const KIRO_FOLDER_UNAVAILABLE =
 /** A stored folder that fails its check at the start of a new session */
 export class KiroFolderError extends KiroSessionError {}
 
-export type KiroSettingsResult =
-  { ok: true; folder: KiroFolderSetting } | { ok: false; error: string };
+type KiroSettingsResult = { ok: true; folder: KiroFolderSetting } | { ok: false; error: string };
 
 export interface KiroSettings {
   /** The stored folder for a new session, checked again; undefined for the default folder */

@@ -71,7 +71,7 @@ export const pickDefaultModel = (
 };
 
 /** Providers that run on this machine and cost nothing per request */
-export const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
+const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
 
 /**
  * First model of a local provider (Ollama, then LM Studio), for a first run with no saved or

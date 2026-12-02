@@ -36,7 +36,7 @@ async function responseError(response: Response): Promise<string> {
 export const KIRO_SIGN_IN_MESSAGE = 'Sign in to Kiro in Preferences → Providers';
 
 /** The error when an answer comes after its question ended */
-export const KIRO_QUESTION_ENDED = 'This question has ended';
+const KIRO_QUESTION_ENDED = 'This question has ended';
 
 /** Thrown when Kiro is signed out (401), so a caller can hide what needs Kiro */
 export class KiroSignedOutError extends Error {

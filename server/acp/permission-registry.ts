@@ -11,7 +11,7 @@
 import type { PermissionDecision, PromptPermissionHandler } from './permissions.ts';
 import type { Loose, PermissionOption } from './types.ts';
 
-export type PermissionAnswerResult = 'answered' | 'unknown' | 'invalid-option';
+type PermissionAnswerResult = 'answered' | 'unknown' | 'invalid-option';
 
 export interface PermissionRegistry {
   /** The prompt's permission handler: waits for `answer`, or `cancelled` when the signal aborts */

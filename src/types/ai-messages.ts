@@ -18,7 +18,7 @@ import { getMediaTypeFromFormat } from '../utils/mediaTypes';
 /**
  * Text part of a message
  */
-export interface TextPart {
+interface TextPart {
   type: 'text';
   text: string;
 }
@@ -26,7 +26,7 @@ export interface TextPart {
 /**
  * Reasoning/thinking part of a message (for models that support it)
  */
-export interface ReasoningPart {
+interface ReasoningPart {
   type: 'reasoning';
   reasoning: string;
 }

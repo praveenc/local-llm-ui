@@ -5,7 +5,7 @@
  * sends with a file (pdf, txt, png, ...). It matches the Bedrock Converse document formats.
  */
 
-export const MEDIA_TYPE_BY_FORMAT: Readonly<Record<string, string>> = {
+const MEDIA_TYPE_BY_FORMAT: Readonly<Record<string, string>> = {
   pdf: 'application/pdf',
   txt: 'text/plain',
   html: 'text/html',

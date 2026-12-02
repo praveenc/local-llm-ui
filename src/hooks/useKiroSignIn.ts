@@ -18,7 +18,7 @@ import { KIRO_STATUS_QUERY_KEY } from './useKiroStatus';
 
 export type KiroSignInPhase = 'idle' | 'starting' | 'waiting' | 'error';
 
-export interface KiroSignInState {
+interface KiroSignInState {
   phase: KiroSignInPhase;
   /** The code that the sign-in page shows; the person compares it */
   code?: string;
