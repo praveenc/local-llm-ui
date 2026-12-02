@@ -57,7 +57,7 @@ The report compares the working tree (also changes that are not committed) with 
 | New unused code (knip) | FAIL | knip finds an unused file, export, type, or dependency that the base does not have. Existing findings do not count. |
 | Tests for product changes | WARN | Product code (`src/`, `server/`, `vite.config.ts`) changed, and no test changed. |
 | Refactor does not grow the product | WARN | Only on a `refactor/` branch: the product code has more lines than before. |
-| First-load bundle (gzip) | WARN | The files that the page loads first grow by more than 5% or 10 KB. |
+| First-load bundle | WARN | The files that the page loads first grow by more than 2% or 20 KB (minified bytes). The report also gives the gzip size. The check does not use it, because gzip bytes change by about 1 KB when the minifier only renames variables. |
 | New dependencies | WARN | `package.json` has a package that the base does not have. |
 | Lines changed | INFO | Lines added and removed in product code, tests, docs, and other files. |
 | New `shortcut:` comments | INFO | Each new `shortcut:` comment, with its text. |

@@ -5,7 +5,7 @@
  * - FAIL: new unused code (knip finds an unused file, export, type, or dependency that the base
  *   does not have). Existing findings do not count, so old debt does not block a change.
  * - WARN: product code grows with no test change; a refactor grows the product code; the first
- *   loaded bundle grows by more than 5% or 10 KB (gzip); a new dependency. A person decides.
+ *   loaded bundle grows by more than 2% or 20 KB; a new dependency. A person decides.
  * - INFO: lines by area, new `shortcut:` comments.
  *
  * The diff includes changes that are not committed. Base: `VERIFY_BASE`, else `origin/main`.
@@ -110,7 +110,10 @@ function knipFindings(cwd) {
   return findings;
 }
 
-/** Bytes of all built JS and CSS, and gzip bytes of the files that the page loads first */
+/**
+ * Bytes of all built JS and CSS, and of the files that the page loads first. The check uses the
+ * minified bytes: gzip bytes change by about 1 KB when the minifier only renames variables.
+ */
 function bundleSize(cwd) {
   const out = mkdtempSync(join(tmpdir(), 'verify-dist-'));
   try {
@@ -122,10 +125,13 @@ function bundleSize(cwd) {
     }
     const html = readFileSync(join(out, 'index.html'), 'utf8');
     let entry = 0;
+    let entryGzip = 0;
     for (const [, path] of html.matchAll(/(?:src|href)="\/(assets\/[^"]+\.(?:js|css))"/g)) {
-      entry += gzipSync(readFileSync(join(out, path))).length;
+      const bytes = readFileSync(join(out, path));
+      entry += bytes.length;
+      entryGzip += gzipSync(bytes).length;
     }
-    return { all, entry };
+    return { all, entry, entryGzip };
   } finally {
     rmSync(out, { recursive: true, force: true });
   }
@@ -164,7 +170,7 @@ add(
   'Tests for product changes',
   lines.product[0] > 0 && testsAdded === 0 ? 'WARN' : 'PASS',
   lines.product[0] > 0 && testsAdded === 0
-    ? `product code changed, no test changed: ${productFiles.join(', ')}`
+    ? `product code changed, no test changed: ${productFiles.slice(0, 5).join(', ')}${productFiles.length > 5 ? ` and ${productFiles.length - 5} more` : ''}`
     : `tests +${testsAdded} lines`
 );
 
@@ -176,12 +182,14 @@ if (branch.startsWith('refactor/')) {
   );
 }
 
+const bytesDelta = (n) =>
+  Math.abs(n) < 1024 ? `${signed(n)} B` : `${signed(Math.round(n / 102.4) / 10)} KB`;
 const entryDelta = head.size.entry - baseResult.size.entry;
-const entryGrew = entryDelta > Math.max(10 * 1024, baseResult.size.entry * 0.05);
+const entryGrew = entryDelta > Math.max(20 * 1024, baseResult.size.entry * 0.02);
 add(
-  'First-load bundle (gzip)',
+  'First-load bundle',
   entryGrew ? 'WARN' : 'PASS',
-  `${kb(head.size.entry)} (${signed(Math.round(entryDelta / 102.4) / 10)} KB); all JS and CSS ${kb(head.size.all)} (${signed(Math.round((head.size.all - baseResult.size.all) / 102.4) / 10)} KB)`
+  `${kb(head.size.entry)} (${bytesDelta(entryDelta)}), ${kb(head.size.entryGzip)} gzip; all JS and CSS ${kb(head.size.all)} (${bytesDelta(head.size.all - baseResult.size.all)})`
 );
 
 add('New dependencies', newDeps.length ? 'WARN' : 'PASS', newDeps.join(', ') || 'none');
