@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.7.5] - 2026-12-01
+
+PR numbers link to GitHub.
+
+Version 1.7.5 is a fix release. Web search errors now say what is wrong and what to do. The app reads the error codes of Brave Search, Exa, and Tavily, and gives the wait time or the reset date. Toasts show when all providers fail, and when a fallback hides a rate limit, no quota, or a bad key.
+
+**Upgrade notes.**
+
+- Chats, saved prompts, and preferences do not change, and there is no database change.
+- No new packages. `npm install` is not necessary.
+
 ### 2026-12
 
 #### Fixed
@@ -680,7 +691,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.4...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.7.5...HEAD
+[1.7.5]: https://github.com/praveenc/local-llm-ui/compare/v1.7.4...v1.7.5
 [1.7.4]: https://github.com/praveenc/local-llm-ui/compare/v1.7.3...v1.7.4
 [1.7.3]: https://github.com/praveenc/local-llm-ui/compare/v1.7.2...v1.7.3
 [1.7.2]: https://github.com/praveenc/local-llm-ui/compare/v1.7.1...v1.7.2
