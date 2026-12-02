@@ -49,6 +49,8 @@ You need at least one provider. Local providers need no API key. Cloud providers
 3. Open the **Developer** tab and click **Start Server**. Make sure that the server uses port `1234`.
 4. Optional: In the server settings, turn on **JIT Loading**. LM Studio then loads a model when you select it.
 
+The model picker shows all downloaded LLMs. The app reads them from LM Studio's REST API (`/api/v1/models`). If your LM Studio does not have this API, update LM Studio. Until then, the picker shows only the models that are loaded.
+
 ## Amazon Bedrock
 
 The app uses the standard AWS credential chain. Use one of these methods:

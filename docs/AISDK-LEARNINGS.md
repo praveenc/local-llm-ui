@@ -373,7 +373,7 @@ server/
 ├── bedrock-aisdk-proxy.ts  # Amazon Bedrock
 ├── bedrock-proxy.ts        # Legacy Bedrock (model listing)
 ├── lmstudio-aisdk-proxy.ts # LM Studio chat
-├── lmstudio-proxy.ts       # LM Studio SDK (model management)
+├── lmstudio-proxy.ts       # LM Studio model list (REST API)
 ├── mantle-proxy.ts         # Bedrock Mantle
 ├── mcp-manager.ts          # MCP client lifecycle, caching, tools
 └── ollama-aisdk-proxy.ts   # Ollama
