@@ -49,7 +49,7 @@ export default defineConfig({
         server.middlewares.use(createProvidersProxy());
       },
     },
-    // The answers to the ask_user tool of every chat proxy except Kiro (SEC-26)
+    // The answers to the ask_user tool of the chat proxies (not Kiro or Mantle) (SEC-26)
     {
       name: 'ask-user',
       configureServer(server) {
@@ -63,7 +63,7 @@ export default defineConfig({
       name: 'bedrock-proxy',
       configureServer(server) {
         server.middlewares.use(async (req, res, next) => {
-          // Route AI SDK requests to the new proxy
+          // /api/bedrock-aisdk is the chat and MCP status; /api/bedrock is the model list
           if (req.url?.startsWith('/api/bedrock-aisdk')) {
             await handleBedrockAISDKRequest(req, res);
           } else if (req.url?.startsWith('/api/bedrock')) {

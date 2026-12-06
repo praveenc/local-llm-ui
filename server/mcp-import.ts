@@ -12,6 +12,7 @@ import { open, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 
 import { generateMCPServerId } from '../src/types/mcp.ts';
+import { isRecord } from '../src/utils/isRecord.ts';
 import {
   MCP_IMPORT_TOOLS,
   URL_NOT_VALID,
@@ -82,9 +83,6 @@ const TOOL_LABEL = Object.fromEntries(MCP_IMPORT_TOOLS.map((t) => [t.id, t.label
 type FileRead =
   { status: 'ok'; servers: Record<string, unknown> } | { status: Exclude<ScannedFileStatus, 'ok'> };
 
-const isObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
-
 const own = (obj: Record<string, unknown>, key: string): unknown =>
   Object.hasOwn(obj, key) ? obj[key] : undefined;
 
@@ -134,10 +132,10 @@ async function readImportFile(file: string): Promise<FileRead> {
   } catch {
     return { status: 'unreadable' };
   }
-  if (!isObject(json)) return { status: 'unreadable' };
+  if (!isRecord(json)) return { status: 'unreadable' };
   const servers = own(json, 'mcpServers');
   if (servers === undefined) return { status: 'ok', servers: {} };
-  if (!isObject(servers)) return { status: 'unreadable' };
+  if (!isRecord(servers)) return { status: 'unreadable' };
   return { status: 'ok', servers };
 }
 
@@ -146,7 +144,7 @@ async function readImportFile(file: string): Promise<FileRead> {
 /** A text record; entries whose value is not text are left out */
 function textRecord(value: unknown): Record<string, string> | null {
   if (value === undefined) return {};
-  if (!isObject(value)) return null;
+  if (!isRecord(value)) return null;
   const out: Record<string, string> = {};
   for (const name of Object.keys(value)) {
     const item = value[name];
@@ -175,7 +173,7 @@ function remoteTransport(entry: Record<string, unknown>): 'http' | 'sse' | null 
  * are dropped; `disabled: true` is ignored (D18).
  */
 function adapt(name: string, entry: unknown, adapter: Adapter): ImportedServer | null {
-  if (!isObject(entry)) return null;
+  if (!isRecord(entry)) return null;
   const command = own(entry, 'command');
   if (command !== undefined) {
     if (typeof command !== 'string') return null;
