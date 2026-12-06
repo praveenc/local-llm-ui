@@ -62,6 +62,11 @@ describe('readChatRequest', () => {
       '{"model":"m","messages":[{"role":"user","content":" "}]}',
       'At least one non-empty message is required',
     ],
+    [
+      'an ask_user flag that is not a boolean',
+      '{"model":"m","messages":[{"role":"user","content":"Hi"}],"enableAskUser":"yes"}',
+      'enableAskUser must be a boolean',
+    ],
   ])('names the problem for %s', async (_name, body, error) => {
     expect(JSON.parse((await read(body)).text)).toEqual({ error });
   });
@@ -78,6 +83,8 @@ describe('readChatRequest', () => {
       max_tokens: 4096,
       maxToolSteps: 10,
       enableWebSearch: false,
+      enableAskUser: true,
+      askUserTimeoutMinutes: 10,
       thinkingEffort: 'high',
       mcpServers: [{ id: 'x', name: 'x', type: 'stdio', command: 'npx', enabled: true }],
       provider: 'groq',

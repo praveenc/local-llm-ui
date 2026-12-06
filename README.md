@@ -25,7 +25,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 - **Kiro agent:** Chat with Kiro through the Kiro CLI on your computer. Pick the agent and the options for each chat, choose the folder for new Kiro chats, and continue the Kiro sessions that you started in the terminal.
 - **Streaming answers:** See replies as they stream, and see what the model did before it answered (thinking, web searches, tool calls). Set the thinking effort from Off to XHigh.
 - **Usage and cost:** See the tokens, time, and cost of each reply (or the Kiro credits), and how full the context window is.
-- **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. Import the servers that you already set up in other tools.
+- **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. Import the servers that you already set up in other tools. Let the model stop and ask you multiple-choice questions in the chat, then go on with your answers.
 - **Documents and images:** Attach images, PDFs, and text files to the models that can read them.
 - **Private by default:** Keep all chats in your browser (IndexedDB). No account is necessary.
 - **Your workflow:** Search and rename chats, save prompts and import them from Markdown or text files (type `/` in the chat input to use one), ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant.
@@ -76,7 +76,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 | Set up Ollama, LM Studio, Amazon Bedrock, and the providers with an API key. | [Connect a provider](docs/providers.md) |
 | Sign in to Kiro, choose the agent, the options, and the folder, answer Kiro's questions, and open Kiro sessions. | [Kiro](docs/kiro.md) |
 | Use the chat input, model picker, thinking effort, inference settings, attachments, context window, usage and cost, and more than one chat at a time. | [Chat](docs/chat.md) |
-| Turn on web search, set the max tool steps, and add or import MCP servers. | [Tools](docs/tools.md) |
+| Turn on web search, let the model ask you questions, set the max tool steps, and add or import MCP servers. | [Tools](docs/tools.md) |
 | Find and rename chats, save prompts, and change the theme and display. | [Your workspace](docs/workspace.md) |
 | Fix missing models, connection errors, MCP server errors, and other problems. | [Troubleshooting](docs/troubleshooting.md) |
 | Commands to build, lint, and test, and how the app works (the server proxies and their routes). | [Development](docs/development.md) |

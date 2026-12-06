@@ -184,6 +184,22 @@ env: { ...getSafeEnv(), ...config.env }
 
 **Accepted risk**: the server keeps the last read in memory. A change to the file by hand while the dev server runs applies only after a restart.
 
+### SEC-26: The Answers to the `ask_user` Tool
+
+**Risk**: The model sends text that the app shows to the user, and a route takes text from the browser that goes back to the model. A route that answers a question can be called by another website, can answer a question twice, or can hold a request open for ever.
+
+**Rules** (`server/ask-user.ts`, `src/utils/askUser.ts`):
+
+- **A POST with JSON, small.** `POST /api/ask-user/answer` takes `{ requestId, answers }`. It goes through the guard (SEC-13): a cross-site page gets `403`, and a body that is not JSON gets `415`. The body is at most 8 KB (`readBodyWithLimit`), else `413`. Another method gets `405`. The route only answers an open question. It makes no outside call and writes no file.
+- **The server's id.** Each question set gets a `randomUUID` when the tool runs. The route accepts only a lower-case UUID, never the model's tool call id.
+- **Only the listed choices.** The registry keeps the questions. It accepts only option labels that the question lists, one answer for each question, and exactly one choice for a single-choice question. Else `400`. The "Other" text is at most 1,000 characters and is trimmed.
+- **One answer.** The first valid answer ends the question. A second answer, or an answer to an ended question, gets `404`.
+- **Every question ends.** The answer, the time limit (2 to 30 minutes, default 10), and the abort signal of the chat request (Stop, a closed page) end it. The map holds no question after its tool call ends. At the time limit the model gets "no answer", so a reply never hangs.
+- **Checked model input.** The tool input is checked on the server before the question goes to the browser: 1 to 4 questions, 2 to 4 options, different labels, and length caps (header 40, question 500, label 100, description 300 characters). A bad input is a tool error for the model. The browser checks the `askUser` event again with the same parser, and shows all text as text, never as HTML.
+- **Logs.** One line for each answer, with the result only (`answered`, `unknown`, `invalid`). Never the answers, the questions, or the request id.
+
+**Accepted risk**: any page of the app can answer any open question, because the app has no user accounts (as SEC-17). The id is random, and another site cannot call the route (SEC-13). An answer can only pick a listed choice or add text that the user could also type in the chat.
+
 ### SEC-10: Connection Timeout and Process Cleanup (LOW)
 
 **Risk**: An MCP server that does not answer blocks a chat request. A server process that the app does not close keeps running, with the user's rights, after nothing uses it.
@@ -640,6 +656,7 @@ Items identified but not yet implemented (long-term):
 | 2026-11-30 | Proxy error logs (#260) | 1 (the chat proxies logged the whole error object, so an `APICallError` showed the request body with the system prompt) | 1 of 1 |
 | 2026-12-01 | Kiro permission answer log (SEC-17, #244) | 1 (each answer wrote the same line, with no option kind and no tool name; the new kind and name pass a fixed list and a strict pattern) | 1 of 1 |
 | 2026-11-30 | CORS helper after SEC-13 (SEC-05, #255) | 1 (`setCORSHeaders` and the `OPTIONS` branches had no effect, because the guard rejects cross-site requests first; removed) | 1 of 1 |
+| 2026-12-05 | `ask_user` tool and its answer route (SEC-26) | 0 (new route: same-origin guard, 8 KB body, server-made id, listed choices only, one answer, every question ends) | — |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
@@ -656,6 +673,7 @@ server/
 ├── private-files.ts        # The app's own folders: ensurePrivateDir (0700, owner check, SEC-21), errorCode
 ├── provider-settings.ts    # Provider choice: ~/.local-llm-ui/providers.json, 0600, atomic write, no keys (SEC-25)
 ├── providers-proxy.ts      # Provider choice: GET and POST /api/providers, and the gate of the provider routes (SEC-25)
+├── ask-user.ts             # The ask_user tool and POST /api/ask-user/answer: server id, listed choices, one answer, time limit (SEC-26)
 ├── kiro-proxy.ts           # Kiro routes (uses security.ts)
 ├── acp/                    # Generic ACP layer: agent process, process groups, permissions (no harness names)
 ├── kiro/                   # Kiro harness: kiro-cli commands, sign-in, chat route, approvals

@@ -387,6 +387,10 @@ export interface ChatRequest {
   messages: ChatRequestMessage[];
   max_tokens?: number;
   enableWebSearch?: boolean;
+  /** Offer the `ask_user` tool (server/ask-user.ts) */
+  enableAskUser?: boolean;
+  /** Minutes to answer an `ask_user` question; checked by askUserTimeoutMs */
+  askUserTimeoutMinutes?: unknown;
   mcpServers?: MCPServerConfig[];
   /** Checked by buildReasoningParams and the other thinking helpers */
   thinkingEffort?: unknown;
@@ -457,7 +461,7 @@ function checkChatRequest(body: unknown): ChatRequest | string {
   if (!isRecord(body) || typeof body.model !== 'string' || !Array.isArray(body.messages)) {
     return 'Invalid chat request';
   }
-  const { model, messages, max_tokens, enableWebSearch, mcpServers } = body;
+  const { model, messages, max_tokens, enableWebSearch, enableAskUser, mcpServers } = body;
   if (!model.trim()) return 'Model is required';
   if (model.length > MODEL_ID_MAX) return 'Model ID too long';
   if (hasControlCharacter(model)) return 'Invalid model ID format';
@@ -479,6 +483,9 @@ function checkChatRequest(body: unknown): ChatRequest | string {
   }
   if (enableWebSearch !== undefined && typeof enableWebSearch !== 'boolean') {
     return 'enableWebSearch must be a boolean';
+  }
+  if (enableAskUser !== undefined && typeof enableAskUser !== 'boolean') {
+    return 'enableAskUser must be a boolean';
   }
   if (mcpServers !== undefined && !Array.isArray(mcpServers)) {
     return 'mcpServers must be an array';

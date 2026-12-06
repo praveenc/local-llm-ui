@@ -5,6 +5,7 @@
  */
 import type { Provider } from '../db/types';
 import type { ToolCallPart } from '../types/ai-messages';
+import { ASK_USER_TOOL, parseAskUserResult } from './askUser';
 import { approvalOutcome, toStoredApproval } from './kiroPermissions';
 import { WEB_SEARCH_PROVIDER_LABELS, isWebSearchProvider } from './webSearch';
 
@@ -143,7 +144,8 @@ const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0,
  * The tool call as it is stored with the reply. Search results keep their title, link and a
  * short snippet; other output keeps its first 8,000 characters. A call that has no result when
  * the reply ends is stored as failed. Kiro's questions keep only their answer: a question that
- * is still open is stored as not answered.
+ * is still open is stored as not answered. The answers of `ask_user` are kept whole: their
+ * size has limits (askUser.ts), and the chat shows them again.
  */
 export function toStoredToolCall(part: ToolCallPart): StoredToolCall {
   const status = part.status === 'pending' ? 'error' : part.status;
@@ -163,6 +165,8 @@ export function toStoredToolCall(part: ToolCallPart): StoredToolCall {
         content: cut(typeof r.content === 'string' ? r.content : '', STORED_SNIPPET),
       })),
     };
+  } else if (part.toolName === ASK_USER_TOOL && parseAskUserResult(part.result)) {
+    result = parseAskUserResult(part.result);
   } else if (part.result !== undefined) {
     result = cut(toolResultText(part.result), STORED_OUTPUT);
   }

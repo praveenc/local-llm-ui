@@ -12,6 +12,7 @@ import type {
   ReplyEnd,
   StoredAttachment,
 } from '../db/types';
+import type { AskUserRequest } from '../utils/askUser';
 import { type ToolApproval, readStoredApprovals } from '../utils/kiroPermissions';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes';
 
@@ -58,6 +59,8 @@ export interface ToolCallPart {
   status: 'pending' | 'complete' | 'error';
   /** Kiro's questions about this tool call, in order (K6). Stored ones are never open. */
   approvals?: ToolApproval[];
+  /** The open `ask_user` question set while the reply waits. Never stored. */
+  askUser?: AskUserRequest;
 }
 
 /**

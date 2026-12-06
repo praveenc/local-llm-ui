@@ -1151,6 +1151,23 @@ describe('PreferencesDialog display radio groups', () => {
   });
 });
 
+describe('PreferencesDialog chat', () => {
+  beforeEach(() => localStorage.clear());
+
+  it('turns off the questions of the model, on by default, and keeps the time to answer', () => {
+    const { onSave } = renderDialog({});
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Chat' }), { button: 0 });
+    const setting = screen.getByRole('switch', { name: /Let the model ask questions/ });
+    expect(setting).toBeChecked();
+    fireEvent.click(setting);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserEnabled: false }));
+    const time = screen.getByRole('radiogroup', { name: 'Time to answer a question' });
+    expect(within(time).getByRole('radio', { name: '10 min' })).toBeChecked();
+    fireEvent.click(within(time).getByRole('radio', { name: '5 min' }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserTimeoutMinutes: 5 }));
+  });
+});
+
 describe('PreferencesDialog appearance', () => {
   beforeEach(() => localStorage.clear());
 
@@ -1225,14 +1242,15 @@ describe('PreferencesDialog tabs at 390 px (#148)', () => {
     kiro.status = { state: 'not-installed' };
   });
 
-  it('uses two columns below sm and four from sm, with 44 px tabs on touch', () => {
+  it('uses two columns below sm and five from sm, with 44 px tabs on touch', () => {
     renderDialog({});
     const list = screen.getByRole('tablist');
-    expect(list).toHaveClass('grid-cols-2', 'h-auto', 'sm:grid-cols-4', 'sm:pointer-fine:h-9');
-    expect(list).not.toHaveClass('grid-cols-4');
+    expect(list).toHaveClass('grid-cols-2', 'h-auto', 'sm:grid-cols-5', 'sm:pointer-fine:h-9');
+    expect(list).not.toHaveClass('grid-cols-5');
     const tabs = screen.getAllByRole('tab');
     expect(tabs.map((t) => t.textContent)).toEqual([
       'Providers',
+      'Chat',
       'Web Search',
       'MCP Servers',
       'Display',

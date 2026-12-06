@@ -31,6 +31,7 @@ import {
   getTextContent,
   toUIMessages,
 } from '../types/ai-messages';
+import { ASK_USER_TOOL, parseAskUserRequest } from '../utils/askUser';
 import {
   acceptsKind,
   classifyFile,
@@ -132,6 +133,8 @@ interface UseBedrockChatOptions {
   maxToolSteps: number;
   thinkingEffort: ThinkingEffort;
   enableWebSearch?: boolean;
+  /** The provider can use the `ask_user` tool (not Kiro, not Mantle); the preference turns it on */
+  enableAskUser?: boolean;
   onConversationChange?: (id: string | null) => void;
 }
 
@@ -168,6 +171,7 @@ export function useChat({
   maxToolSteps,
   thinkingEffort,
   enableWebSearch = false,
+  enableAskUser = false,
   onConversationChange,
 }: UseBedrockChatOptions): UseBedrockChatReturn {
   // The open chat as the database has it. A reply of the open chat shows from the reply store.
@@ -507,6 +511,10 @@ export function useChat({
           };
 
           const prefs = loadPreferences();
+          if (useTools && enableAskUser && prefs.askUserEnabled) {
+            requestBody.enableAskUser = true;
+            requestBody.askUserTimeoutMinutes = prefs.askUserTimeoutMinutes;
+          }
 
           // Add web search API keys and the provider order if web search is enabled
           if (useTools && enableWebSearch) {
@@ -620,6 +628,7 @@ export function useChat({
               result: tc.result,
               status: tc.status,
               ...(tc.approvals && { approvals: tc.approvals }),
+              ...(tc.askUser && { askUser: tc.askUser }),
             } as MessagePart);
           }
           if (fullContent) {
@@ -815,7 +824,8 @@ export function useChat({
               parsed.reasoning ||
               parsed.toolCall ||
               parsed.toolResult ||
-              parsed.permission
+              parsed.permission ||
+              parsed.askUser
             ) {
               run.update({ streamStatus: null });
             }
@@ -841,12 +851,13 @@ export function useChat({
               };
               const { id, name, args } = toolCall;
               // A question can come before its tool call: keep it
-              const asked = toolCalls.get(id)?.approvals;
+              const { approvals: asked, askUser } = toolCalls.get(id) ?? {};
               toolCalls.set(id, {
                 toolName: name,
                 args,
                 status: 'pending',
                 ...(asked && { approvals: asked }),
+                ...(askUser && { askUser }),
               });
               showAssistantMessage();
             }
@@ -887,6 +898,20 @@ export function useChat({
               run.update({ waiting: openQuestions.size > 0 });
             }
 
+            // The model asks the user (ask_user); the tool result ends the question
+            const askUser = kiroRequest ? undefined : parseAskUserRequest(parsed.askUser);
+            if (askUser) {
+              const entry = toolCalls.get(askUser.toolCallId) ?? {
+                toolName: ASK_USER_TOOL,
+                args: {},
+                status: 'pending' as const,
+              };
+              toolCalls.set(askUser.toolCallId, { ...entry, askUser });
+              showAssistantMessage();
+              run.update({ waiting: true });
+              void notifyReply(currentConversationId, 'waiting');
+            }
+
             // Handle tool result
             if (parsed.toolResult) {
               const toolResult = parsed.toolResult as {
@@ -901,13 +926,15 @@ export function useChat({
                 notifyWebSearch(result);
               }
               if (existing) {
+                const { askUser: answered, ...rest } = existing;
                 toolCalls.set(
                   id,
                   error
-                    ? { ...existing, result: error, status: 'error' }
-                    : { ...existing, result, status: 'complete' }
+                    ? { ...rest, result: error, status: 'error' }
+                    : { ...rest, result, status: 'complete' }
                 );
                 showAssistantMessage();
+                if (answered) run.update({ waiting: false });
               }
             }
 
@@ -1070,6 +1097,7 @@ export function useChat({
       maxToolSteps,
       thinkingEffort,
       enableWebSearch,
+      enableAskUser,
       createConversation,
       addMessage,
       getConversation,

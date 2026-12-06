@@ -7,6 +7,8 @@ import { streamText } from 'ai';
 import type { ModelMessage, TextStreamPart, ToolSet } from 'ai';
 import type { ServerResponse } from 'node:http';
 
+import { ASK_USER_TOOL, askUserTimeoutMs } from '../src/utils/askUser.ts';
+import { createAskUserTool } from './ask-user.ts';
 import { getMCPTools } from './mcp-manager.ts';
 import {
   abortOnClose,
@@ -34,12 +36,17 @@ type StreamOptions = Parameters<typeof streamText>[0];
 type StreamResult = ReturnType<typeof streamText>;
 
 /**
- * The MCP tools of the request and the web search tool. `cleanup` releases the MCP clients; call
- * it when the reply ends, also after an error.
+ * The MCP tools of the request, the web search tool, and the `ask_user` tool, which sends its
+ * question with `write` on the reply's stream. `cleanup` releases the MCP clients; call it when
+ * the reply ends, also after an error.
  */
 export async function chatTools(
-  request: Pick<ChatRequest, 'mcpServers' | 'enableWebSearch'>,
-  webSearchProviders: WebSearchProviderKey[]
+  request: Pick<
+    ChatRequest,
+    'mcpServers' | 'enableWebSearch' | 'enableAskUser' | 'askUserTimeoutMinutes'
+  >,
+  webSearchProviders: WebSearchProviderKey[],
+  write: (chunk: string) => void
 ): Promise<{ tools: ToolSet | undefined; cleanup?: () => Promise<void> }> {
   let mcpTools: Record<string, unknown> = {};
   let cleanup: (() => Promise<void>) | undefined;
@@ -51,6 +58,12 @@ export async function chatTools(
   const allTools: ToolSet = { ...mcpTools } as ToolSet;
   if (request.enableWebSearch && webSearchProviders.length > 0) {
     allTools.webSearch = createWebSearchTool(webSearchProviders);
+  }
+  if (request.enableAskUser) {
+    allTools[ASK_USER_TOOL] = createAskUserTool(
+      write,
+      askUserTimeoutMs(request.askUserTimeoutMinutes)
+    );
   }
   return { tools: Object.keys(allTools).length > 0 ? allTools : undefined, cleanup };
 }
@@ -154,7 +167,7 @@ export async function runChatStream(
   let mcpCleanup: (() => Promise<void>) | undefined;
   try {
     const startTime = Date.now();
-    const chat = await chatTools(request, webSearchProviders);
+    const chat = await chatTools(request, webSearchProviders, (chunk) => res.write(chunk));
     const tools = chat.tools;
     mcpCleanup = chat.cleanup;
 

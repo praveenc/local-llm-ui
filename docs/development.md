@@ -35,6 +35,7 @@ The React app runs in the browser. Vite middleware in `vite.config.ts` adds serv
 | `/api/anthropic` | Anthropic |
 | `/api/openrouter` | OpenRouter |
 | `/api/aisdk` | Groq and Cerebras |
+| `/api/ask-user/answer` | Your answer to the questions of the `ask_user` tool. It goes to the chat reply that waits for it (no outside call) |
 | `/api/kiro` | Kiro CLI on the computer that runs the app: status, sign-in, models, chat, the folder for new chats, and account credits |
 
 The routes accept requests only from the pages of the app. A request from a different website gets the error 403. A request with a body (`POST`, `PUT`, `PATCH`, or `DELETE`) that is not JSON gets the error 415. Scripts and `curl` can still call the routes: they do not send the headers of a browser, but a request with a body must send `Content-Type: application/json`.

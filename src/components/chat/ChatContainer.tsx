@@ -40,6 +40,7 @@ import {
   getTextContent,
   hasReasoning,
 } from '../../types/ai-messages';
+import { openAskUser } from '../../utils/askUser';
 import {
   MAX_FILE_BYTES,
   UNSAFE_NAME_REASON,
@@ -100,6 +101,7 @@ import {
 import { WorkRow } from '../ai-elements/work-row';
 import { FittedContainer } from '../layout';
 import { ViewPromptsModal } from '../prompts/ViewPromptsModal';
+import { AskUserPanel } from './AskUserPanel';
 import { ChatErrorAlert } from './ChatErrorAlert';
 import { ChatNotice, ChatNoticeStack, ChatNoticeText } from './ChatNotice';
 import { ContextIndicator } from './ContextIndicator';
@@ -327,6 +329,9 @@ const ChatContainer = ({
   const toolsSupported = selectedModel?.supportsTools !== false;
   // Kiro brings its own tools and takes no files, web search, MCP servers, or inference settings
   const isKiro = selectedModel?.provider === 'kiro';
+  // The ask_user tool: every provider with a tool loop (not Kiro, not Bedrock Mantle). The
+  // preference **Let the model ask questions** turns it on.
+  const canAskUser = !isKiro && selectedModel?.provider !== 'bedrock-mantle';
   // The file types that the selected model reads (D-A c); none: no "Add photos or files"
   const accepts = modelAccepts(selectedModel);
   const takesFiles = acceptsAnyFile(accepts);
@@ -354,12 +359,20 @@ const ChatContainer = ({
     maxToolSteps,
     thinkingEffort,
     enableWebSearch: !isKiro && (webSearch?.send ?? false),
+    enableAskUser: canAskUser,
     onConversationChange,
   });
   // A new request clears the error: the same text after a retry shows again
   if (!error && dismissedError !== null) setDismissedError(null);
 
   const isLoading = status === 'streaming' || status === 'submitted';
+  // The open ask_user question of the reply that runs: the panel above the chat input asks it
+  const askRequest = isLoading
+    ? messages
+        .at(-1)
+        ?.parts.map((part) => (part.type === 'tool-call' ? openAskUser(part) : undefined))
+        .find(Boolean)
+    : undefined;
 
   // The user message that is open in the editor, by id. A reply that starts closes it, and an id
   // that is not in the chat (another chat opened) shows no editor.
@@ -882,6 +895,7 @@ const ChatContainer = ({
               </ChatNotice>
             )}
           </ChatNoticeStack>
+          {askRequest && <AskUserPanel key={askRequest.requestId} request={askRequest} />}
           <SavedPromptMenu menu={promptMenu}>
             <div className="w-full">
               <PromptInput

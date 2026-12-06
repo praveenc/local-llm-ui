@@ -1,6 +1,6 @@
 # Tools
 
-This guide tells you how to let the model search the web and use tools from MCP servers.
+This guide tells you how to let the model search the web, ask you questions, and use tools from MCP servers.
 
 [← Back to README](../README.md)
 
@@ -49,6 +49,24 @@ The free credits and the monthly quotas of all three providers reset on the firs
 Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
 
 The model decides how many searches it makes. For a wide question, it often splits the question into several searches, one for each part. To limit this, lower **Max Tool Steps** or ask for one search in your message.
+
+## Questions from the model
+
+The setting **Preferences → Chat → Let the model ask questions** lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The setting is on by default. It applies to all chats with a model that uses tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
+
+The model asks 1 to 4 questions at a time. The questions show in a panel above the chat input, one question at a time, with a tab for each question. Each question has 2 to 4 numbered choices and **Other**:
+
+- One choice: pick it. The choice gets a check and a colored row. For some questions you can pick more than one choice.
+- **Other**: type your own answer. When you type, the app selects **Other**.
+- Click **Next** to go to the next question, and **Submit** on the last question. Click a tab or **Back** (the arrow at the left of **Next**) to change an answer.
+
+You can use only the keyboard. The focus starts on the first choice. Use ↑ and ↓ to move between the choices, 1 to 5 to pick a choice, Space to check a box, ← and → to go to the previous or next question, and Enter for **Next** or **Submit**.
+
+The model gets your answers and goes on with the same reply. The reply shows one line for the questions in its work row, for example "Questions · Budget: Medium · Style: Solo". Open the line to see each question with its answer. The line stays with the reply, also when you open the chat again later.
+
+The panel shows the time left to answer, for example 9:41. In the last minute the time shows in a warning color. If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Chat → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
+
+Each set of questions counts as one tool step (see [Max tool steps](#max-tool-steps)).
 
 ## Max tool steps
 
