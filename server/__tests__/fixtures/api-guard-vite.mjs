@@ -25,7 +25,7 @@ const app = await createServer({
     port: 0,
     strictPort: true,
     hmr: false,
-    proxy: { '/api/ollama': { target: process.env.API_GUARD_UPSTREAM } },
+    proxy: { '^/api/ollama(/|$)': { target: process.env.API_GUARD_UPSTREAM } },
   },
   optimizeDeps: { noDiscovery: true, include: [] },
 });

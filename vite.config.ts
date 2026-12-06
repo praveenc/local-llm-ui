@@ -179,8 +179,10 @@ export default defineConfig({
     // The app calls only its own origin. Vite's CORS middleware would answer preflights from other
     // localhost ports before the /api guard runs (SEC-13), so it stays off
     cors: false,
+    // A key with ^ is a RegExp: a plain prefix also matches /api/ollama-aisdk/* and the other routes
+    // that start with the same text, and would send them upstream with a broken path
     proxy: {
-      '/api/lmstudio': {
+      '^/api/lmstudio(/|$)': {
         target: 'http://localhost:1234',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/lmstudio/, ''),
@@ -192,7 +194,7 @@ export default defineConfig({
           });
         },
       },
-      '/api/ollama': {
+      '^/api/ollama(/|$)': {
         target: 'http://localhost:11434',
         changeOrigin: true,
         rewrite: (path) => path.replace(/^\/api\/ollama/, ''),

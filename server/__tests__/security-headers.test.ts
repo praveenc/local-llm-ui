@@ -28,3 +28,22 @@ describe('securityHeaders', () => {
     expect(resolved.preview?.headers).toBe(securityHeaders);
   });
 });
+
+describe('server.proxy', () => {
+  // The rule of Vite: a key that starts with ^ is a RegExp, another key is a prefix
+  const proxied = (url: string): string[] =>
+    Object.keys((config as { server?: { proxy?: object } }).server?.proxy ?? {}).filter((key) =>
+      key.startsWith('^') ? new RegExp(key).test(url) : url.startsWith(key)
+    );
+
+  it.each([
+    ['/api/ollama/api/tags', 1],
+    ['/api/ollama', 1],
+    ['/api/lmstudio/v1/models', 1],
+    ['/api/ollama-aisdk/unknown', 0],
+    ['/api/lmstudio-aisdk/unknown', 0],
+    ['/api/lmstudio-sdk/unknown', 0],
+  ])('sends %s to %i plain proxies', (url, count) => {
+    expect(proxied(url)).toHaveLength(count);
+  });
+});
