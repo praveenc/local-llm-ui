@@ -5,7 +5,6 @@
 export { db } from './schema';
 export type {
   Conversation,
-  ConversationStatus,
   CreateMessageInput,
   CreateSavedPromptInput,
   KiroConversationSession,

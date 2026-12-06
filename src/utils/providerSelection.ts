@@ -30,9 +30,6 @@ export const ALL_PROVIDERS: readonly Provider[] = [
 /** The providers that run on this computer and cost nothing per request */
 export const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
 
-/** The providers that the first-run screen ticks: the local ones */
-export const FIRST_RUN_PROVIDERS = LOCAL_PROVIDERS;
-
 export const PROVIDERS_FILE_VERSION = 1;
 /** Limit of the POST body and of the file, in bytes */
 export const PROVIDER_SELECTION_BODY_LIMIT = 1024;

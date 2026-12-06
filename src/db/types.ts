@@ -18,7 +18,7 @@ export type Provider =
   | 'openrouter'
   | 'kiro';
 type MessageRole = 'user' | 'assistant' | 'system';
-export type ConversationStatus = 'active' | 'archived';
+type ConversationStatus = 'active' | 'archived';
 /** The user's thumbs up or thumbs down on an assistant message */
 export type MessageFeedback = 'helpful' | 'not-helpful';
 
