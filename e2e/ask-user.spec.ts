@@ -82,31 +82,32 @@ test('the model asks a question, the user answers, and the reply goes on', async
   await expect(toggle).toHaveAttribute('aria-pressed', 'true');
   await sendMessage(page, 'Compare the plans');
 
-  const form = page.getByRole('form', { name: 'Questions from the model' });
-  await expect(form).toBeVisible();
+  // The panel above the chat input asks one question at a time
+  const panel = page.getByRole('region', { name: 'Questions from the model' });
+  await expect(panel).toBeVisible();
+  await expect(panel).toContainText('Which format do you want?');
   const chatBody = await page.evaluate(
     () => (globalThis as unknown as { chatBody: unknown }).chatBody
   );
   expect(chatBody).toMatchObject({ enableAskUser: true, askUserTimeoutMinutes: 10 });
 
-  // The keyboard: the arrow key picks the next option, Space checks a check box
-  await form.getByRole('radio', { name: /Table/ }).focus();
-  // Radix moves the focus after a timeout and checks the radio only while the key is down, as
-  // in a real key press. `press` would release the key before the focus moves.
+  // The keyboard alone. The focus starts on the first choice. Radix moves the focus after a
+  // timeout and checks the radio only while the key is down, as in a real key press: `press`
+  // would release the key before the focus moves.
+  await expect(panel.getByRole('radio', { name: /Table/ })).toBeFocused();
   await page.keyboard.down('ArrowDown');
-  await expect(form.getByRole('radio', { name: 'List' })).toBeChecked();
+  await expect(panel.getByRole('radio', { name: /List/ })).toBeChecked();
   await page.keyboard.up('ArrowDown');
-  await form.getByRole('checkbox', { name: 'Cost' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(panel).toContainText('Which topics?');
+  await expect(panel.getByRole('checkbox', { name: /Cost/ })).toBeFocused();
   await page.keyboard.press('Space');
-  await form.getByRole('textbox', { name: 'Other answer: Topics' }).fill('Support');
-  await form.getByRole('button', { name: 'Submit' }).click();
+  await panel.getByRole('textbox', { name: 'Other answer: Topics' }).fill('Support');
+  await page.keyboard.press('Enter');
 
   const chat = page.getByRole('main');
   await expect(chat.getByText('Here is the list.')).toBeVisible();
-  await expect(form).toBeHidden();
-  const answers = chat.getByLabel('Your answers');
-  await expect(answers).toContainText('List');
-  await expect(answers).toContainText('Cost, Support');
+  await expect(panel).toBeHidden();
   const answerBody = await page.evaluate(
     () => (globalThis as unknown as { answerBody: unknown }).answerBody
   );
@@ -115,9 +116,13 @@ test('the model asks a question, the user answers, and the reply goes on', async
     answers: [{ selected: ['List'] }, { selected: ['Cost'], other: 'Support' }],
   });
 
-  // The answers are stored with the reply: they show again after a reload
+  // The reply shows the answers in one line of its work row, also after a reload
+  const questionsLine = () => chat.getByRole('button', { name: /^Questions/ });
+  await chat.getByRole('button', { name: /1 question set/ }).click();
+  await expect(questionsLine()).toContainText('Format: List · Topics: Cost, Support');
   await page.reload();
   const conversations = page.getByRole('navigation', { name: 'Conversations' });
   await conversations.getByRole('button', { name: 'Compare the plans', exact: true }).click();
-  await expect(chat.getByLabel('Your answers')).toContainText('Cost, Support');
+  await chat.getByRole('button', { name: /1 question set/ }).click();
+  await expect(questionsLine()).toContainText('Format: List · Topics: Cost, Support');
 });

@@ -297,6 +297,19 @@ describe('Kiro tool calls in the work row', () => {
     expect(result.results[0].content.length).toBe(401);
   });
 
+  it('counts an ask_user call as a question set', () => {
+    const asked = {
+      type: 'tool-call' as const,
+      toolCallId: 'a',
+      toolName: 'ask_user',
+      args: {},
+      status: 'complete' as const,
+    };
+    expect(summarizeWork({ hasReasoning: false, toolCalls: [asked] }).parts).toEqual([
+      '1 question set',
+    ]);
+  });
+
   it('stores the answers of ask_user whole, as the chat shows them again', () => {
     const result = {
       answered: true,

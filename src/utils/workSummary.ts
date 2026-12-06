@@ -5,7 +5,7 @@
  */
 import type { Provider } from '../db/types';
 import type { ToolCallPart } from '../types/ai-messages';
-import { openAskUser } from './askUser';
+import { ASK_USER_TOOL, openAskUser } from './askUser';
 import { otherCallLabel } from './kiroOtherCall';
 import { approvalOutcome, openQuestion } from './kiroPermissions';
 import { argsSummary } from './toolCallSummary';
@@ -40,6 +40,7 @@ export function thoughtLabel(reasoningMs?: number): string {
  * has no name of its own: it counts as a "tool load", a "skill load", or a "tool call".
  */
 function callNoun(t: ToolCallPart, provider?: Provider): string {
+  if (t.toolName === ASK_USER_TOOL) return 'question set';
   if (t.toolName !== 'other') return `${toolLabel(t.toolName, provider)} call`;
   const { name } = otherCallLabel(t.args);
   if (name === 'Load tool') return 'tool load';

@@ -54,13 +54,15 @@ The model decides how many searches it makes. For a wide question, it often spli
 
 The question button in the chat input (**Let the model ask questions**) lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The button is off when you open the app, because many local models reject a request with tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
 
-The model asks 1 to 4 questions at a time. Each question has 2 to 4 choices:
+The model asks 1 to 4 questions at a time. The questions show in a panel above the chat input, one question at a time, with a tab for each question. Each question has 2 to 4 numbered choices and **Other**:
 
-- Radio buttons: pick one choice.
-- Check boxes: pick one or more choices.
+- One choice: pick it. For some questions you can pick more than one choice.
 - **Other**: type your own answer. When you type, the app selects **Other**.
+- Click **Next** to go to the next question, and **Submit** on the last question. Click a tab or **Back** to change an answer.
 
-Click **Submit**. The model gets your answers and goes on with the same reply. After that, the questions show as a list of your answers. The list stays with the reply, also when you open the chat again later.
+You can use only the keyboard. The focus starts on the first choice. Use ↑ and ↓ to move between the choices, 1 to 5 to pick a choice, Space to check a box, ← and → to go to the previous or next question, and Enter for **Next** or **Submit**.
+
+The model gets your answers and goes on with the same reply. The reply shows one line for the questions in its work row, for example "Questions · Budget: Medium · Style: Solo". Open the line to see each question with its answer. The line stays with the reply, also when you open the chat again later.
 
 If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Display → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
 

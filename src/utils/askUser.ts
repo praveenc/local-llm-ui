@@ -205,6 +205,14 @@ export function parseAskUserResult(value: unknown): AskUserResult | undefined {
   return { answered: true, answers };
 }
 
+/** "Budget: Medium · Style: Solo, Other text", or "Not answered" */
+export function askUserSummary(result: AskUserResult): string {
+  if (!result.answered) return 'Not answered';
+  return result.answers
+    .map((a) => `${a.header}: ${[...a.selected, ...(a.other ? [a.other] : [])].join(', ')}`)
+    .join(' · ');
+}
+
 /** The open `ask_user` question set of a tool call, if any */
 export function openAskUser(part: {
   status: string;

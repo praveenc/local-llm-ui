@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   answersFit,
+  askUserSummary,
   askUserTimeoutMs,
   parseAskUserAnswerBody,
   parseAskUserInput,
@@ -138,5 +139,20 @@ describe('askUserTimeoutMs', () => {
     expect(askUserTimeoutMs(7)).toBe(600_000);
     expect(askUserTimeoutMs('5')).toBe(600_000);
     expect(askUserTimeoutMs(undefined)).toBe(600_000);
+  });
+});
+
+describe('askUserSummary', () => {
+  it('gives each header with its answers on one line', () => {
+    expect(
+      askUserSummary({
+        answered: true,
+        answers: [
+          { header: 'Format', question: 'Q', selected: ['Table'] },
+          { header: 'Topics', question: 'Q', selected: ['Cost', 'Speed'], other: 'Support' },
+        ],
+      })
+    ).toBe('Format: Table · Topics: Cost, Speed, Support');
+    expect(askUserSummary({ answered: false, reason: 'r' })).toBe('Not answered');
   });
 });

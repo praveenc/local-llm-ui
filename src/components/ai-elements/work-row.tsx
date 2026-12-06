@@ -16,7 +16,7 @@ import { cn } from '@/lib/utils';
 
 import type { Provider } from '../../db/types';
 import type { ToolCallPart } from '../../types/ai-messages';
-import { ASK_USER_TOOL, openAskUser } from '../../utils/askUser';
+import { openAskUser } from '../../utils/askUser';
 import { openQuestion } from '../../utils/kiroPermissions';
 import { currentStep, summarizeWork, thoughtLabel } from '../../utils/workSummary';
 import { replyRehypePlugins, replyRemarkPlugins } from './reply-plugins';
@@ -47,13 +47,14 @@ export const WorkRow = memo(
     provider,
     className,
   }: WorkRowProps) => {
-    // A reply with ask_user questions starts open, so the answers show again in a stored chat
-    const [open, setOpen] = useState(() => toolCalls.some((t) => t.toolName === ASK_USER_TOOL));
+    const [open, setOpen] = useState(false);
     const codeProps = useStreamdownCode();
     const hasReasoning = Boolean(reasoning);
-    // An open question: the row opens by itself and stays open while it waits
-    const asking = toolCalls.some((t) => openQuestion(t.approvals) ?? openAskUser(t));
-    if (asking && !open) setOpen(true);
+    // Kiro's open question shows in the row, so the row opens by itself. The ask_user questions
+    // show in a panel above the chat input, so the row stays as it is.
+    const kiroAsking = toolCalls.some((t) => openQuestion(t.approvals));
+    const asking = kiroAsking || toolCalls.some((t) => openAskUser(t));
+    if (kiroAsking && !open) setOpen(true);
 
     const step = isRunning
       ? currentStep({ hasReasoning, hasText, toolCalls, provider })

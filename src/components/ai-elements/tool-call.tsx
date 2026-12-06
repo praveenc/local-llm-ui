@@ -3,14 +3,26 @@
  * Click the line to see the results (web search) or the output (other tools). Kiro's open
  * question shows under the line; after it, the line says the answer in words.
  */
-import { ChevronRight, ExternalLink, Globe, Loader2, Wrench } from 'lucide-react';
+import {
+  ChevronRight,
+  ExternalLink,
+  Globe,
+  Loader2,
+  MessageCircleQuestion,
+  Wrench,
+} from 'lucide-react';
 
 import { useState } from 'react';
 
 import { cn } from '@/lib/utils';
 
 import type { ToolCallPart } from '../../types/ai-messages';
-import { ASK_USER_TOOL, openAskUser, parseAskUserResult } from '../../utils/askUser';
+import {
+  ASK_USER_TOOL,
+  askUserSummary,
+  openAskUser,
+  parseAskUserResult,
+} from '../../utils/askUser';
 import { otherCallLabel } from '../../utils/kiroOtherCall';
 import {
   approvalNote,
@@ -29,7 +41,7 @@ import {
   shortToolName,
   toolResultText,
 } from '../../utils/toolResults';
-import { AskUser } from './ask-user';
+import { AskUserAnswers } from './ask-user';
 import { PermissionQuestion } from './permission-question';
 
 interface ToolCallProps {
@@ -43,21 +55,14 @@ const MAX_DOMAINS = 4;
 export function ToolCall({ toolCall, className }: ToolCallProps) {
   const [isExpanded, setIsExpanded] = useState(false);
 
-  // ask_user: its questions, then its answers. Before the questions come, and after a failure,
-  // it is a tool line as any other.
-  const askUser = toolCall.toolName === ASK_USER_TOOL ? openAskUser(toolCall) : undefined;
-  const askResult =
-    toolCall.toolName === ASK_USER_TOOL ? parseAskUserResult(toolCall.result) : undefined;
-  if (askUser || askResult) {
-    return (
-      <li className={cn('text-xs', className)}>
-        <AskUser request={askUser} result={askResult} />
-      </li>
-    );
-  }
+  // ask_user: the questions show in a panel above the chat input; this line has a summary
+  const isAskUser = toolCall.toolName === ASK_USER_TOOL;
+  const askOpen = isAskUser ? openAskUser(toolCall) : undefined;
+  const askResult = isAskUser ? parseAskUserResult(toolCall.result) : undefined;
 
   const isWebSearch = isWebSearchTool(toolCall.toolName);
   const question = openQuestion(toolCall.approvals);
+  const waiting = Boolean(question ?? askOpen);
   // A question that ended without an answer, or a denied tool, ends a tool that is still pending
   const isPending = toolCall.status === 'pending' && !approvalOutcome(toolCall.approvals);
   const answered = (toolCall.approvals ?? []).filter((a) => a.state !== 'open');
@@ -72,11 +77,21 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
   const searchFailed = showError && !isError;
   // Kiro's tool and skill loads have the kind `other`: the row says what they do, not their id
   const other = toolCall.toolName === 'other' ? otherCallLabel(toolCall.args) : undefined;
-  const summary = other?.detail ?? argsSummary(toolCall.args);
-  const name = isWebSearch ? 'Web search' : (other?.name ?? shortToolName(toolCall.toolName));
+  const summary = askResult
+    ? askUserSummary(askResult)
+    : isAskUser
+      ? askOpen?.questions.map((q) => q.header).join(' · ')
+      : (other?.detail ?? argsSummary(toolCall.args));
+  const name = isWebSearch
+    ? 'Web search'
+    : isAskUser
+      ? 'Questions'
+      : (other?.name ?? shortToolName(toolCall.toolName));
   const domains = [...new Set((searchResults ?? []).map((r) => hostnameOf(r.url)))];
   const output =
-    !isWebSearch || (!searchResults && !searchFailed) ? toolResultText(toolCall.result) : '';
+    !askResult && (!isWebSearch || (!searchResults && !searchFailed))
+      ? toolResultText(toolCall.result)
+      : '';
 
   return (
     <li className={cn('text-xs', className)}>
@@ -101,6 +116,8 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
         )}
         {isWebSearch ? (
           <Globe className="size-3.5 shrink-0" aria-hidden />
+        ) : isAskUser ? (
+          <MessageCircleQuestion className="size-3.5 shrink-0" aria-hidden />
         ) : (
           <Wrench className="size-3.5 shrink-0" aria-hidden />
         )}
@@ -110,14 +127,14 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
             {isWebSearch ? `“${summary}”` : summary}
           </span>
         )}
-        {question ? (
+        {waiting ? (
           <span className="ml-auto shrink-0">Waiting for your answer</span>
         ) : (
           isPending && (
             <span className="ml-auto shrink-0">{isWebSearch ? 'Searching…' : 'Running…'}</span>
           )
         )}
-        {!question && (answers || showError) && (
+        {!waiting && (answers || showError) && (
           <span className="ml-auto shrink-0" title={notes.join(' ') || undefined}>
             {answers}
             {showError && (
@@ -159,6 +176,7 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
           {!searchFailed && searchInfo.failures && searchInfo.failures.length > 0 && (
             <p className="text-muted-foreground">Fallback used. {searchInfo.failures.join('; ')}</p>
           )}
+          {askResult && <AskUserAnswers result={askResult} />}
           {searchResults?.map((result, index) => (
             <SearchResultItem key={index} result={result} />
           ))}
