@@ -1,5 +1,3 @@
-'use client';
-
 /**
  * The work row: one line above an answer that says what the model did before it answered
  * (thinking, web searches, tool calls). While the reply runs, the line shows the step that
@@ -103,7 +101,7 @@ export const WorkRow = memo(
           </span>
         </CollapsibleTrigger>
 
-        <CollapsibleContent className="data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0 motion-reduce:animate-none">
+        <CollapsibleContent>
           <ol className="mt-1.5 space-y-1 border-l pl-3" aria-label="Steps">
             {hasReasoning && (
               <li className="pb-1">

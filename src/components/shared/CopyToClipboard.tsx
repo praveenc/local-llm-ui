@@ -4,7 +4,7 @@ import { toast } from 'sonner';
 import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 interface CopyToClipboardProps {
@@ -46,30 +46,28 @@ export function CopyToClipboard({
   const shownText = status === 'idle' ? 'Copy' : label;
 
   return (
-    <TooltipProvider>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <Button
-            variant={variant}
-            size={size}
-            onClick={handleCopy}
-            className={cn(className)}
-            aria-label={label}
-          >
-            {status === 'copied' ? (
-              <Check className="h-4 w-4" />
-            ) : status === 'failed' ? (
-              <X className="h-4 w-4" />
-            ) : (
-              <Copy className="h-4 w-4" />
-            )}
-            {showText && <span>{shownText}</span>}
-          </Button>
-        </TooltipTrigger>
-        <TooltipContent>
-          <p>{label}</p>
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant={variant}
+          size={size}
+          onClick={handleCopy}
+          className={cn(className)}
+          aria-label={label}
+        >
+          {status === 'copied' ? (
+            <Check className="h-4 w-4" />
+          ) : status === 'failed' ? (
+            <X className="h-4 w-4" />
+          ) : (
+            <Copy className="h-4 w-4" />
+          )}
+          {showText && <span>{shownText}</span>}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        <p>{label}</p>
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -2,11 +2,9 @@
  * ChatContainer
  *
  * Main chat container using AI Elements components and useChat hook.
- * Supports all providers: Ollama, LM Studio, Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, and Cerebras.
+ * Supports all providers: Ollama, LM Studio, Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq,
+ * Cerebras, and Kiro.
  */
-
-'use client';
-
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowUp,
@@ -129,7 +127,6 @@ import {
   composerTextareaEmpty,
 } from './composerStyles';
 
-// Helper to extract tool calls from message parts
 /** The reply has thinking or tool calls, so it has a work row */
 const hasWork = (message: UIMessage | undefined) =>
   message?.role === 'assistant' &&
@@ -183,7 +180,7 @@ const getToolCalls = (message: { parts: Array<{ type: string }> }): ToolCallPart
 /** Shown when files are added to a Kiro chat */
 const KIRO_NO_FILES = 'Kiro does not take files yet. Send the text without them.';
 
-interface BedrockChatContainerProps {
+interface ChatContainerProps {
   // Model selection via ModelSelector
   providers: ProviderModels[];
   selectedModel: UnifiedModel | null;
@@ -322,7 +319,7 @@ const ChatContainer = ({
   defaultProvider,
   autoSelectNote,
   enabledProviders,
-}: BedrockChatContainerProps) => {
+}: ChatContainerProps) => {
   const [inputValue, setInputValue] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [activeQuote, setActiveQuote] = useState<QuoteSelection | null>(null);

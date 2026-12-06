@@ -20,7 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 import { type SessionOption, currentValueName } from '../../utils/sessionOptions';
 import { composerChip } from './composerStyles';
@@ -45,29 +45,27 @@ export function SessionOptionsMenu({ options, onChange, disabled }: SessionOptio
 
   return (
     <DropdownMenu modal={false}>
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={composerChip}
-                disabled={disabled}
-                aria-label={`Session options: ${summary}`}
-              >
-                <SlidersHorizontal className="size-3.5" aria-hidden />
-                {/* Icon only: with the agent name and the context ring, a word does not fit in one row */}
-                <span className="sr-only">Options</span>
-              </Button>
-            </DropdownMenuTrigger>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-xs">
-            <p>{summary}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={composerChip}
+              disabled={disabled}
+              aria-label={`Session options: ${summary}`}
+            >
+              <SlidersHorizontal className="size-3.5" aria-hidden />
+              {/* Icon only: with the agent name and the context ring, a word does not fit in one row */}
+              <span className="sr-only">Options</span>
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent className="max-w-xs">
+          <p>{summary}</p>
+        </TooltipContent>
+      </Tooltip>
       <DropdownMenuContent
         side="top"
         align="end"

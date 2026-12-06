@@ -36,7 +36,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 
 import type { SavedPrompt } from '../../db';
@@ -169,7 +169,7 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
   };
 
   return (
-    <TooltipProvider>
+    <>
       <Dialog open={visible} onOpenChange={(open) => !open && handleClose()}>
         <DialogContent className="sm:max-w-4xl max-h-[90vh] overflow-hidden flex flex-col">
           <DialogHeader>
@@ -439,6 +439,6 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </TooltipProvider>
+    </>
   );
 }
