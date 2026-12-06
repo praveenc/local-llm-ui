@@ -15,7 +15,6 @@ import { conversationService } from '../services';
 
 interface UseConversationMutationsResult {
   createConversation: (title?: string) => Promise<Conversation>;
-  archiveConversation: (id: string) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   updateConversationTitle: (id: string, title: string) => Promise<void>;
   /**
@@ -27,7 +26,6 @@ interface UseConversationMutationsResult {
     files?: NewAttachment[]
   ) => Promise<Message | undefined>;
   deleteMessagesFromSequence: (conversationId: string, fromSequence: number) => Promise<number>;
-  clearAllConversations: () => Promise<void>;
   /** `messageIds` maps each copied message's id to the id of its copy */
   forkConversation: (
     sourceId: string,
@@ -45,10 +43,6 @@ interface UseConversationMutationsResult {
 export function useConversationMutations(): UseConversationMutationsResult {
   const createConversation = useCallback(async (title?: string) => {
     return conversationService.create(title);
-  }, []);
-
-  const archiveConversation = useCallback(async (id: string) => {
-    return conversationService.archive(id);
   }, []);
 
   const deleteConversation = useCallback(async (id: string) => {
@@ -72,10 +66,6 @@ export function useConversationMutations(): UseConversationMutationsResult {
     },
     []
   );
-
-  const clearAllConversations = useCallback(async () => {
-    return conversationService.clearAll();
-  }, []);
 
   const forkConversation = useCallback(async (sourceId: string, messageCount: number) => {
     return conversationService.fork(sourceId, messageCount);
@@ -108,12 +98,10 @@ export function useConversationMutations(): UseConversationMutationsResult {
 
   return {
     createConversation,
-    archiveConversation,
     deleteConversation,
     updateConversationTitle,
     addMessage,
     deleteMessagesFromSequence,
-    clearAllConversations,
     forkConversation,
     setMessageFeedback,
     getConversation,

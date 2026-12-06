@@ -6,6 +6,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
@@ -157,7 +158,7 @@ describe('Regenerate right after Stop', () => {
       await send;
       await fork;
     });
-    const forkId = (await conversationService.list()).find((c) => c.id !== id)!.id;
+    const forkId = (await db.conversations.toArray()).find((c) => c.id !== id)!.id;
     expect(await stored(forkId)).toEqual([
       'user: q1',
       'assistant: partial (stopped)',

@@ -7,6 +7,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
@@ -166,7 +167,7 @@ describe('a click during the wait for the stopped run', () => {
       await second;
     });
 
-    expect(await conversationService.list()).toHaveLength(2);
+    expect(await db.conversations.toArray()).toHaveLength(2);
     expect(globalThis.fetch).toHaveBeenCalledTimes(1);
   });
 
@@ -299,7 +300,7 @@ describe('a click during the wait for the stopped run', () => {
     expect(result.current.messages.map(getTextContent)).toEqual(['lunch?', 'pasta']);
     expect(replyStore.onScreen()).toBe(other);
     // The fork replies in the background
-    const forkId = (await conversationService.list()).find(
+    const forkId = (await db.conversations.toArray()).find(
       (c) => c.id !== first && c.id !== other
     )!.id;
     expect(await stored(forkId)).toEqual([
