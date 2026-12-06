@@ -9,15 +9,12 @@ import type { ChildProcess } from 'child_process';
 
 import { onProcessEnd } from './process-end.ts';
 
-const STDERR_RING_BYTES = 64 * 1024;
 const PS_ARGS = ['-A', '-o', 'pid=,ppid=,pgid='];
 const PS_MAX_BUFFER = 64 * 1024 * 1024;
 
 export interface AgentChild {
   child: ChildProcess;
   pid: number;
-  /** The last 64 KB of stderr, for diagnostics. Never logged as a whole. */
-  stderrTail(): string;
   exited: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
 }
 
@@ -89,17 +86,13 @@ export function spawnAgentProcess(
       if (child.pid === undefined) resolve({ code: null, signal: null });
     });
   });
-  let ring = Buffer.alloc(0);
   child.stderr?.on('error', () => undefined);
-  child.stderr?.on('data', (chunk: Buffer) => {
-    ring = Buffer.concat([ring, chunk]);
-    if (ring.length > STDERR_RING_BYTES) ring = ring.subarray(ring.length - STDERR_RING_BYTES);
-  });
+  // Nothing reads stderr: drain it, so a full pipe never stops the agent
+  child.stderr?.resume();
   if (child.pid !== undefined) track(child, child.pid);
   return {
     child,
     pid: child.pid ?? -1,
-    stderrTail: () => ring.toString('utf8'),
     exited,
   };
 }
