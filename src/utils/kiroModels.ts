@@ -1,5 +1,5 @@
 /**
- * Kiro models: what GET /api/kiro/models returns, short names, credit rates, and the Thinking
+ * Kiro models: what POST /api/kiro/models returns, short names, credit rates, and the Thinking
  * mapping. Shared by the browser and the server, so no DOM or Node imports.
  *
  * Kiro lists its models in the `model` config option of a session. Each name is the same as the
@@ -33,7 +33,8 @@ export interface KiroEffortSetting {
   thinking?: 'on' | 'off';
 }
 
-const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
+/** A Kiro model id, as the model list and the chat request accept it */
+export const KIRO_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 
 const isEffortLevel = (value: unknown): value is KiroEffortLevel =>
   KIRO_EFFORT_LEVELS.includes(value as KiroEffortLevel);
@@ -84,7 +85,7 @@ export function parseKiroModels(configOptions: unknown): KiroModel[] {
   const seen = new Set<string>();
   for (const entry of option.options.map(asRecord)) {
     const id = entry?.value;
-    if (typeof id !== 'string' || !MODEL_ID.test(id) || seen.has(id)) continue;
+    if (typeof id !== 'string' || !KIRO_MODEL_ID.test(id) || seen.has(id)) continue;
     seen.add(id);
     const meta = asRecord(asRecord(entry?._meta)?.kiro);
     const model: KiroModel = { id, name: kiroModelLabel(id) };

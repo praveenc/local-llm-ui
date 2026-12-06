@@ -5,7 +5,7 @@
  * an agent can take an unlisted value without an error and change the session (K9 probe), so the
  * check comes before the send, not after it.
  */
-import { listsValue } from './config-options.ts';
+import { listsValue, optionById } from './config-options.ts';
 import type { ConfigOption } from './types.ts';
 
 /** ACP categories that an app control sets (the model picker, the Thinking menu) */
@@ -53,7 +53,7 @@ export function checkOptionChange(
   id: string,
   value: string
 ): OptionChangeCheck {
-  const option = options.find((o) => o.id === id);
+  const option = optionById(options, id);
   if (!option) return { ok: false, reason: 'unknown' };
   if (isOwned(option, ownedIds)) return { ok: false, reason: 'owned', option };
   // Only select options have a list of values to check against

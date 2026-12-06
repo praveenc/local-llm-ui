@@ -12,6 +12,7 @@ import { randomUUID } from 'crypto';
 import { readFileSync } from 'fs';
 
 import { AcpClosedError, AcpConnection, AcpError, AcpTimeoutError } from './client.ts';
+import { listsValue, optionById } from './config-options.ts';
 import type { AcpHarness, GuardContext } from './harness.ts';
 import { answerPermission, denyPermission } from './permissions.ts';
 import type {
@@ -316,26 +317,12 @@ export class AcpAgent<TInfo extends object> {
 
   /**
    * Makes the session live: a no-op when it is live, else session/load. Concurrent calls share
-   * one load. `options` (from the saved conversation) replace the wanted option values; after a
-   * load, the ones that the session lists are set again.
+   * one load. After a load, the wanted option values that the session lists are set again.
    *
    * `cwd` must never come from the browser: use the workspace folder or the session's own
    * folder.
    */
-  async ensureSession(
-    sessionId: string,
-    cwd: string,
-    input: { options?: Record<string, string> } = {}
-  ): Promise<void> {
-    if (input.options) {
-      const wanted = new Map<string, string>();
-      for (const [configId, value] of Object.entries(input.options)) {
-        if (!this.harness.guard?.isLocked(configId) && typeof value === 'string') {
-          wanted.set(configId, value);
-        }
-      }
-      this.desired.set(sessionId, wanted);
-    }
+  async ensureSession(sessionId: string, cwd: string): Promise<void> {
     // A replay of this session ends first: it closes the session at its end
     await this.replays.get(sessionId)?.done;
     const held = this.gen?.sessions.get(sessionId)?.held;
@@ -373,9 +360,9 @@ export class AcpAgent<TInfo extends object> {
       throw this.harness.createError('busy', `${agent} is still answering in this chat`);
     }
     const gen = this.liveGeneration(sessionId);
-    const option = gen.sessions.get(sessionId)!.configOptions.find((o) => o.id === configId);
+    const option = optionById(gen.sessions.get(sessionId)!.configOptions, configId);
     if (!option) throw this.harness.createError('option', `${agent} has no option ${configId}`);
-    if (!option.options?.some((o) => o.value === value)) {
+    if (!listsValue(option, value)) {
       throw this.harness.createError('option', `${agent} option ${configId} has no value ${value}`);
     }
     // A prompt that starts during the change would run on the new value: prompt() refuses it
@@ -388,7 +375,7 @@ export class AcpAgent<TInfo extends object> {
       if (left > 0) this.configChanges.set(sessionId, left);
       else this.configChanges.delete(sessionId);
     }
-    const after = options.find((o) => o.id === configId)?.currentValue;
+    const after = optionById(options, configId)?.currentValue;
     if (after !== value) {
       throw this.harness.createError('option', `${agent} did not change ${configId} to ${value}`);
     }
@@ -785,9 +772,8 @@ export class AcpAgent<TInfo extends object> {
     await this.afterOpen(gen, sessionId, { created: false });
     // The same option settings again
     for (const [configId, value] of this.desired.get(sessionId) ?? []) {
-      const option = gen.sessions.get(sessionId)?.configOptions.find((o) => o.id === configId);
-      if (!option || option.currentValue === value) continue;
-      if (!option.options?.some((o) => o.value === value)) continue;
+      const option = optionById(gen.sessions.get(sessionId)?.configOptions ?? [], configId);
+      if (!option || option.currentValue === value || !listsValue(option, value)) continue;
       await this.setConfig(gen, sessionId, configId, value);
     }
   }

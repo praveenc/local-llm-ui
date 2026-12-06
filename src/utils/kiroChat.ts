@@ -7,6 +7,7 @@
  * It sends the new message, the earlier messages, and how many of those Kiro has seen. The server
  * puts the ones that Kiro has not seen in front of the new message, once.
  */
+import { KIRO_MODEL_ID } from './kiroModels.ts';
 import type { KiroPermissionEvent } from './kiroPermissions.ts';
 import { parseSessionOptionsRequest } from './sessionOptions.ts';
 import type { SessionOptionValues, SessionOptionsSnapshot } from './sessionOptions.ts';
@@ -16,7 +17,6 @@ import { type ThinkingEffort, isThinkingEffort } from './thinkingEffort.ts';
 export const KIRO_SESSION_ID =
   /^sess_[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 const MAX_PROMPT_CHARS = 200_000;
 const MAX_HISTORY_MESSAGES = 2_000;
 /** The context block keeps the newest messages up to this size, about 100K tokens */
@@ -86,7 +86,7 @@ export function parseKiroChatRequest(value: unknown): Parsed {
   if (body.prompt.length > MAX_PROMPT_CHARS) {
     return { ok: false, error: 'The message is too long' };
   }
-  if (typeof body.model !== 'string' || !MODEL_ID.test(body.model)) {
+  if (typeof body.model !== 'string' || !KIRO_MODEL_ID.test(body.model)) {
     return { ok: false, error: 'Select a Kiro model' };
   }
   if (

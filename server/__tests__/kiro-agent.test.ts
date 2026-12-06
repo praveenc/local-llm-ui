@@ -565,8 +565,6 @@ const SIGNAL_SCRIPT = path.join(
 
 const waitGone = (pid: number, timeout = 3000) =>
   vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout, interval: 25 });
-const autopilot = (c: Case, sessionId: string) =>
-  c.agent.configOptions(sessionId)?.find((o) => o.id === 'autopilot')?.currentValue;
 const configSets = async (c: Case) =>
   (await c.log())
     .filter((l) => l.msg.method === 'session/set_config_option')
@@ -1032,20 +1030,5 @@ describe('KiroAgent API for K5 and K6', () => {
     ).resolves.toMatchObject({ success: true, data: { planName: 'FAKE' } });
     await expect(c.agent.extension('_kiro/other', {})).rejects.toBeInstanceOf(KiroError);
     expect(methods(await c.log())).not.toContain('_kiro/other');
-  });
-
-  it('ensureSession applies only the options that the session lists', async () => {
-    const c = await setup();
-    await c.agent.ensureSession('sess_opts', c.dir, {
-      options: { model: 'claude-fake-1', nope: 'x', autopilot: 'on', mode: 'vibe' },
-    });
-    expect(c.agent.configOptions('sess_opts')?.find((o) => o.id === 'model')?.currentValue).toBe(
-      'claude-fake-1'
-    );
-    // autopilot and mode already have these values: only the model is set
-    expect(autopilot(c, 'sess_opts')).toBe('on');
-    expect((await configSets(c)).map((p) => [p.configId, p.value])).toEqual([
-      ['model', 'claude-fake-1'],
-    ]);
   });
 });
