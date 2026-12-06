@@ -116,6 +116,8 @@ const lastText = (result: Chat) => getTextContent(result.current.messages.at(-1)
 const stored = (id: string) => conversationService.getMessages(id);
 
 beforeEach(async () => {
+  // These tests check the sent history: no default instructions
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   replyStore.clear();
   await db.conversations.clear();
   await db.messages.clear();

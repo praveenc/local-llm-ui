@@ -12,6 +12,7 @@ This guide tells you how to use the chat input, the model picker, and the other 
 - [Thinking effort](#thinking-effort)
 - [What the model did](#what-the-model-did)
 - [Inference settings](#inference-settings)
+- [Instructions](#instructions)
 - [Quote and Ask](#quote-and-ask)
 - [Edit a message](#edit-a-message)
 - [Rate a reply](#rate-a-reply)
@@ -107,6 +108,18 @@ Click the settings button in the chat input to set these values:
 
 > [!NOTE]
 > The app does not send `temperature` or `top_p` to any model. Each model uses its own default sampling settings. Newer models (for example, Claude Opus 4.7 and later) reject these settings with the error "`temperature` is deprecated for this model". To keep the behavior the same for all models, the app also does not send them to older models.
+
+## Instructions
+
+Open **Preferences → Chat** and type your instructions in **Instructions**, under **Time to answer a question**. The model gets these instructions in every chat, as its system prompt.
+
+- The default instructions are: "Ask clarifying questions before giving detailed answers. No preamble. No em or en dashes in the output." Change them or add to them as you like.
+- Click **Reset to default** to put the default instructions back.
+- To send no instructions, make the box empty.
+- The limit is 4000 characters.
+- A change applies to the next message in all chats. **Regenerate** also uses the current instructions.
+- The app does not keep the instructions in the chat. They stay in your preferences in the browser.
+- Kiro does not get these instructions. Kiro uses the instructions of its own agent.
 
 ## Quote and Ask
 

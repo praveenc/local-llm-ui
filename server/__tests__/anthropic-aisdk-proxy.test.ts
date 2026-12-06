@@ -3,14 +3,17 @@ import { APICallError } from 'ai';
 import { format } from 'node:util';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { FINAL_STEP_PROMPT } from '../tool-loop';
 import {
   BAD_BODIES,
+  ECHO_TOOLS,
   MCP_SERVER,
   abortedMcpStart,
   events,
   post,
   postAndLeaveEarly,
   textModel,
+  toolThenTextModel,
 } from './fixtures/chat-proxy-harness';
 
 const { mockModel, mcpSpy } = vi.hoisted(() => ({
@@ -50,6 +53,42 @@ describe('Anthropic chat proxy', () => {
     );
     expect(reply.status).toBe(200);
     expect(events(reply.body).some((p) => p.content === 'Hi')).toBe(true);
+  });
+
+  // The route of all AI SDK proxies (runChatStream): Groq, Cerebras, OpenRouter, Ollama, LM Studio
+  it('sends a leading system message as the system prompt, also on the last tool step', async () => {
+    const model = toolThenTextModel();
+    mockModel.current = model;
+    mcpSpy.mockImplementationOnce(async () => ({
+      tools: ECHO_TOOLS,
+      cleanup: async () => undefined,
+    }));
+    const reply = await post(
+      createAnthropicProxy(),
+      PATH,
+      {
+        model: 'claude-sonnet-4-5',
+        messages: [
+          { role: 'system', content: 'Answer in French.', files: [] },
+          { role: 'user', content: 'Hello', files: [] },
+        ],
+        maxToolSteps: 2,
+        mcpServers: [MCP_SERVER],
+      },
+      KEY
+    );
+    expect(reply.status).toBe(200);
+    expect(events(reply.body).some((p) => p.content === 'Done')).toBe(true);
+    expect(model.doStreamCalls).toHaveLength(2);
+    for (const call of model.doStreamCalls) {
+      expect(call.prompt[0]).toEqual({ role: 'system', content: 'Answer in French.' });
+      expect(call.prompt.filter((m) => m.role === 'system')).toHaveLength(1);
+    }
+    // The last step adds its own instruction as a user message after ours
+    expect(model.doStreamCalls[1].prompt.at(-1)).toMatchObject({
+      role: 'user',
+      content: [{ type: 'text', text: FINAL_STEP_PROMPT }],
+    });
   });
 
   it.each(BAD_BODIES)('answers 400 JSON for %s, with no MCP start', async (_name, bad) => {

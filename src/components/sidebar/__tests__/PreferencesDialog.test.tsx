@@ -6,7 +6,7 @@ import { kiroService } from '../../../services/kiro';
 import type { KiroStatus } from '../../../utils/kiroStatus';
 import type { KiroUsage } from '../../../utils/kiroUsage';
 import { MCP_SERVERS_CHECK_EVENT } from '../../../utils/mcpServers';
-import { PREFERENCES_CHANGED_EVENT } from '../../../utils/preferences';
+import { DEFAULT_INSTRUCTIONS, PREFERENCES_CHANGED_EVENT } from '../../../utils/preferences';
 import { PreferencesDialog } from '../PreferencesDialog';
 
 const kiro = vi.hoisted(() => ({
@@ -1165,6 +1165,21 @@ describe('PreferencesDialog chat', () => {
     expect(within(time).getByRole('radio', { name: '10 min' })).toBeChecked();
     fireEvent.click(within(time).getByRole('radio', { name: '5 min' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserTimeoutMinutes: 5 }));
+  });
+  it('starts the instructions with the default, saves a change when focus leaves, and resets', () => {
+    const { onSave } = renderDialog({});
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Chat' }), { button: 0 });
+    const box = screen.getByRole('textbox', { name: 'Instructions' });
+    const reset = screen.getByRole('button', { name: 'Reset to default' });
+    expect(box).toHaveValue(DEFAULT_INSTRUCTIONS);
+    expect(box).toHaveAttribute('maxLength', '4000');
+    expect(reset).toBeDisabled();
+    fireEvent.change(box, { target: { value: '' } });
+    expect(onSave).not.toHaveBeenCalledWith(expect.objectContaining({ instructions: '' }));
+    fireEvent.blur(box);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ instructions: '' }));
+    fireEvent.click(reset);
+    expect(box).toHaveValue(DEFAULT_INSTRUCTIONS);
   });
 });
 

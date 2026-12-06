@@ -95,6 +95,8 @@ const filesOf = (message: { parts: Array<{ type: string }> }) =>
   message.parts.filter((p): p is FilePart => p.type === 'file');
 
 beforeEach(async () => {
+  // These tests check the sent history: no default instructions
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   replyStore.clear();
   await conversationService.clearAll();
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
@@ -160,7 +162,10 @@ describe('useChat files', () => {
 
   it('sends an earlier PDF as a text line to a Groq model and counts it', async () => {
     const bodies = mockReplies();
-    localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ groqApiKey: 'test-key' }));
+    localStorage.setItem(
+      'local-llm-ui-preferences',
+      JSON.stringify({ groqApiKey: 'test-key', instructions: '' })
+    );
     onTestFinished(() => localStorage.clear());
     const { id } = await conversationService.create();
     const { result, rerender } = renderHook(

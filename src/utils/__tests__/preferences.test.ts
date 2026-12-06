@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_INSTRUCTIONS,
   clearLastSelectedModel,
   isProviderConfigured,
   loadLastSelectedModel,
@@ -17,6 +18,17 @@ describe('showKiroSessions', () => {
     expect(loadPreferences().showKiroSessions).toBe(false);
     savePreferences({ ...loadPreferences(), showKiroSessions: true });
     expect(loadPreferences().showKiroSessions).toBe(true);
+    localStorage.clear();
+  });
+});
+
+describe('instructions', () => {
+  it('start as the default text, also for old preferences, and keep an empty choice', () => {
+    localStorage.clear();
+    localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ visualMode: 'dark' }));
+    expect(loadPreferences().instructions).toBe(DEFAULT_INSTRUCTIONS);
+    savePreferences({ ...loadPreferences(), instructions: '' });
+    expect(loadPreferences().instructions).toBe('');
     localStorage.clear();
   });
 });

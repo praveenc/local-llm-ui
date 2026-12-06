@@ -105,6 +105,8 @@ const dbMessage = (sequence: number, role: 'user' | 'assistant', content: string
 
 const originalFetch = globalThis.fetch;
 beforeEach(() => {
+  // These tests check the sent history: no default instructions
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   db.conversation = undefined;
   db.messages = [];
   vi.clearAllMocks();
@@ -114,6 +116,20 @@ afterEach(() => {
 });
 
 describe('useChat with Kiro', () => {
+  it('does not send the instructions, as Kiro uses its own agent', async () => {
+    localStorage.setItem(
+      'local-llm-ui-preferences',
+      JSON.stringify({ instructions: 'Secret-free rule' })
+    );
+    const { fetchMock } = mockKiroFetch([{ content: 'Hello' }, '[DONE]']);
+    const { result } = renderHook(() => useChat(options()));
+    await act(async () => {
+      await result.current.sendMessage('hi');
+    });
+    expect(JSON.stringify(requestOf(fetchMock).body)).not.toContain('Secret-free rule');
+    localStorage.clear();
+  });
+
   it('sends the first message with no history, and stores the session and the usage', async () => {
     const { fetchMock } = mockKiroFetch([
       { session: { id: SESSION, created: true } },

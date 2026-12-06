@@ -120,6 +120,27 @@ describe('Mantle chat proxy', () => {
     expect(reply.body.trimEnd().endsWith('data: [DONE]')).toBe(true);
   });
 
+  it('sends a leading system message first, as a system message', async () => {
+    const calls = stubUpstream(() => new Response('data: [DONE]\n\n'));
+    await harness.post(
+      handleMantleRequest,
+      '/api/mantle/chat',
+      {
+        ...MANTLE_BODY,
+        messages: [
+          { role: 'system', content: 'Answer in French.', files: [] },
+          ...MANTLE_BODY.messages,
+        ],
+      },
+      MANTLE_HEADERS
+    );
+    const sent = JSON.parse(String(calls[0].body)) as { messages: unknown[] };
+    expect(sent.messages).toEqual([
+      { role: 'system', content: 'Answer in French.' },
+      { role: 'user', content: 'Hi' },
+    ]);
+  });
+
   it('does not echo an invalid region header', async () => {
     const calls = stubUpstream(() => new Response('{}'));
     const region = `x-${'r'.repeat(5000)}`;

@@ -65,6 +65,8 @@ function renderChat(conversationId: string | null) {
 }
 
 beforeEach(async () => {
+  // These tests check the sent history: no default instructions
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   vi.mocked(toast.error).mockClear();
   replyStore.clear();
   await db.conversations.clear();

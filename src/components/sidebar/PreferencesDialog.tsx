@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
 
 import { useKiroSignIn } from '../../hooks/useKiroSignIn';
 import { useKiroStatus } from '../../hooks/useKiroStatus';
@@ -25,6 +26,7 @@ import { kiroDefaultProviderError } from '../../utils/kiroStatus';
 import type { KiroStatus } from '../../utils/kiroStatus';
 import { MCP_SERVERS_CHECK_EVENT } from '../../utils/mcpServers';
 import {
+  DEFAULT_INSTRUCTIONS,
   PROVIDER_API_KEY_FIELDS,
   isProviderConfigured,
   loadPreferences,
@@ -65,8 +67,10 @@ const TYPED_KEYS = new Set<keyof UserPreferences>([
   ...Object.values(PROVIDER_API_KEY_FIELDS),
   ...Object.values(WEB_SEARCH_KEY_FIELDS),
   'avatarInitials',
+  'instructions',
   'mcpServers',
 ]);
+const INSTRUCTIONS_MAX_CHARS = 4000;
 const SAVE_DELAY_MS = 700;
 /** A Preferences tab: 44 px high on a touch screen (#148) */
 const tabTrigger = 'pointer-coarse:min-h-11';
@@ -436,6 +440,33 @@ export function PreferencesDialog({
                 <p className="text-xs text-muted-foreground">
                   When the model asks you questions and you do not answer in this time, the model
                   continues without your answer.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <Label htmlFor="instructions">Instructions</Label>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={preferences.instructions === DEFAULT_INSTRUCTIONS}
+                    onClick={() => updatePreference('instructions', DEFAULT_INSTRUCTIONS)}
+                  >
+                    Reset to default
+                  </Button>
+                </div>
+                <Textarea
+                  id="instructions"
+                  value={preferences.instructions}
+                  onChange={(e) => updatePreference('instructions', e.target.value)}
+                  maxLength={INSTRUCTIONS_MAX_CHARS}
+                  aria-describedby="instructions-help"
+                  rows={4}
+                />
+                <p id="instructions-help" className="text-xs text-muted-foreground">
+                  The model gets these instructions in every chat. Leave empty to send none. Not for
+                  Kiro: Kiro uses the instructions of its own agent.
                 </p>
               </div>
             </TabsContent>

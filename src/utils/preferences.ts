@@ -52,6 +52,8 @@ export interface UserPreferences extends WebSearchPreferences {
   askUserEnabled: boolean;
   /** Minutes to answer a question of the `ask_user` tool (ASK_USER_TIMEOUT_MINUTES) */
   askUserTimeoutMinutes: number;
+  /** Text that the model gets as the system prompt in every chat (**Instructions**). Not for Kiro. Empty: none. */
+  instructions: string;
 }
 
 export interface KiroSignInPreference {
@@ -63,6 +65,9 @@ export interface KiroSignInPreference {
 
 const STORAGE_KEY = 'local-llm-ui-preferences';
 
+export const DEFAULT_INSTRUCTIONS =
+  'Ask clarifying questions before giving detailed answers. No preamble. No em or en dashes in the output.';
+
 const DEFAULT_PREFERENCES: UserPreferences = {
   preferredProvider: 'ollama',
   visualMode: 'system',
@@ -73,6 +78,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   mcpImportDismissed: [],
   askUserEnabled: true,
   askUserTimeoutMinutes: 10,
+  instructions: DEFAULT_INSTRUCTIONS,
 };
 
 /**

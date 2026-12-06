@@ -1,5 +1,6 @@
 // Shared helpers for the chat proxy tests: a real HTTP server around one handler, the bad bodies
 // that every chat proxy must refuse with 400 (AUDIT-A2 #126), and mock models.
+import { jsonSchema, tool } from 'ai';
 import { MockLanguageModelV4 } from 'ai/test';
 import { type IncomingMessage, type ServerResponse, createServer } from 'http';
 import type { AddressInfo } from 'net';
@@ -229,6 +230,50 @@ export function errorPartModel(error: string | Error) {
         },
       }),
     }),
+  });
+}
+
+/** An MCP tool `echo` that answers "ok" */
+export const ECHO_TOOLS = {
+  echo: tool({
+    inputSchema: jsonSchema<Record<string, never>>({ type: 'object' }),
+    execute: async () => 'ok',
+  }),
+};
+
+/** A model that calls `echo` in its first step and answers "Done" in the next. Records each call */
+export function toolThenTextModel() {
+  return new MockLanguageModelV4({
+    doStream: [
+      {
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({
+              type: 'tool-call',
+              toolCallId: 'c1',
+              toolName: 'echo',
+              input: '{}',
+            });
+            controller.enqueue({
+              ...FINISH,
+              finishReason: { unified: 'tool-calls', raw: 'tool_use' },
+            });
+            controller.close();
+          },
+        }),
+      },
+      {
+        stream: new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: 'text-start', id: '1' });
+            controller.enqueue({ type: 'text-delta', id: '1', delta: 'Done' });
+            controller.enqueue({ type: 'text-end', id: '1' });
+            controller.enqueue(FINISH);
+            controller.close();
+          },
+        }),
+      },
+    ],
   });
 }
 
