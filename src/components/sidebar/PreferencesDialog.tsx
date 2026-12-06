@@ -26,6 +26,7 @@ import { kiroDefaultProviderError } from '../../utils/kiroStatus';
 import type { KiroStatus } from '../../utils/kiroStatus';
 import { MCP_SERVERS_CHECK_EVENT } from '../../utils/mcpServers';
 import {
+  DEFAULT_INSTRUCTIONS,
   PROVIDER_API_KEY_FIELDS,
   isProviderConfigured,
   loadPreferences,
@@ -69,8 +70,6 @@ const TYPED_KEYS = new Set<keyof UserPreferences>([
   'instructions',
   'mcpServers',
 ]);
-const INSTRUCTIONS_EXAMPLE =
-  'Ask clarifying questions before giving detailed answers. No preamble. No em or en dashes in the output.';
 const INSTRUCTIONS_MAX_CHARS = 4000;
 const SAVE_DELAY_MS = 700;
 /** A Preferences tab: 44 px high on a touch screen (#148) */
@@ -451,23 +450,23 @@ export function PreferencesDialog({
                     type="button"
                     variant="ghost"
                     size="sm"
-                    onClick={() => updatePreference('instructions', INSTRUCTIONS_EXAMPLE)}
+                    disabled={preferences.instructions === DEFAULT_INSTRUCTIONS}
+                    onClick={() => updatePreference('instructions', DEFAULT_INSTRUCTIONS)}
                   >
-                    Use example
+                    Reset to default
                   </Button>
                 </div>
                 <Textarea
                   id="instructions"
-                  value={preferences.instructions ?? ''}
+                  value={preferences.instructions}
                   onChange={(e) => updatePreference('instructions', e.target.value)}
-                  placeholder={INSTRUCTIONS_EXAMPLE}
                   maxLength={INSTRUCTIONS_MAX_CHARS}
                   aria-describedby="instructions-help"
                   rows={4}
                 />
                 <p id="instructions-help" className="text-xs text-muted-foreground">
-                  The model gets these instructions in every chat. Not for Kiro: Kiro uses the
-                  instructions of its own agent.
+                  The model gets these instructions in every chat. Leave empty to send none. Not for
+                  Kiro: Kiro uses the instructions of its own agent.
                 </p>
               </div>
             </TabsContent>

@@ -22,9 +22,9 @@ test('the instructions from Preferences go first in the chat request', async ({ 
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Chat' }).click();
   const box = preferences.getByRole('textbox', { name: 'Instructions' });
-  await expect(box).toHaveValue('');
-  await preferences.getByRole('button', { name: 'Use example' }).click();
+  // The default instructions are in the box, so Reset to default has nothing to do
   await expect(box).toHaveValue(/^Ask clarifying questions/);
+  await expect(preferences.getByRole('button', { name: 'Reset to default' })).toBeDisabled();
   await box.fill('No preamble.');
   await preferences.getByRole('button', { name: 'Done' }).click();
 

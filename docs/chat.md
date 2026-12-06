@@ -111,9 +111,11 @@ Click the settings button in the chat input to set these values:
 
 ## Instructions
 
-Open **Preferences → Chat** and type your instructions in **Instructions**, under **Time to answer a question**. The model gets these instructions in every chat, as its system prompt. For example: "Ask clarifying questions before giving detailed answers. No preamble. No em or en dashes in the output."
+Open **Preferences → Chat** and type your instructions in **Instructions**, under **Time to answer a question**. The model gets these instructions in every chat, as its system prompt.
 
-- The box is empty by default. Click **Use example** to fill the box with the example.
+- The default instructions are: "Ask clarifying questions before giving detailed answers. No preamble. No em or en dashes in the output." Change them or add to them as you like.
+- Click **Reset to default** to put the default instructions back.
+- To send no instructions, make the box empty.
 - The limit is 4000 characters.
 - A change applies to the next message in all chats. **Regenerate** also uses the current instructions.
 - The app does not keep the instructions in the chat. They stay in your preferences in the browser.

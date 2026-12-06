@@ -105,6 +105,8 @@ const dbMessage = (sequence: number, role: 'user' | 'assistant', content: string
 
 const originalFetch = globalThis.fetch;
 beforeEach(() => {
+  // These tests check the sent history: no default instructions
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   db.conversation = undefined;
   db.messages = [];
   vi.clearAllMocks();

@@ -10,7 +10,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type { Provider } from '../../db/types';
 import { conversationService } from '../../services/conversationService';
 import { bytesToBase64 } from '../../types/ai-messages';
-import { loadPreferences, savePreferences } from '../../utils/preferences';
+import { DEFAULT_INSTRUCTIONS, loadPreferences, savePreferences } from '../../utils/preferences';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
 
@@ -85,6 +85,8 @@ const storedContents = async (id: string) =>
   (await conversationService.getMessages(id)).map((m) => `${m.role}: ${m.content}`);
 
 beforeEach(async () => {
+  // These tests check the sent history: no default instructions
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   replyStore.clear();
   await conversationService.clearAll();
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
@@ -208,6 +210,17 @@ describe('instructions', () => {
     expect(bodies[1][0]).toEqual({ role: 'system', content: 'Be brief.' });
     expect(bodies[1].filter((m) => m.role === 'system')).toHaveLength(1);
     expect(await storedContents(id)).toEqual(['user: first', 'assistant: ok']);
+  });
+
+  it('sends the default instructions when the user never changed them', async () => {
+    const bodies = mockReplies();
+    localStorage.clear();
+    const { id } = await conversationService.create();
+    const { result } = renderChat(id);
+    await act(async () => {
+      await result.current.sendMessage('first');
+    });
+    expect(bodies[0][0]).toEqual({ role: 'system', content: DEFAULT_INSTRUCTIONS });
   });
 
   it('sends no system message when the instructions are empty or only spaces', async () => {
