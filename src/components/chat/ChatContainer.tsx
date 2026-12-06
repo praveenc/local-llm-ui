@@ -100,6 +100,7 @@ import {
 import { WorkRow } from '../ai-elements/work-row';
 import { FittedContainer } from '../layout';
 import { ViewPromptsModal } from '../prompts/ViewPromptsModal';
+import { AskUserToggle } from './AskUserToggle';
 import { ChatErrorAlert } from './ChatErrorAlert';
 import { ChatNotice, ChatNoticeStack, ChatNoticeText } from './ChatNotice';
 import { ContextIndicator } from './ContextIndicator';
@@ -327,6 +328,9 @@ const ChatContainer = ({
   const toolsSupported = selectedModel?.supportsTools !== false;
   // Kiro brings its own tools and takes no files, web search, MCP servers, or inference settings
   const isKiro = selectedModel?.provider === 'kiro';
+  // The ask_user tool: every provider with a tool loop (not Kiro, not Bedrock Mantle)
+  const canAskUser = !isKiro && selectedModel?.provider !== 'bedrock-mantle';
+  const [askUserOn, setAskUserOn] = useState(false);
   // The file types that the selected model reads (D-A c); none: no "Add photos or files"
   const accepts = modelAccepts(selectedModel);
   const takesFiles = acceptsAnyFile(accepts);
@@ -354,6 +358,7 @@ const ChatContainer = ({
     maxToolSteps,
     thinkingEffort,
     enableWebSearch: !isKiro && (webSearch?.send ?? false),
+    enableAskUser: canAskUser && askUserOn,
     onConversationChange,
   });
   // A new request clears the error: the same text after a retry shows again
@@ -428,6 +433,7 @@ const ChatContainer = ({
     (agentOption ? 2 : 0) +
     (otherOptions.length > 0 ? 1 : 0) +
     (webSearch?.available && !isKiro ? 1 : 0) +
+    (canAskUser ? 1 : 0) +
     (isKiro ? 0 : 2) +
     (showContext ? 1 : 0);
   const narrowTwoRows = rightControls > 2;
@@ -1023,6 +1029,14 @@ const ChatContainer = ({
                         disabled={isLoading}
                         toolsSupported={toolsSupported}
                         providerLabel={webSearchProviderLabel}
+                      />
+                    )}
+                    {canAskUser && (
+                      <AskUserToggle
+                        enabled={askUserOn}
+                        onToggle={setAskUserOn}
+                        disabled={isLoading}
+                        toolsSupported={toolsSupported}
                       />
                     )}
                     {!isKiro && (

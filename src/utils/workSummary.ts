@@ -5,6 +5,7 @@
  */
 import type { Provider } from '../db/types';
 import type { ToolCallPart } from '../types/ai-messages';
+import { openAskUser } from './askUser';
 import { otherCallLabel } from './kiroOtherCall';
 import { approvalOutcome, openQuestion } from './kiroPermissions';
 import { argsSummary } from './toolCallSummary';
@@ -110,8 +111,8 @@ export function currentStep({
   provider?: Provider;
 }): string | undefined {
   for (const t of toolCalls) {
-    const open = openQuestion(t.approvals);
-    // The question with its command shows once, under the tool's line (permission-question.tsx)
+    const open = openQuestion(t.approvals) ?? openAskUser(t);
+    // The question shows once, under the tool's line (permission-question.tsx, ask-user.tsx)
     if (open) return 'Waiting for your answer';
   }
   const pending = [...toolCalls].reverse().find((t) => t.status === 'pending');

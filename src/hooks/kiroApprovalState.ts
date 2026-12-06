@@ -4,7 +4,7 @@
  * `permissionResult`. These helpers pick the tool call and end the questions that stay open
  * when the reply ends.
  */
-import type { MessagePart } from '../types/ai-messages';
+import type { MessagePart, ToolCallPart } from '../types/ai-messages';
 import {
   type KiroPermissionQuestion,
   type ToolApproval,
@@ -18,6 +18,7 @@ export interface StreamToolCall {
   status: 'pending' | 'complete' | 'error';
   result?: unknown;
   approvals?: ToolApproval[];
+  askUser?: ToolCallPart['askUser'];
 }
 
 /** The line of a question that has no title */

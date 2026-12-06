@@ -48,6 +48,8 @@ export interface UserPreferences extends WebSearchPreferences {
    * only when a new key appears.
    */
   mcpImportDismissed?: string[];
+  /** Minutes to answer a question of the `ask_user` tool (ASK_USER_TIMEOUT_MINUTES) */
+  askUserTimeoutMinutes: number;
 }
 
 export interface KiroSignInPreference {
@@ -67,6 +69,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   avatarInitials: '',
   bedrockMantleRegion: 'us-west-2',
   mcpImportDismissed: [],
+  askUserTimeoutMinutes: 10,
 };
 
 /**

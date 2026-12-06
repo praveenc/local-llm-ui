@@ -297,6 +297,31 @@ describe('Kiro tool calls in the work row', () => {
     expect(result.results[0].content.length).toBe(401);
   });
 
+  it('stores the answers of ask_user whole, as the chat shows them again', () => {
+    const result = {
+      answered: true,
+      answers: [
+        { header: 'Format', question: 'Which?', selected: ['Table'], other: 'x'.repeat(900) },
+      ],
+    };
+    const stored = toStoredToolCall({
+      type: 'tool-call',
+      toolCallId: 'c1',
+      toolName: 'ask_user',
+      args: {},
+      result,
+      status: 'complete',
+      askUser: { requestId: 'r', toolCallId: 'c1', questions: [] },
+    });
+    expect(stored).toEqual({
+      toolCallId: 'c1',
+      toolName: 'ask_user',
+      args: {},
+      status: 'complete',
+      result,
+    });
+  });
+
   it('stores other output as text of at most 8,000 characters', () => {
     const stored = toStoredToolCall(
       call({ toolName: 'fetch', result: { content: [{ type: 'text', text: 'z'.repeat(9000) }] } })

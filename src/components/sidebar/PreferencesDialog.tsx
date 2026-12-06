@@ -19,6 +19,7 @@ import { useKiroStatus } from '../../hooks/useKiroStatus';
 import { useEnabledProviders, useSaveProviderSelection } from '../../hooks/useProviderSelection';
 import { useResolvedVisualMode } from '../../hooks/useResolvedVisualMode';
 import { getProviderSelection } from '../../services/providers';
+import { ASK_USER_TIMEOUT_MINUTES } from '../../utils/askUser';
 import { kiroDefaultProviderError } from '../../utils/kiroStatus';
 import type { KiroStatus } from '../../utils/kiroStatus';
 import { MCP_SERVERS_CHECK_EVENT } from '../../utils/mcpServers';
@@ -469,6 +470,31 @@ export function PreferencesDialog({
                 </RadioGroup>
                 <p className="text-xs text-muted-foreground">
                   Compact uses less space between messages and in the sidebar.
+                </p>
+              </div>
+
+              <div className="space-y-2">
+                <p id="ask-user-timeout-label" className="text-sm font-medium leading-none">
+                  Time to answer a question
+                </p>
+                <RadioGroup
+                  aria-labelledby="ask-user-timeout-label"
+                  value={String(preferences.askUserTimeoutMinutes)}
+                  onValueChange={(v) => updatePreference('askUserTimeoutMinutes', Number(v))}
+                  className="flex flex-wrap gap-4"
+                >
+                  {ASK_USER_TIMEOUT_MINUTES.map((minutes) => (
+                    <div key={minutes} className="flex items-center space-x-2">
+                      <RadioGroupItem value={String(minutes)} id={`ask-user-${minutes}`} />
+                      <Label htmlFor={`ask-user-${minutes}`} className="font-normal">
+                        {minutes} min
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+                <p className="text-xs text-muted-foreground">
+                  When the model asks you questions and you do not answer in this time, the model
+                  continues without your answer.
                 </p>
               </div>
 

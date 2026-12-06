@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 
 import type { Provider } from '../../db/types';
 import type { ToolCallPart } from '../../types/ai-messages';
+import { ASK_USER_TOOL, openAskUser } from '../../utils/askUser';
 import { openQuestion } from '../../utils/kiroPermissions';
 import { currentStep, summarizeWork, thoughtLabel } from '../../utils/workSummary';
 import { replyRehypePlugins, replyRemarkPlugins } from './reply-plugins';
@@ -46,11 +47,12 @@ export const WorkRow = memo(
     provider,
     className,
   }: WorkRowProps) => {
-    const [open, setOpen] = useState(false);
+    // A reply with ask_user questions starts open, so the answers show again in a stored chat
+    const [open, setOpen] = useState(() => toolCalls.some((t) => t.toolName === ASK_USER_TOOL));
     const codeProps = useStreamdownCode();
     const hasReasoning = Boolean(reasoning);
-    // Kiro's open question: the row opens by itself and stays open while it waits
-    const asking = toolCalls.some((t) => openQuestion(t.approvals));
+    // An open question: the row opens by itself and stays open while it waits
+    const asking = toolCalls.some((t) => openQuestion(t.approvals) ?? openAskUser(t));
     if (asking && !open) setOpen(true);
 
     const step = isRunning

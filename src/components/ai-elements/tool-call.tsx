@@ -10,6 +10,7 @@ import { useState } from 'react';
 import { cn } from '@/lib/utils';
 
 import type { ToolCallPart } from '../../types/ai-messages';
+import { ASK_USER_TOOL, openAskUser, parseAskUserResult } from '../../utils/askUser';
 import { otherCallLabel } from '../../utils/kiroOtherCall';
 import {
   approvalNote,
@@ -28,6 +29,7 @@ import {
   shortToolName,
   toolResultText,
 } from '../../utils/toolResults';
+import { AskUser } from './ask-user';
 import { PermissionQuestion } from './permission-question';
 
 interface ToolCallProps {
@@ -40,6 +42,19 @@ const MAX_DOMAINS = 4;
 
 export function ToolCall({ toolCall, className }: ToolCallProps) {
   const [isExpanded, setIsExpanded] = useState(false);
+
+  // ask_user: its questions, then its answers. Before the questions come, and after a failure,
+  // it is a tool line as any other.
+  const askUser = toolCall.toolName === ASK_USER_TOOL ? openAskUser(toolCall) : undefined;
+  const askResult =
+    toolCall.toolName === ASK_USER_TOOL ? parseAskUserResult(toolCall.result) : undefined;
+  if (askUser || askResult) {
+    return (
+      <li className={cn('text-xs', className)}>
+        <AskUser request={askUser} result={askResult} />
+      </li>
+    );
+  }
 
   const isWebSearch = isWebSearchTool(toolCall.toolName);
   const question = openQuestion(toolCall.approvals);
