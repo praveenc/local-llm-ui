@@ -246,7 +246,8 @@
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    /* A solid outline: 3:1 against the page (WCAG 1.4.11); ring/50 was about 2.2:1 */
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;

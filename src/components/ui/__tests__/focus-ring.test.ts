@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 /**
- * The shadcn/ui templates draw the focus ring in `--ring` at 50% opacity. In most themes that is
+ * The shadcn/ui templates draw the focus ring (and the base outline) in `--ring` at 50% opacity. In most themes that is
  * below the 3:1 that WCAG 1.4.11 asks for, and on a button with no border it is the only focus
  * signal. `npx shadcn add`, or an update of a component, brings the class back. This test fails
  * when a source file has it. See `.kiro/steering/ui-ux-guidelines.md` (Accessibility).
  *
  * The pattern is written with an escaped slash, so `rg` for the class finds no hit in this file.
  */
-const FADED_RING = /ring-ring\/50(?!\d)/;
+const FADED_RING = /(?:ring|outline)-ring\/50(?!\d)/;
 
 /** The text of every source file, keyed by its path from the project root, without the tests */
 const SOURCES = import.meta.glob<string>(
@@ -55,6 +55,12 @@ describe('focus ring opacity', () => {
 
   it('reports the faded ring with a has-[…] prefix in a copy of the input group', () => {
     expect(fadedRingLines(withFadedRing('/src/components/ui/input-group.tsx'))).toHaveLength(1);
+  });
+
+  it('reports the faded base outline of the shadcn globals.css', () => {
+    expect(fadedRingLines({ 'globals.css': '@apply border-border outline-ring/50;' })).toHaveLength(
+      1
+    );
   });
 
   it('allows the soft halo of a field, which has a solid border', () => {
