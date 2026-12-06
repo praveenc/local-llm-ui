@@ -6,7 +6,7 @@
  */
 import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useCallback, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 
 import {
   bedrockService,
@@ -19,10 +19,14 @@ import { anthropicService, cerebrasService, groqService } from '../services/aisd
 import type { MantleModelOptions } from '../services/mantle';
 import { openrouterService } from '../services/openrouter';
 import type { KiroModelMeta, ModelInfo } from '../services/types';
-import { fileAccepts } from '../utils/attachments';
+import { PROVIDER_NAMES, fileAccepts } from '../utils/attachments';
 import type { FileAccepts } from '../utils/attachments';
 import { isOpenRouterFreeModel } from '../utils/openrouterModels';
-import { PROVIDER_API_KEY_FIELDS } from '../utils/preferences';
+import {
+  DEFAULT_MANTLE_REGION,
+  PROVIDER_API_KEY_FIELDS,
+  isProviderConfigured,
+} from '../utils/preferences';
 import type { Provider, UserPreferences } from '../utils/preferences';
 import { ALL_PROVIDERS } from '../utils/providerSelection';
 import { kiroStatusQueryOptions } from './useKiroStatus';
@@ -53,7 +57,6 @@ export interface ProviderModels {
 
 interface UseAllModelsResult {
   providers: ProviderModels[];
-  allModels: UnifiedModel[];
   /**
    * A provider other than Kiro is fetching its models. Kiro can take seconds to start, so it
    * does not hold up the app: wait for `isKiroLoading` too only for a Kiro model.
@@ -61,20 +64,7 @@ interface UseAllModelsResult {
   isLoading: boolean;
   /** Kiro is fetching its models; the picker shows its group as "Checking…" meanwhile */
   isKiroLoading: boolean;
-  refetch: () => void;
 }
-
-const PROVIDER_NAMES: Record<Provider, string> = {
-  bedrock: 'Amazon Bedrock',
-  'bedrock-mantle': 'Bedrock Mantle',
-  groq: 'Groq',
-  cerebras: 'Cerebras',
-  anthropic: 'Anthropic',
-  openrouter: 'OpenRouter',
-  lmstudio: 'LM Studio',
-  ollama: 'Ollama',
-  kiro: 'Kiro',
-};
 
 const ALL_MODELS_QUERY_KEY = ['all-models'] as const;
 /** The query of Kiro's models; invalidate it to ask Kiro again */
@@ -124,40 +114,28 @@ function shouldLogProviderError(provider: Provider, err: unknown): boolean {
   return true;
 }
 
-/**
- * The providers to probe: the ones that are on, and of those with a key, only the ones whose key
- * is set
- */
+/** The order of the provider groups in the model picker */
+const PICKER_ORDER: readonly Provider[] = [
+  'bedrock',
+  'bedrock-mantle',
+  'groq',
+  'cerebras',
+  'anthropic',
+  'openrouter',
+  'lmstudio',
+  'ollama',
+  // Kiro answers with no models when Kiro CLI is missing, so its group stays hidden
+  'kiro',
+];
+
+/** The providers to probe: the ones that are on and that need no key or have their key set */
 function getProvidersToFetch(
   preferences: UserPreferences,
   enabled: readonly Provider[] = ALL_PROVIDERS
 ): Provider[] {
-  const providersToFetch: Provider[] = ['bedrock'];
-
-  if (hasConfiguredValue(preferences.bedrockMantleApiKey)) {
-    providersToFetch.push('bedrock-mantle');
-  }
-
-  if (hasConfiguredValue(preferences.groqApiKey)) {
-    providersToFetch.push('groq');
-  }
-
-  if (hasConfiguredValue(preferences.cerebrasApiKey)) {
-    providersToFetch.push('cerebras');
-  }
-
-  if (hasConfiguredValue(preferences.anthropicApiKey)) {
-    providersToFetch.push('anthropic');
-  }
-
-  if (hasConfiguredValue(preferences.openrouterApiKey)) {
-    providersToFetch.push('openrouter');
-  }
-
-  // Kiro answers with no models when Kiro CLI is missing, so its group stays hidden
-  providersToFetch.push('lmstudio', 'ollama', 'kiro');
-
-  return providersToFetch.filter((provider) => enabled.includes(provider));
+  return PICKER_ORDER.filter(
+    (provider) => enabled.includes(provider) && isProviderConfigured(preferences, provider)
+  );
 }
 
 type KeyedProvider = 'bedrock-mantle' | 'groq' | 'cerebras' | 'anthropic' | 'openrouter';
@@ -186,17 +164,10 @@ const keyedServices = () =>
     { getModels: (options: MantleModelOptions) => Promise<ModelInfo[]> }
   >;
 
-const KEYED_PROVIDERS: readonly KeyedProvider[] = [
-  'bedrock-mantle',
-  'groq',
-  'cerebras',
-  'anthropic',
-  'openrouter',
-];
-
-const apiKeyOf = (provider: KeyedProvider, preferences: UserPreferences): string => {
+/** The key of the provider from the preferences; undefined for a provider with no key */
+const apiKeyOf = (provider: Provider, preferences: UserPreferences): string | undefined => {
   const field = PROVIDER_API_KEY_FIELDS[provider];
-  return (field ? preferences[field] : undefined) ?? '';
+  return field && preferences[field];
 };
 
 const isKeyedProvider = (provider: Provider): provider is KeyedProvider =>
@@ -207,10 +178,9 @@ function modelListOptions(
   provider: KeyedProvider,
   preferences: UserPreferences
 ): MantleModelOptions {
-  const field = PROVIDER_API_KEY_FIELDS[provider];
-  const apiKey = field ? preferences[field] : undefined;
+  const apiKey = apiKeyOf(provider, preferences);
   return provider === 'bedrock-mantle'
-    ? { apiKey, region: preferences.bedrockMantleRegion || 'us-west-2' }
+    ? { apiKey, region: preferences.bedrockMantleRegion || DEFAULT_MANTLE_REGION }
     : { apiKey };
 }
 
@@ -228,7 +198,11 @@ function getRawModels(provider: Provider, preferences: UserPreferences, refresh:
  */
 function providerQueryKey(provider: Provider, preferences: UserPreferences) {
   return provider === 'bedrock-mantle'
-    ? ([...ALL_MODELS_QUERY_KEY, provider, preferences.bedrockMantleRegion || 'us-west-2'] as const)
+    ? ([
+        ...ALL_MODELS_QUERY_KEY,
+        provider,
+        preferences.bedrockMantleRegion || DEFAULT_MANTLE_REGION,
+      ] as const)
     : ([...ALL_MODELS_QUERY_KEY, provider] as const);
 }
 
@@ -303,18 +277,15 @@ export function useAllModels(
     void queryClient.invalidateQueries({ queryKey: KIRO_MODELS_QUERY_KEY });
   }, [kiroSignedIn, queryClient]);
 
-  const refetch = useCallback(
-    () => queryClient.refetchQueries({ queryKey: ALL_MODELS_QUERY_KEY, type: 'active' }),
-    [queryClient]
-  );
-
   // The query key does not hold the key value, so a cached list can belong to an old key. The app
   // client keeps a list fresh for 30 s, so a key change must act on the cache by itself. Only the
   // provider whose key changed is touched:
   // - replaced key: reset the query. This stops a fetch with the old key and loads again.
   // - added key: refetch, and keep a fetch that runs. A fresh list from an earlier key does not stay.
   // - removed key: nothing to do. The provider has no query until it gets a key again.
-  const apiKeys = KEYED_PROVIDERS.map((provider) => apiKeyOf(provider, preferences)).join('\u0000');
+  const apiKeys = ALL_PROVIDERS.map((provider) => apiKeyOf(provider, preferences) ?? '').join(
+    '\u0000'
+  );
   const previousApiKeysRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -323,7 +294,7 @@ export function useAllModels(
     if (previous === null || previous === apiKeys) return;
     const before = previous.split('\u0000');
     const after = apiKeys.split('\u0000');
-    KEYED_PROVIDERS.forEach((provider, index) => {
+    ALL_PROVIDERS.forEach((provider, index) => {
       if (before[index] === after[index] || !hasConfiguredValue(after[index])) return;
       const queryKey = [...ALL_MODELS_QUERY_KEY, provider];
       if (hasConfiguredValue(before[index])) {
@@ -357,7 +328,6 @@ export function useAllModels(
     })
     // A provider that answered with no models has nothing to show
     .filter((provider) => provider.status !== 'success' || provider.models.length > 0);
-  const allModels = providers.flatMap((provider) => provider.models);
   const isLoading = queries.some(
     (query, index) => query.isFetching && providersToFetch[index] !== 'kiro'
   );
@@ -365,13 +335,5 @@ export function useAllModels(
     (query, index) => query.isFetching && providersToFetch[index] === 'kiro'
   );
 
-  return {
-    providers,
-    allModels,
-    isLoading,
-    isKiroLoading,
-    refetch: () => {
-      void refetch();
-    },
-  };
+  return { providers, isLoading, isKiroLoading };
 }

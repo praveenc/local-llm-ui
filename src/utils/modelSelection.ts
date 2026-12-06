@@ -3,6 +3,7 @@
  */
 import type { ProviderModels, UnifiedModel } from '../hooks/useAllModels';
 import type { Provider } from './preferences';
+import { LOCAL_PROVIDERS } from './providerSelection';
 
 export interface ModelRef {
   id: string;
@@ -69,9 +70,6 @@ export const pickDefaultModel = (
   }
   return findModel(providers, recent.any);
 };
-
-/** Providers that run on this machine and cost nothing per request */
-const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
 
 /**
  * First model of a local provider (Ollama, then LM Studio), for a first run with no saved or

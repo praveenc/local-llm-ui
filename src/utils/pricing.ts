@@ -10,6 +10,7 @@ import { getUsage } from 'tokenlens';
 import type { Provider } from '../db/types';
 import { type ClaudeModel, isAtLeast, parseClaudeModel } from './claudeModels';
 import { getModelContextLimits } from './modelContext';
+import { LOCAL_PROVIDERS } from './providerSelection';
 import type { MessageUsage, StepUsage } from './usage';
 
 /** USD per million tokens */
@@ -76,9 +77,6 @@ const CLAUDE_PRICES: Record<string, Pick<PriceList, 'rates' | 'longPrompt'>> = {
   'haiku-3': { rates: rates(0.25, 1.25, 0.3, 0.03) },
 };
 
-/** Providers that run on this computer */
-const LOCAL_PROVIDERS: ReadonlySet<Provider> = new Set(['ollama', 'lmstudio']);
-
 /** Bedrock regional endpoints cost 10% more than global ones for Claude 4.5 and later */
 function bedrockMultiplier(model: ClaudeModel): number {
   return model.routing === 'regional' && isAtLeast(model, 4, 5) ? 1.1 : 1;
@@ -117,7 +115,7 @@ export function priceFor(provider: Provider, modelId: string): Price {
   const key = `${provider}|${modelId}`;
   const cached = cache.get(key);
   if (cached) return cached;
-  let price: Price | null = LOCAL_PROVIDERS.has(provider)
+  let price: Price | null = LOCAL_PROVIDERS.includes(provider)
     ? { kind: 'free' }
     : claudePrice(provider, modelId);
   if (!price) {

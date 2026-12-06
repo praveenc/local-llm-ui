@@ -4,10 +4,10 @@
  * Client-side service for interacting with Amazon Bedrock Mantle endpoints
  * which provide OpenAI-compatible APIs.
  */
+import { DEFAULT_MANTLE_REGION } from '../utils/preferences';
 import type { ModelInfo } from './types';
 
 const MANTLE_BASE_URL = '/api/mantle';
-const DEFAULT_MANTLE_REGION = 'us-west-2';
 
 /** The key and Region of Bedrock Mantle, from the preferences */
 export interface MantleModelOptions {
