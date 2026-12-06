@@ -336,6 +336,16 @@ export function capErrorText(text: string): string {
   return text.slice(0, end);
 }
 
+/** Thrown when the upstream answers with an error status; the route passes the status on */
+export class UpstreamError extends Error {
+  readonly status: number;
+
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
+}
+
 /**
  * Send a JSON error with a status. The text is cut to MAX_ERROR_LENGTH characters. When
  * `startEventStream` set the SSE headers but no byte went out, those headers are removed, so the

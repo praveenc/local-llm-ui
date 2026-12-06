@@ -16,7 +16,13 @@ import { errorMessageOr } from '../src/utils/errorMessage.ts';
 import { buildReasoningParams } from '../src/utils/thinkingEffort.ts';
 import { runChatStream } from './chat-stream.ts';
 import { modelMessagesOr400 } from './model-messages.ts';
-import { capErrorText, readChatRequest, sendJson, sendJsonError } from './security.ts';
+import {
+  UpstreamError,
+  capErrorText,
+  readChatRequest,
+  sendJson,
+  sendJsonError,
+} from './security.ts';
 import type { ChatRequestMessage } from './security.ts';
 import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
@@ -87,16 +93,6 @@ function thrownErrorAnswer(error: unknown, provider: string, apiKey: string) {
     return { status: 504, message: `${provider} did not answer in time` };
   }
   return { status: 500, message: capModelsError(errorMessageOr(error, 'Unknown error'), apiKey) };
-}
-
-/** Thrown when the upstream answers with an error status; the route passes the status on */
-class UpstreamError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
 }
 
 /** One page of the Anthropic model list, after the shape check */

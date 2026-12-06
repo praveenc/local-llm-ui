@@ -211,9 +211,39 @@ describe('Mantle chat proxy', () => {
         MANTLE_BODY,
         MANTLE_HEADERS
       );
-      expect(reply.status).toBe(500);
+      expect(reply.status).toBe(400);
       const { errorDetail } = JSON.parse(reply.body) as { errorDetail: string };
       expect(errorDetail.length).toBe(500);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it.each([
+    [401, 'Invalid Bedrock Mantle API key. Please check your API key in preferences.'],
+    [403, 'Access denied. Your API key may not have access to this resource.'],
+    [404, '404: no such model'],
+    [429, '429: no such model'],
+    [503, '503: no such model'],
+  ])('answers an upstream %i with the same status', async (status, error) => {
+    stubUpstream(() => new Response('no such model', { status }));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const chat = await harness.post(
+        handleMantleRequest,
+        '/api/mantle/chat',
+        MANTLE_BODY,
+        MANTLE_HEADERS
+      );
+      expect(chat.status).toBe(status);
+      expect((JSON.parse(chat.body) as { error: string }).error).toBe(error);
+      const models = await harness.post(
+        handleMantleRequest,
+        '/api/mantle/models',
+        {},
+        MANTLE_HEADERS
+      );
+      expect(models.status).toBe(status);
     } finally {
       errors.mockRestore();
     }

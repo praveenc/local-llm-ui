@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { mantleReasoningEffort } from '../src/utils/thinkingEffort.ts';
 import { refuseFilesOr400 } from './model-messages.ts';
 import {
+  UpstreamError,
   abortOnClose,
   capErrorText,
   capMaxTokens,
@@ -103,15 +104,14 @@ export async function handleMantleRequest(
     // The chat stream has started, so the status and headers are sent
     if (endStreamWithError(res, err.message || 'The model stream failed.')) return;
 
-    let errorMessage = 'Internal server error';
-    let statusCode = 500;
-
-    if (err.message?.includes('401') || err.message?.includes('Unauthorized')) {
+    // Pass the upstream status on, so a 429 or a 404 does not look like a server fault
+    const statusCode = error instanceof UpstreamError ? error.status : 500;
+    let errorMessage =
+      error instanceof UpstreamError ? capErrorText(err.message) : 'Internal server error';
+    if (statusCode === 401) {
       errorMessage = 'Invalid Bedrock Mantle API key. Please check your API key in preferences.';
-      statusCode = 401;
-    } else if (err.message?.includes('403') || err.message?.includes('Forbidden')) {
+    } else if (statusCode === 403) {
       errorMessage = 'Access denied. Your API key may not have access to this resource.';
-      statusCode = 403;
     }
 
     res.statusCode = statusCode;
@@ -144,7 +144,7 @@ async function handleListModels(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`${response.status}: ${errorText}`);
+    throw new UpstreamError(response.status, `${response.status}: ${errorText}`);
   }
 
   const data = (await response.json()) as {
@@ -297,7 +297,7 @@ async function handleChat(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`${response.status}: ${errorText}`);
+    throw new UpstreamError(response.status, `${response.status}: ${errorText}`);
   }
 
   const reader = response.body?.getReader();
