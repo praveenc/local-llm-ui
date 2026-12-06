@@ -149,6 +149,7 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
       await promptsService.deletePrompt(promptToDelete.id);
     } catch (err) {
       console.error('Failed to delete prompt:', err);
+      toast.error('Could not delete the prompt');
     } finally {
       setShowDeleteConfirm(false);
       setPromptToDelete(null);
