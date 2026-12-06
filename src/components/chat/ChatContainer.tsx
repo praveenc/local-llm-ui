@@ -760,6 +760,7 @@ const ChatContainer = ({
                             <MessageActions className="ml-0 compact:-mt-1">
                               <MessageAction
                                 tooltip="Helpful"
+                                aria-pressed={message.feedback === 'helpful'}
                                 onClick={() => rateMessage(message.id, 'helpful')}
                               >
                                 <ThumbsUp
@@ -768,6 +769,7 @@ const ChatContainer = ({
                               </MessageAction>
                               <MessageAction
                                 tooltip="Not helpful"
+                                aria-pressed={message.feedback === 'not-helpful'}
                                 onClick={() => rateMessage(message.id, 'not-helpful')}
                               >
                                 <ThumbsDown

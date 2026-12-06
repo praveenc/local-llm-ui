@@ -103,9 +103,10 @@ env: { ...getSafeEnv(), ...config.env }
 | `169.254.169.254` | AWS EC2/ECS metadata — credential theft |
 | `169.254.170.2` | ECS task metadata endpoint |
 | `metadata.google.internal` | GCP metadata |
-| `localhost`, `127.0.0.1`, `[::1]` | Local services |
+| `localhost`, `127.x.x.x`, `0.x.x.x`, `[::1]`, `[::]` | Local services. The URL parser makes `http://0/` and `http://2130706433/` into dotted form first |
 | `10.x.x.x`, `172.16-31.x.x`, `192.168.x.x` | RFC 1918 private IPs |
 | `169.254.x.x` | Link-local addresses |
+| `[::ffff:…]`, `[fc00::/7]`, `[fe80::/10]` | IPv4-mapped IPv6 (for example `[::ffff:127.0.0.1]`), IPv6 unique local, and IPv6 link-local addresses |
 | Non-http/https schemes | `file://`, `ftp://`, etc. |
 | HTTP redirects | AI SDK 7 MCP transports default to `redirect: 'error'`, so a validated URL cannot redirect to a blocked target |
 
@@ -465,7 +466,7 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 - `enableWebSearch`: a boolean, if present. `mcpServers`: an array, if present (SEC-11 checks each server).
 - The other fields (`thinkingEffort`, `maxToolSteps`, `provider`) are checked by the helpers that use them.
 
-**Shared helpers**: `readChatRequest`, `startEventStream`, `abortOnClose` (SEC-08 and OWASP LLM10 below), `sendJsonError` (a JSON error with the text capped at 500 characters; it removes the SSE `Cache-Control` and `Connection` headers when no byte went out), `capErrorText`, `isAbortError`, and `isAbortAfterClientLeft`. See [Shared Security Utilities](#shared-security-utilities).
+**Shared helpers**: `readChatRequest`, `startEventStream`, `abortOnClose` (SEC-08 and OWASP LLM10 below), `sendJsonError` (a JSON error with the text capped at 500 characters; it removes the SSE `Cache-Control` and `Connection` headers when no byte went out), `capErrorText`, and `isAbortAfterClientLeft`. See [Shared Security Utilities](#shared-security-utilities).
 
 **Rule for a new chat proxy**: call `readChatRequest` first, and start nothing (no key use, no MCP server, no SSE header) before it returns a request. `server/__tests__/chat-request.test.ts` tests the rules, and each proxy test posts the same table of bad bodies (`BAD_BODIES` in `server/__tests__/fixtures/chat-proxy-harness.ts`, each with an MCP server in it) and expects `400` with no MCP start.
 
@@ -579,7 +580,7 @@ All shared utilities live in `server/security.ts`:
 | `sendJson(res, status, body, headers?)` | JSON reply with `Cache-Control: no-store` and `Content-Length`; returns the size in bytes | Kiro, MCP import, provider choice, and the Groq/Cerebras/Anthropic model list routes |
 | `capErrorText(text)` | Cut an error text to 500 characters | Every error text sent to the browser |
 | `errorForLog(error)` | The name, message, and status code of an error for a log line, not the object | Every proxy log of an error |
-| `isAbortError(error)`, `isAbortAfterClientLeft(error, res)` | Tell an abort after the browser left from a real error (no log, no reply) | Chat proxy catches |
+| `isAbortAfterClientLeft(error, res)` | Tell an abort after the browser left from a real error (no log, no reply) | Chat proxy catches |
 | `capMaxTokens(requested?)` | Cap maxOutputTokens at 32,768, default 2,048 | All proxies with token params |
 
 MCP-specific security functions live in `server/mcp-manager.ts`:
@@ -637,7 +638,7 @@ Items identified but not yet implemented (long-term):
 | Rate limiting | SEC-06 | Needs middleware pattern redesign for Vite dev server |
 | Error message sanitization | SEC-08 | Partly done: every error text to the browser is capped at 500 characters, also the JSON error before a stream starts and `errorDetail` (see pitfall 7). Not done: a review of each upstream text, which can still hold up to 500 characters of the provider's own message. Lower risk for a local dev server. |
 | sessionStorage for API keys | SEC-04 | Architecture-level UX change (keys cleared on tab close) |
-| CSP/security headers | SEC-12 | Not applicable to Vite dev server; needed for production |
+| CSP/security headers | SEC-12 | Partly done: `vite.config.ts` sends `Content-Security-Policy` (`frame-ancestors`, `object-src`, `base-uri`, `img-src`), `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` on `server` and `preview`. Not done: `script-src` and `style-src`, because the dev server and the pre-paint script in `index.html` need inline code. |
 | Human-in-the-loop for MCP tools | LLM06 | Significant UX/architecture work |
 | MCP tool output sandboxing | LLM01 | Requires framework-level support |
 
@@ -657,6 +658,7 @@ Items identified but not yet implemented (long-term):
 | 2026-12-01 | Kiro permission answer log (SEC-17, #244) | 1 (each answer wrote the same line, with no option kind and no tool name; the new kind and name pass a fixed list and a strict pattern) | 1 of 1 |
 | 2026-11-30 | CORS helper after SEC-13 (SEC-05, #255) | 1 (`setCORSHeaders` and the `OPTIONS` branches had no effect, because the guard rejects cross-site requests first; removed) | 1 of 1 |
 | 2026-12-05 | `ask_user` tool and its answer route (SEC-26) | 0 (new route: same-origin guard, 8 KB body, server-made id, listed choices only, one answer, every question ends) | — |
+| 2026-12-06 | Full project (second audit) | 5 (a request path `//` and a body upload that the browser stopped each made an unhandled rejection that stopped the dev server; a `Host` header with a bad port did the same on the Bedrock and Mantle routes; `mcp-status` sent the `JSON.parse` error text, which quotes the body with MCP env values, and had no small limit; SEC-03 let `0.0.0.0`, `127.0.0.2`, `[::ffff:127.0.0.1]`, and private IPv6 hosts through; a failed `kiro-cli` start sent its host path to the browser) | 5 of 5 |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
@@ -684,5 +686,8 @@ server/
 ├── lmstudio-aisdk-proxy.ts # LM Studio chat (uses security.ts)
 ├── lmstudio-proxy.ts       # LM Studio model list from its REST API (reads no body)
 ├── mantle-proxy.ts         # Bedrock Mantle (uses security.ts)
+├── openrouter-aisdk-proxy.ts # OpenRouter (uses security.ts)
+├── chat-stream.ts          # The shared chat stream of the AI SDK proxies: MCP and web search tools, error parts
+├── web-search.ts           # Web search tool: the keys come in request headers, never stored on the server
 └── ollama-aisdk-proxy.ts   # Ollama (uses security.ts)
 ```

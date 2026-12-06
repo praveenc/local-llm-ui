@@ -249,6 +249,7 @@ const BODY_TOO_LARGE = 'Request body too large';
 /**
  * Read the full request body with a size limit in bytes.
  * Returns null and sends a 413 response if the body exceeds the limit.
+ * Returns null and sends nothing if the connection breaks during the upload.
  */
 export async function readBodyWithLimit(
   req: IncomingMessage,
@@ -257,14 +258,19 @@ export async function readBodyWithLimit(
 ): Promise<string | null> {
   const chunks: Buffer[] = [];
   let size = 0;
-  for await (const chunk of req as AsyncIterable<Buffer | string>) {
-    const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
-    size += bytes.length;
-    if (size > maxSize) {
-      sendJsonError(res, 413, BODY_TOO_LARGE);
-      return null;
+  try {
+    for await (const chunk of req as AsyncIterable<Buffer | string>) {
+      const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk;
+      size += bytes.length;
+      if (size > maxSize) {
+        sendJsonError(res, 413, BODY_TOO_LARGE);
+        return null;
+      }
+      chunks.push(bytes);
     }
-    chunks.push(bytes);
+  } catch {
+    // The client went away mid-upload ("aborted"). Unhandled, the rejection stops the dev server
+    return null;
   }
   // Decode once, so that a character split across two chunks stays whole
   return Buffer.concat(chunks).toString('utf8');

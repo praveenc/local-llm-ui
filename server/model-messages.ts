@@ -25,7 +25,6 @@ import type { ChatRequestMessage } from './security.ts';
 
 /** A file that the provider cannot take. The message is safe to send to the browser */
 export class FileNotAcceptedError extends Error {
-  readonly status = 400;
   constructor(message: string) {
     super(message);
     this.name = 'FileNotAcceptedError';

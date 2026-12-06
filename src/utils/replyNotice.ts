@@ -37,7 +37,7 @@ const TITLES: Record<ReplyEvent, string> = {
   done: 'Reply ready',
   failed: 'Reply failed',
   stopped: 'Reply stopped',
-  waiting: 'Kiro is waiting for your answer',
+  waiting: 'Waiting for your answer',
 };
 
 const KINDS: Record<ReplyEvent, ReplyNotice['kind']> = {

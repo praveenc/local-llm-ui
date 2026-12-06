@@ -21,7 +21,7 @@ define run
 			exit $$EXIT_CODE; \
 		else \
 			echo "$$OUTPUT" | tail -n $(TAIL_LINES); \
-			[ -n "$(2)" ] && echo "$(2)"; \
+			if [ -n "$(2)" ]; then echo "$(2)"; fi; \
 		fi; \
 	fi
 endef
@@ -56,11 +56,10 @@ test:
 
 # Combined commands with proper error handling
 check:
-	@echo "→ Linting..."; \
-	npm run lint 2>&1 | tail -n 5 && \
-	echo "→ Testing..." && \
-	npm run test:run 2>&1 | tail -n 5 && \
-	echo "✓ All checks passed"
+	@echo "→ Linting..."
+	$(call run,npm run lint)
+	@echo "→ Testing..."
+	$(call run,npm run test:run,✓ All checks passed)
 
 # Browser scenarios: the real dev server and UI in Chromium (see playwright.config.ts)
 e2e:
@@ -100,6 +99,8 @@ help:
 	@echo "  test      Run tests (watch mode)"
 	@echo "  test-run  Run tests once"
 	@echo "  check     Run lint + tests"
+	@echo "  e2e       Run the browser scenarios (Playwright)"
+	@echo "  verify    Run everything before a change is done (docs/verification.md)"
 	@echo "  fix       Run format + lint-fix"
 	@echo "  clean     Remove build artifacts"
 	@echo ""

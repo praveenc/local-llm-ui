@@ -104,8 +104,11 @@ export function toUIMessage(
 ): UIMessage {
   const parts: MessagePart[] = [];
 
-  // Parse thinking content if present (for models like DeepSeek)
-  const { thinkingContent, mainContent } = parseThinkingContent(dbMessage.content);
+  // A stored reply starts with its thinking in <think> tags (useChat). A user's own text keeps any tags
+  const { thinkingContent, mainContent } =
+    dbMessage.role === 'assistant'
+      ? parseThinkingContent(dbMessage.content)
+      : { thinkingContent: null, mainContent: dbMessage.content };
 
   if (thinkingContent) {
     parts.push({
@@ -202,14 +205,12 @@ export function base64Size(text: string): number {
   return Math.max(0, Math.floor((text.length * 3) / 4) - padding);
 }
 
-/**
- * Parse thinking content from message (for models like DeepSeek that use <think> tags)
- */
+/** Split the <think> block at the start of a stored reply from its text */
 function parseThinkingContent(content: string): {
   thinkingContent: string | null;
   mainContent: string;
 } {
-  const thinkRegex = /<think>(.*?)<\/think>/s;
+  const thinkRegex = /^<think>(.*?)<\/think>/s;
   const match = content.match(thinkRegex);
 
   if (match) {

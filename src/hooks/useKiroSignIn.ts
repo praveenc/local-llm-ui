@@ -13,8 +13,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { kiroService } from '../services';
 import { isAllowedSignInUrl } from '../utils/kiroLogin';
 import type { KiroLoginEvent, KiroLoginMethod } from '../utils/kiroLogin';
+import type { KiroStatusResponse } from '../utils/kiroSettings';
 import type { KiroStatus } from '../utils/kiroStatus';
 import { KIRO_STATUS_QUERY_KEY } from './useKiroStatus';
+
+/** The sign-in and sign-out replies have no folder (only the status route adds it): keep the cached one */
+const keepFolder =
+  (status: KiroStatus) =>
+  (old: KiroStatusResponse | undefined): KiroStatusResponse => ({
+    ...status,
+    ...(old?.folder && { folder: old.folder }),
+  });
 
 export type KiroSignInPhase = 'idle' | 'starting' | 'waiting' | 'error';
 
@@ -140,7 +149,7 @@ export function useKiroSignIn(options: KiroSignInOptions = {}): KiroSignIn {
             popup.current = null;
             // A refetch that started before the sign-in must not replace the new status
             void queryClient.cancelQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
-            queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, event.status);
+            queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, keepFolder(event.status));
             setState(IDLE);
             callbacks.current.onSignedIn?.(event.status);
             return;
@@ -193,7 +202,7 @@ export function useKiroSignIn(options: KiroSignInOptions = {}): KiroSignIn {
       const status = await kiroService.logout();
       // A refetch that started before the sign-out must not replace the new status
       void queryClient.cancelQueries({ queryKey: KIRO_STATUS_QUERY_KEY });
-      queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, status);
+      queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, keepFolder(status));
       return true;
     } catch (error) {
       setSignOutError(error instanceof Error ? error.message : 'Could not sign out');

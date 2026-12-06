@@ -12,6 +12,7 @@ import { streamText } from 'ai';
 import type { IncomingMessage, ServerResponse } from 'http';
 
 import type { MCPServerConfig } from '../src/types/mcp.ts';
+import { isRecord } from '../src/utils/isRecord.ts';
 import {
   buildReasoningParams,
   fallbackReasoningLevel,
@@ -96,7 +97,7 @@ export async function handleBedrockAISDKRequest(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  const url = new URL(req.url || '', 'http://localhost');
   const pathname = url.pathname;
 
   try {
@@ -167,6 +168,9 @@ export async function handleBedrockAISDKRequest(
   }
 }
 
+/** A list of MCP server configs (SEC-07); the default 10 MB is for chat bodies with files */
+const MCP_STATUS_BODY_LIMIT = 256 * 1024;
+
 /**
  * Handle MCP server status check — returns per-server connectivity and tool list.
  */
@@ -177,10 +181,26 @@ async function handleMCPStatus(req: IncomingMessage, res: ServerResponse): Promi
     return;
   }
 
-  const body = await readBodyWithLimit(req, res);
+  const body = await readBodyWithLimit(req, res, MCP_STATUS_BODY_LIMIT);
   if (body === null) return; // 413 already sent
 
-  const { mcpServers, closeOthers } = JSON.parse(body || '{}') as {
+  // A fixed error text: the text of JSON.parse quotes the body, which holds MCP env values
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(body || '{}');
+  } catch {
+    sendJsonError(res, 400, 'Invalid JSON body');
+    return;
+  }
+  if (
+    !isRecord(parsed) ||
+    (parsed.mcpServers !== undefined &&
+      !(Array.isArray(parsed.mcpServers) && parsed.mcpServers.every(isRecord)))
+  ) {
+    sendJsonError(res, 400, 'mcpServers must be an array of objects');
+    return;
+  }
+  const { mcpServers, closeOthers } = parsed as {
     mcpServers?: MCPServerConfig[];
     closeOthers?: unknown;
   };
@@ -300,9 +320,6 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
     cleanUpMcp(mcpCleanup);
   } catch (error) {
     cleanUpMcp(mcpCleanup);
-    // The browser left and the call stopped: not a stream error
-    if (!isAbortAfterClientLeft(error, res))
-      console.error('Bedrock AI SDK: Stream error:', errorForLog(error));
-    throw error;
+    throw error; // handleBedrockAISDKRequest logs it and answers
   }
 }

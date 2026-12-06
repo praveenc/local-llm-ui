@@ -38,7 +38,7 @@ export interface ReplyState {
   error: string | null;
   /** The user stopped the reply */
   wasInterrupted: boolean;
-  /** Kiro asks a question about a tool that has no answer yet */
+  /** A question (Kiro's tool question, or `ask_user`) has no answer yet */
   waiting: boolean;
 }
 

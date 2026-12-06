@@ -13,7 +13,7 @@ describe('replyNotice', () => {
       kind: 'error',
       title: 'Reply failed',
     });
-    expect(replyNotice('waiting', 'a', false)?.title).toBe('Kiro is waiting for your answer');
+    expect(replyNotice('waiting', 'a', false)?.title).toBe('Waiting for your answer');
   });
 
   it('shows a toast for a reply that ends or fails in the chat on screen', () => {

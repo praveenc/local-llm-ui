@@ -50,6 +50,8 @@ export function kiroQuestion(question: PermissionQuestion): KiroPermissionQuesti
     ...(related.length > 0 && { relatedToolCallIds: [...new Set(related)] }),
     ...(review && { review: true }),
     ...(command && { command }),
+    // The browser cannot see the cut from the text that it gets, so say it
+    ...(command && (kiro?.command as string).length > MAX_TEXT && { commandCut: true }),
     ...(resource && { resource }),
   };
 }

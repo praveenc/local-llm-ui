@@ -7,6 +7,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- The dev server no longer stops when a request comes in for the path `//`, or when the browser stops a chat while it still sends a large body. Before, both made an error that nothing caught, and `npm run dev` ended. Any website that you opened could send the first request ([#283])
+- A remote MCP server URL to `0.0.0.0`, to a `127.x.x.x` address other than `127.0.0.1`, to an IPv4-mapped IPv6 address such as `[::ffff:127.0.0.1]`, or to a private IPv6 address now gets the error "[MCP Security] …". Before, these got past the SSRF check ([#283])
+- The MCP **Check** route answers 400 "Invalid JSON body" for a bad body. Before, it answered 500, and the error text could show a part of the body, with values from the server's `env` ([#283])
+- Ollama chats show "Cannot connect to Ollama. Please ensure Ollama is running on port 11434." when Ollama is not running. Before, the chat showed only "fetch failed" ([#283])
+- A Kiro sign-out or status check that cannot start `kiro-cli` shows the error code, for example "could not run (EACCES)", not the full path of the program on your computer ([#283])
+- The Mantle and OpenRouter model lists stop after 10 seconds when the provider does not answer. Before, the request could wait with no end ([#283])
+- A Kiro question about a command that is longer than 2000 characters says that the command shown is cut. Before, the note never showed, so you could approve a command that you did not see in full ([#283])
+- After you sign in to Kiro or sign out in the app, **Folder for new Kiro chats** keeps your folder. Before, it showed the default folder until the next status check ([#283])
+- The toast for questions in a chat that is not on screen says **Waiting for your answer**. Before, it said "Kiro is waiting for your answer" also for the `ask_user` questions of other providers ([#283])
+- A message that you wrote with `<think>…</think>` in it keeps that text after a reload. Before, the app moved the tag text into a thinking block and did not send it again ([#283])
+- Bedrock Mantle models such as `openai.gpt-oss-120b` and `mistral.ministral-3-8b` get the default context window of 128K tokens and no price. Before, they got the 16K window and the price of GPT-3.5 Turbo or Mistral Medium, so the context meter showed "full" too early ([#283])
+- Screen readers say which rating of a reply you chose (**Helpful** or **Not helpful** is pressed), and the search field in **Saved Prompts** has a name ([#283])
+
 ## [1.9.0] - 2026-12-06
 
 PR numbers link to GitHub.
@@ -596,6 +613,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#283]: https://github.com/praveenc/local-llm-ui/pull/283
 [#281]: https://github.com/praveenc/local-llm-ui/pull/281
 [#279]: https://github.com/praveenc/local-llm-ui/pull/279
 [#275]: https://github.com/praveenc/local-llm-ui/pull/275

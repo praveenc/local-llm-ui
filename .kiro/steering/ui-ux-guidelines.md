@@ -8,7 +8,7 @@ Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 t
 - **Small PRs, grouped by surface.** One PR changes one area (numbers, type, work row, chrome, preferences). Stacked PRs are fine when you state the merge order. Merge commits, not squash, so a later PR shows only its own commits.
 - **Mark progress as it lands.** Update the Progress table when a PR opens and when it merges. Bugs found on the way go under "Found during the work".
 - **Measure, do not guess.** Compute contrast for all 8 theme variants. Measure characters per line in the browser. Check every model label of a real provider list, not two examples.
-- **Test like the user.** Use headless Chromium with a real Bedrock reply (`AWS_PROFILE=001`). Take screenshots in light and dark mode and at 1440, 1024, and 390 px. Check that the page does not scroll sideways. Reload the page and check that saved chats look the same.
+- **Test like the user.** Use headless Chromium with a real Bedrock reply. Take screenshots in light and dark mode and at 1440, 1024, and 390 px. Check that the page does not scroll sideways. Reload the page and check that saved chats look the same.
 - **Test the worst case.** Use the longest model name, the context ring shown, a failed tool, an empty chat, and no provider.
 
 ## Principles

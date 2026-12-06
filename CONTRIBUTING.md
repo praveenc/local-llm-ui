@@ -22,8 +22,8 @@ This project follows a Code of Conduct that all contributors are expected to adh
 
 1. Fork the repository
 2. Clone your fork: `git clone https://github.com/YOUR_USERNAME/local-llm-ui.git`
-3. Add upstream remote: `git remote add upstream https://github.com/ORIGINAL_OWNER/local-llm-ui.git`
-4. Create a new branch: `git checkout -b feature/your-feature-name`
+3. Add upstream remote: `git remote add upstream https://github.com/praveenc/local-llm-ui.git`
+4. Create a new branch: `git checkout -b feat/your-feature-name`
 
 ## Development Setup
 
@@ -56,11 +56,11 @@ local-llm-ui/
 ├── src/
 │   ├── components/     # React components
 │   ├── layout/         # Layout components
-│   ├── services/       # API services (Ollama, LM Studio)
+│   ├── services/       # Model lists and API calls of the providers
 │   ├── utils/          # Utility functions
 │   └── main.tsx        # Entry point
 ├── public/             # Static assets
-└── server/             # Server-side code (disabled)
+└── server/             # Dev server routes (/api), registered in vite.config.ts
 ```
 
 ### Coding Agents
@@ -86,7 +86,7 @@ We welcome various types of contributions:
 
 ### Before You Start
 
-1. Check existing [issues](https://github.com/YOUR_USERNAME/local-llm-ui/issues) and [pull requests](https://github.com/YOUR_USERNAME/local-llm-ui/pulls)
+1. Check existing [issues](https://github.com/praveenc/local-llm-ui/issues) and [pull requests](https://github.com/praveenc/local-llm-ui/pulls)
 2. For major changes, open an issue first to discuss your proposal
 3. Make sure you can build and run the project locally
 

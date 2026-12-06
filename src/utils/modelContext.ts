@@ -102,7 +102,8 @@ function toTokenlensModelId(modelId: string, provider: Provider): string | null 
       if (modelId.includes('small')) {
         return 'mistral/mistral-small-latest';
       }
-      return 'mistral/mistral-medium-latest';
+      // Not a catch-all: another model (ministral, …) must not get Medium's window and price
+      return modelId.includes('medium') ? 'mistral/mistral-medium-latest' : null;
     }
     // Qwen models
     if (modelId.includes('qwen')) {
@@ -120,7 +121,8 @@ function toTokenlensModelId(modelId: string, provider: Provider): string | null 
       if (modelId.includes('gpt-4')) {
         return 'openai/gpt-4-turbo';
       }
-      return 'openai/gpt-3.5-turbo';
+      // Not a catch-all: gpt-oss and newer models have about 128K, not GPT-3.5's 16K
+      return null;
     }
     return null; // Unknown Mantle model, use defaults
   }

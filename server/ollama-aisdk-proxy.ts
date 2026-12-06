@@ -64,6 +64,13 @@ const fetchWithThink =
     return fetch(input, init);
   };
 
+function ollamaErrorMessage(error: unknown): string {
+  const rawMessage = error instanceof Error ? error.message : 'Unknown error';
+  return rawMessage.includes('ECONNREFUSED') || rawMessage.includes('fetch failed')
+    ? 'Cannot connect to Ollama. Please ensure Ollama is running on port 11434.'
+    : rawMessage;
+}
+
 export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
   return async (req, res, next) => {
     // Only handle POST requests to /api/ollama-aisdk/chat
@@ -114,12 +121,9 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
           ...(isThinkingModel && { providerOptions: { ollama: { think: true } } }),
         };
       },
-      errorMessage: (error) => {
-        const rawMessage = error instanceof Error ? error.message : 'Unknown error';
-        return rawMessage.includes('ECONNREFUSED') || rawMessage.includes('fetch failed')
-          ? 'Cannot connect to Ollama. Please ensure Ollama is running on port 11434.'
-          : rawMessage;
-      },
+      errorMessage: ollamaErrorMessage,
+      // AI SDK 7 sends a failed model call as an error part, not a throw
+      streamError: ollamaErrorMessage,
       // Split <think> tags in the text, for models that write thinking inline instead of in a
       // separate field (message.thinking, which comes as reasoning parts)
       splitThinkTags: true,

@@ -61,8 +61,9 @@ export function runKiro(
           resolve(result(error.code));
           return;
         }
-        // Spawn error (ENOENT, EACCES) or output over maxBuffer
-        reject(new Error(error.message));
+        // Spawn error (ENOENT, EACCES) or output over maxBuffer. Only the code: the message of a
+        // spawn error holds the host path of the program, and the text goes to the browser
+        reject(new Error(`could not run (${error.code ?? 'unknown error'})`));
       }
     );
   });

@@ -243,6 +243,18 @@ describe('useKiroSignIn', () => {
     expect(popup.close).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps the folder for new chats in the status after a sign-out', async () => {
+    const folder = { path: '~/work', isDefault: false };
+    queryClient.setQueryData(KIRO_STATUS_QUERY_KEY, { ...SIGNED_IN, folder });
+    const signedOut: KiroStatus = { state: 'signed-out', path: '~/kiro-cli', version: '3.6.0' };
+    service.logout.mockResolvedValueOnce(signedOut);
+    const { result } = renderHook(() => useKiroSignIn(), { wrapper });
+    await act(async () => {
+      await result.current.signOut();
+    });
+    expect(queryClient.getQueryData(KIRO_STATUS_QUERY_KEY)).toEqual({ ...signedOut, folder });
+  });
+
   it('signs out and stores the new status, or keeps the error', async () => {
     const signedOut: KiroStatus = { state: 'signed-out', path: '~/kiro-cli', version: '3.6.0' };
     service.logout.mockResolvedValueOnce(signedOut);

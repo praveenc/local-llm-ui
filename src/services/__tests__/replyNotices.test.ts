@@ -84,7 +84,7 @@ describe('notifyReply', () => {
     expect(shown('error')[0]).toBe('Reply failed');
     await notifyReply('A', 'waiting');
     const [title, options] = shown('info');
-    expect(title).toBe('Kiro is waiting for your answer');
+    expect(title).toBe('Waiting for your answer');
     // One toast per chat: the same id replaces the earlier toast
     expect(options.id).toBe('reply-A');
   });
