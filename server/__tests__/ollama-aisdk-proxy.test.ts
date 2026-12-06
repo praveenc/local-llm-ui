@@ -5,6 +5,7 @@ import {
   BAD_BODIES,
   MCP_SERVER,
   abortedMcpStart,
+  errorPartModel,
   events,
   post,
   postAndLeaveEarly,
@@ -88,5 +89,22 @@ describe('Ollama chat proxy after the browser left', () => {
       log.mockRestore();
       mcpSpy.mockClear();
     }
+  });
+});
+
+describe('Ollama chat proxy when Ollama is not running', () => {
+  afterEach(() => {
+    mockModel.current = undefined;
+  });
+
+  it('sends the hint to start Ollama in the stream', async () => {
+    mockModel.current = errorPartModel(new TypeError('fetch failed'));
+    const reply = await post(createOllamaAISDKProxy(), PATH, {
+      model: 'llama3',
+      messages: [{ role: 'user', content: 'Hi' }],
+    });
+    const errors = events(reply.body).filter((p) => 'error' in p);
+    expect(errors).toHaveLength(1);
+    expect(errors[0].error).toMatch(/Cannot connect to Ollama/);
   });
 });

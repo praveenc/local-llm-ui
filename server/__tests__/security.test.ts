@@ -3,7 +3,13 @@ import { type IncomingMessage, type Server, createServer, request } from 'http';
 import type { AddressInfo } from 'net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { endStreamWithError, errorForLog, limitStreamedBody, sendJson } from '../security';
+import {
+  endStreamWithError,
+  errorForLog,
+  limitStreamedBody,
+  readBodyWithLimit,
+  sendJson,
+} from '../security';
 
 /** Run a handler in a real HTTP server and return the response */
 async function serve(handler: Parameters<typeof createServer>[1]) {
@@ -236,5 +242,32 @@ describe('limitStreamedBody', () => {
     // 400 euro signs: 400 characters, 1,200 bytes
     const answer = await send('POST', { chunks: ['€'.repeat(200), '€'.repeat(200)] });
     expect(answer.status).toBe(413);
+  });
+});
+
+describe('readBodyWithLimit', () => {
+  it('gives null, and does not throw, when the client goes away during the upload', async () => {
+    let read: Promise<string | null> | undefined;
+    const server = createServer((req, res) => {
+      read = readBodyWithLimit(req, res);
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const client = request({
+        port,
+        host: '127.0.0.1',
+        method: 'POST',
+        headers: { 'Content-Length': 1000 },
+      });
+      client.on('error', () => undefined);
+      client.write('{"partial"');
+      // A function that returns the promise would make poll wait for it, so test a boolean
+      await expect.poll(() => read !== undefined).toBe(true);
+      client.destroy();
+      await expect(read).resolves.toBeNull();
+    } finally {
+      server.close();
+    }
   });
 });

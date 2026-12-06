@@ -35,7 +35,7 @@ export async function handleBedrockRequest(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  const url = new URL(req.url || '', 'http://localhost');
   const pathname = url.pathname;
 
   try {

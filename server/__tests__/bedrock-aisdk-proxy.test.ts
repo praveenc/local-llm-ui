@@ -41,7 +41,7 @@ async function post(path: string, body: unknown) {
     const response = await fetch(`http://127.0.0.1:${port}${path}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: typeof body === 'string' ? body : JSON.stringify(body),
     });
     return { status: response.status, body: await response.text() };
   } finally {
@@ -271,6 +271,19 @@ describe('MCP status route', () => {
     expect(status).toBe(200);
     expect(JSON.parse(body)).toEqual({ servers: [] });
     expect(statusSpy).toHaveBeenCalledWith(mcpServers, { closeOthers: expected });
+  });
+
+  it.each([
+    ['JSON that is not valid', '{"mcpServers":[{"env":{"TOKEN":ghp_secret'],
+    ['a body that is not an object', '[]'],
+    ['mcpServers that is not an array', { mcpServers: 'x' }],
+    ['a server that is not an object', { mcpServers: [null] }],
+  ])('answers 400 for %s, and does not echo the body', async (_label, bad) => {
+    const { status, body } = await post('/api/bedrock-aisdk/mcp-status', bad);
+
+    expect(status).toBe(400);
+    expect(body).not.toContain('ghp_secret');
+    expect(statusSpy).not.toHaveBeenCalled();
   });
 });
 

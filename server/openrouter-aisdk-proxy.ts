@@ -213,6 +213,8 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse): P
   try {
     const response = await fetch(`${OPENROUTER_BASE_URL}/models`, {
       method: 'GET',
+      // A hung upstream must not hold the request forever, as in the other models routes
+      signal: AbortSignal.timeout(10_000),
       headers: {
         Authorization: `Bearer ${apiKey}`,
       },
@@ -263,11 +265,11 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse): P
 
 export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
   return async (req, res, next) => {
-    const pathname = new URL(req.url || '', 'http://localhost').pathname;
-
-    if (!pathname.startsWith('/api/openrouter/')) {
+    // Check the prefix before the parse: a path such as `//` makes `new URL` throw (crashes the server)
+    if (!req.url?.startsWith('/api/openrouter/')) {
       return next();
     }
+    const pathname = new URL(req.url, 'http://localhost').pathname;
 
     if (req.method === 'GET' && pathname === '/api/openrouter/models') {
       await handleModelsRequest(req, res);

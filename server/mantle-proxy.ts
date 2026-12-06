@@ -50,7 +50,7 @@ export async function handleMantleRequest(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url || '', `http://${req.headers.host}`);
+  const url = new URL(req.url || '', 'http://localhost');
   const pathname = url.pathname;
 
   // Extract API key and region from headers
@@ -135,6 +135,8 @@ async function handleListModels(
 
   const response = await fetch(`${baseUrl}/models`, {
     method: 'GET',
+    // A hung upstream must not hold the request forever, as in the other models routes
+    signal: AbortSignal.timeout(10_000),
     headers: {
       Authorization: `Bearer ${apiKey}`,
     },

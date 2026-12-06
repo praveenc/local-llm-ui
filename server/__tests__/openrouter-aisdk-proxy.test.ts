@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { createServer } from 'http';
+import { type IncomingMessage, type ServerResponse, createServer } from 'http';
 import type { AddressInfo } from 'net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -210,5 +210,14 @@ describe('OpenRouter chat proxy after the browser left', () => {
       log.mockRestore();
       mcpSpy.mockClear();
     }
+  });
+});
+
+describe('OpenRouter proxy on other paths', () => {
+  it('passes a path that is not a URL (`//`) to the next handler, and does not throw', async () => {
+    const next = vi.fn();
+    const req = { url: '//', method: 'GET', headers: {} } as unknown as IncomingMessage;
+    await createOpenRouterAISDKProxy()(req, {} as ServerResponse, next);
+    expect(next).toHaveBeenCalledTimes(1);
   });
 });

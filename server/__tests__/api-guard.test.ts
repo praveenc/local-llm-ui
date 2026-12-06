@@ -454,5 +454,68 @@ describe('the guard on real Vite servers', () => {
       expect(reply.status).toBe(403);
       expect(reply.headers['access-control-allow-origin']).toBeUndefined();
     });
+
+    // An async middleware that throws makes an unhandled rejection, and Node then stops the dev
+    // server. Each case below stopped it once (audit of 2026-12-06)
+    describe('keeps running after a request that a route did not expect', () => {
+      /** Send the request lines as written, and resolve when the server answers or closes */
+      const rawRequest = (head: string[], body = '', abortAfterMs?: number) =>
+        new Promise<void>((resolve) => {
+          const socket = connect(ready.app, '127.0.0.1');
+          socket.on('error', () => resolve());
+          socket.on('close', () => resolve());
+          socket.on('data', () => socket.end());
+          socket.write(`${head.join('\r\n')}\r\n\r\n${body}`);
+          if (abortAfterMs !== undefined) setTimeout(() => socket.destroy(), abortAfterMs);
+        });
+
+      const stillRunning = async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        expect(child.exitCode).toBeNull();
+        expect((await send(ready.app, 'GET', '/api/providers', {})).status).toBe(200);
+      };
+
+      it.each(['//', '///', '//api'])('answers the path %s', async (target) => {
+        await rawRequest([
+          `GET ${target} HTTP/1.1`,
+          `Host: 127.0.0.1:${ready.app}`,
+          'Connection: close',
+        ]);
+        await stillRunning();
+      });
+
+      it.each(['/api/bedrock/x', '/api/bedrock-aisdk/x', '/api/mantle/models'])(
+        'answers %s with a Host header that is not a valid URL host',
+        async (path) => {
+          await rawRequest([`GET ${path} HTTP/1.1`, 'Host: localhost:99999', 'Connection: close']);
+          await stillRunning();
+        }
+      );
+
+      it.each([
+        '/api/aisdk/chat?provider=groq',
+        '/api/anthropic/chat',
+        '/api/bedrock-aisdk/chat',
+        '/api/bedrock-aisdk/mcp-status',
+        '/api/lmstudio-aisdk/chat',
+        '/api/ollama-aisdk/chat',
+        '/api/openrouter/chat',
+        '/api/ask-user/answer',
+        '/api/providers',
+        '/api/mcp/import/read',
+      ])('survives a browser that stops while it sends the body to %s', async (path) => {
+        await rawRequest(
+          [
+            `POST ${path} HTTP/1.1`,
+            `Host: 127.0.0.1:${ready.app}`,
+            'Content-Type: application/json',
+            'Content-Length: 100000',
+          ],
+          '{"messages":[',
+          50
+        );
+        await stillRunning();
+      });
+    });
   });
 });
