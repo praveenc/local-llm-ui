@@ -14,7 +14,7 @@ import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import { createKiroProxy } from '../kiro-proxy.ts';
 import { KiroAgent } from '../kiro/agent.ts';
 import type { KiroEnvironment } from '../kiro/binary.ts';
-import { kiroListedAt } from '../kiro/chat.ts';
+import { kiroListedAt } from '../kiro/sessions.ts';
 
 const FAKE = path.join(
   path.dirname(fileURLToPath(import.meta.url)),

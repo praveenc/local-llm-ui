@@ -2,13 +2,14 @@
  * Reads the state of kiro-cli: installed, supported version, signed in or out.
  * Only `--version` and `whoami` run. Neither changes any state.
  */
+import { displayKiroFolder } from '../../src/utils/kiroSettings.ts';
 import {
   type KiroStatus,
   isSupportedKiroVersion,
   parseKiroVersion,
   parseKiroWhoami,
 } from '../../src/utils/kiroStatus.ts';
-import { defaultKiroEnvironment, displayPath, resolveKiroBinary } from './binary.ts';
+import { defaultKiroEnvironment, resolveKiroBinary } from './binary.ts';
 import type { KiroEnvironment } from './binary.ts';
 import { runKiro } from './run.ts';
 import type { RunResult } from './run.ts';
@@ -65,11 +66,11 @@ export function createKiroStatusReader(options: KiroStatusReaderOptions = {}): K
     if ('error' in binary) {
       return {
         state: 'error',
-        path: displayPath(env.LOCAL_LLM_UI_KIRO_CLI ?? '', home),
+        path: displayKiroFolder(env.LOCAL_LLM_UI_KIRO_CLI ?? '', home),
         message: binary.error,
       };
     }
-    const path = displayPath(binary.path, home);
+    const path = displayKiroFolder(binary.path, home);
     const fail = (message: string): KiroStatus => ({ state: 'error', path, message });
 
     let versionRun: RunResult;

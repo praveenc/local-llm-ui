@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import { createKiroProxy } from '../kiro-proxy.ts';
-import { displayPath } from '../kiro/binary.ts';
 import type { KiroEnvironment } from '../kiro/binary.ts';
 import { createKiroStatusReader } from '../kiro/status.ts';
 
@@ -157,12 +156,6 @@ describe('kiro binary lookup', () => {
       environment: { ...s.environment, platform: 'win32' },
     }).read();
     expect(status).toEqual({ state: 'not-installed' });
-  });
-
-  it('writes only a real home prefix as ~', () => {
-    expect(displayPath('/home/a/bin/x', '/home/a')).toBe('~/bin/x');
-    expect(displayPath('/home/ab/bin/x', '/home/a')).toBe('/home/ab/bin/x');
-    expect(displayPath('/usr/bin/x', '/home/a')).toBe('/usr/bin/x');
   });
 });
 

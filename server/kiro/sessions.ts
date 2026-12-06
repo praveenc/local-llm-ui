@@ -49,6 +49,7 @@ import type {
   KiroSessionsResponse,
 } from '../../src/utils/kiroSessions.ts';
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
+import type { ListSessionsResult } from '../acp/types.ts';
 import { readBodyWithLimit, sendJson } from '../security.ts';
 import { KiroBusyError, KiroSignedOutError } from './agent.ts';
 import type { KiroAgent } from './agent.ts';
@@ -115,17 +116,50 @@ function toEntry(value: unknown): Entry | undefined {
   };
 }
 
-/** The status check of every Kiro route; a reply when Kiro cannot be used */
-function statusError(status: KiroStatus): { code: number; error: string } | undefined {
+/** The status check of the chat and sessions routes; a reply when Kiro cannot be used */
+export function kiroStatusError(status: KiroStatus): { code: number; error: string } | undefined {
   if (status.state === 'not-installed') return { code: 503, error: 'Kiro CLI is not installed.' };
   if (status.state === 'unsupported') {
     return { code: 503, error: `Kiro CLI ${status.version} is not supported. Install Kiro CLI 3.` };
   }
-  if (status.state === 'error') return { code: 503, error: 'Could not check Kiro CLI.' };
-  if (status.state !== 'signed-in') {
-    return { code: 401, error: 'Sign in to Kiro in Preferences → Providers.' };
+  if (status.state === 'error') {
+    return { code: 503, error: `Could not check Kiro CLI: ${status.message}` };
   }
+  if (status.state !== 'signed-in') return { code: 401, error: SIGN_IN.error };
   return undefined;
+}
+
+/**
+ * Kiro's list of one folder (K11), or undefined when the list fails, takes longer than `ms`, or
+ * `signal` aborts. Never rejects.
+ */
+export function listKiroFolder(
+  agent: Pick<KiroAgent, 'listSessions'>,
+  cwd: string,
+  ms: number,
+  signal?: AbortSignal
+): Promise<ListSessionsResult | undefined> {
+  let timer: NodeJS.Timeout | undefined;
+  const read = Promise.resolve()
+    .then(() => agent.listSessions({ cwd }))
+    .catch((error: unknown) => {
+      console.warn(
+        `[kiro] could not read the session time: ${error instanceof Error ? error.name : 'unknown error'}`
+      );
+      return undefined;
+    });
+  const late = new Promise<undefined>((resolve) => {
+    timer = setTimeout(() => resolve(undefined), ms);
+    timer.unref();
+    if (signal?.aborted) resolve(undefined);
+    else signal?.addEventListener('abort', () => resolve(undefined), { once: true });
+  });
+  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+}
+
+/** The session's `updatedAt` in a list, as an ISO time like the list route keeps it (K11) */
+export function kiroListedAt(result: ListSessionsResult, sessionId: string): string | undefined {
+  return result.sessions.map(toEntry).find((e) => e?.sessionId === sessionId)?.updatedAt;
 }
 
 const errorName = (error: unknown) =>
@@ -190,27 +224,13 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
    * fails or takes longer than the wait. Never rejects.
    */
   async function folderEntry(sessionId: string, cwd: string): Promise<Entry | null | undefined> {
-    let timer: NodeJS.Timeout | undefined;
-    const read = Promise.resolve()
-      .then(() => agent.listSessions({ cwd }))
-      .then(
-        (result) =>
-          result.sessions
-            .map(toEntry)
-            .find((e): e is Entry => e?.sessionId === sessionId && !isNeverUsedSession(e.title)) ??
-          null,
-        (error: unknown) => {
-          console.warn(
-            `[kiro] could not read the session time: ${error instanceof Error ? error.name : 'unknown error'}`
-          );
-          return undefined;
-        }
-      );
-    const late = new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), stampWaitMs);
-      timer.unref();
-    });
-    return Promise.race([read, late]).finally(() => clearTimeout(timer));
+    const result = await listKiroFolder(agent, cwd, stampWaitMs);
+    if (!result) return undefined;
+    return (
+      result.sessions
+        .map(toEntry)
+        .find((e): e is Entry => e?.sessionId === sessionId && !isNeverUsedSession(e.title)) ?? null
+    );
   }
 
   /** The session's time now, or the entry's time when the folder list cannot tell */
@@ -243,7 +263,7 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
   }
 
   async function checkStatus(res: ServerResponse): Promise<boolean> {
-    const failed = statusError(await statusReader.read());
+    const failed = kiroStatusError(await statusReader.read());
     if (!failed) return true;
     sendJson(res, failed.code, failed.code === 401 ? SIGN_IN : { error: failed.error });
     return false;
