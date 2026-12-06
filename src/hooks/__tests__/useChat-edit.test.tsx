@@ -10,6 +10,7 @@ import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vites
 import type { Provider } from '../../db/types';
 import { conversationService } from '../../services/conversationService';
 import { bytesToBase64 } from '../../types/ai-messages';
+import { loadPreferences, savePreferences } from '../../utils/preferences';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
 
@@ -180,5 +181,43 @@ describe('editAndResend', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/cannot read photo\.png/));
     expect(bodies).toHaveLength(1);
     expect(await storedContents(id)).toEqual(['user: look', 'assistant: ok']);
+  });
+});
+
+describe('instructions', () => {
+  afterEach(() => localStorage.clear());
+  const setInstructions = (instructions: string) =>
+    savePreferences({ ...loadPreferences(), instructions });
+
+  it('sends the instructions first as a system message, read at each send', async () => {
+    const bodies = mockReplies();
+    setInstructions('  No preamble.  ');
+    const { id } = await conversationService.create();
+    const { result } = renderChat(id);
+    await act(async () => {
+      await result.current.sendMessage('first');
+    });
+    expect(bodies[0][0]).toEqual({ role: 'system', content: 'No preamble.' });
+    expect(bodies[0][1]).toMatchObject({ role: 'user', content: 'first' });
+
+    // Regenerate uses the instructions of now, and the chat does not store them
+    setInstructions('Be brief.');
+    await act(async () => {
+      await result.current.regenerate(1);
+    });
+    expect(bodies[1][0]).toEqual({ role: 'system', content: 'Be brief.' });
+    expect(bodies[1].filter((m) => m.role === 'system')).toHaveLength(1);
+    expect(await storedContents(id)).toEqual(['user: first', 'assistant: ok']);
+  });
+
+  it('sends no system message when the instructions are empty or only spaces', async () => {
+    const bodies = mockReplies();
+    setInstructions(' \n ');
+    const { id } = await conversationService.create();
+    const { result } = renderChat(id);
+    await act(async () => {
+      await result.current.sendMessage('first');
+    });
+    expect(bodies[0].map((m) => m.role)).toEqual(['user']);
   });
 });

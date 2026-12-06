@@ -26,6 +26,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 - **Streaming answers:** See replies as they stream, and see what the model did before it answered (thinking, web searches, tool calls). Set the thinking effort from Off to XHigh.
 - **Usage and cost:** See the tokens, time, and cost of each reply (or the Kiro credits), and how full the context window is.
 - **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. Import the servers that you already set up in other tools. Let the model stop and ask you multiple-choice questions in the chat, then go on with your answers.
+- **Instructions:** Write your own instructions once in **Preferences → Chat**. The model gets them in every chat.
 - **Documents and images:** Attach images, PDFs, and text files to the models that can read them.
 - **Private by default:** Keep all chats in your browser (IndexedDB). No account is necessary.
 - **Your workflow:** Search and rename chats, save prompts and import them from Markdown or text files (type `/` in the chat input to use one), ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant.

@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Added
+
+- You can give the model your own instructions for every chat. Type them in **Preferences → Chat → Instructions**, or click **Use example** to start from an example. The box is empty by default and takes at most 4000 characters. A change applies to the next message in all chats. Kiro does not get these instructions, because Kiro uses the instructions of its own agent.
+
 ## [1.8.0] - 2026-12-06
 
 PR numbers link to GitHub.

@@ -52,6 +52,8 @@ export interface UserPreferences extends WebSearchPreferences {
   askUserEnabled: boolean;
   /** Minutes to answer a question of the `ask_user` tool (ASK_USER_TIMEOUT_MINUTES) */
   askUserTimeoutMinutes: number;
+  /** Text that the model gets as the system prompt in every chat (**Instructions**). Not for Kiro. */
+  instructions?: string;
 }
 
 export interface KiroSignInPreference {

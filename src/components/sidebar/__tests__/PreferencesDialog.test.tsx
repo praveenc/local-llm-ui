@@ -1166,6 +1166,21 @@ describe('PreferencesDialog chat', () => {
     fireEvent.click(within(time).getByRole('radio', { name: '5 min' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserTimeoutMinutes: 5 }));
   });
+  it('fills the instructions with the example, and saves typed instructions when focus leaves', () => {
+    const { onSave } = renderDialog({});
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'Chat' }), { button: 0 });
+    const box = screen.getByRole('textbox', { name: 'Instructions' });
+    expect(box).toHaveValue('');
+    expect(box).toHaveAttribute('maxLength', '4000');
+    fireEvent.click(screen.getByRole('button', { name: 'Use example' }));
+    expect(box).toHaveValue(box.getAttribute('placeholder'));
+    fireEvent.change(box, { target: { value: 'No preamble.' } });
+    expect(onSave).not.toHaveBeenCalledWith(
+      expect.objectContaining({ instructions: 'No preamble.' })
+    );
+    fireEvent.blur(box);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ instructions: 'No preamble.' }));
+  });
 });
 
 describe('PreferencesDialog appearance', () => {

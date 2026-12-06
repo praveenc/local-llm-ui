@@ -21,6 +21,16 @@ describe('showKiroSessions', () => {
   });
 });
 
+describe('instructions', () => {
+  it('are absent by default, then keep the saved text', () => {
+    localStorage.clear();
+    expect(loadPreferences().instructions).toBeUndefined();
+    savePreferences({ ...loadPreferences(), instructions: 'No preamble.' });
+    expect(loadPreferences().instructions).toBe('No preamble.');
+    localStorage.clear();
+  });
+});
+
 describe('mcpImportDismissed', () => {
   it('is an empty list for old preferences, then keeps the keys', () => {
     localStorage.clear();

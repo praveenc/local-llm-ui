@@ -501,16 +501,21 @@ export function useChat({
           endpoint = '/api/kiro/chat';
           requestBody = { ...kiroRequest };
         } else {
+          const prefs = loadPreferences();
+          // Read at send time: a change applies to the next message (and Regenerate) in every chat
+          const instructions = prefs.instructions?.trim();
+          const chatMessages = outgoing?.chatMessages ?? [];
           requestBody = {
             model: modelId,
-            messages: outgoing?.chatMessages ?? [],
+            messages: instructions
+              ? [{ role: 'system', content: instructions }, ...chatMessages]
+              : chatMessages,
             max_tokens: maxTokens,
             maxToolSteps,
             enableWebSearch: useTools && enableWebSearch,
             ...(effort && { thinkingEffort: effort }),
           };
 
-          const prefs = loadPreferences();
           if (useTools && enableAskUser && prefs.askUserEnabled) {
             requestBody.enableAskUser = true;
             requestBody.askUserTimeoutMinutes = prefs.askUserTimeoutMinutes;
