@@ -92,6 +92,9 @@ const PROVIDERS_WITH_OWN_ERRORS: ReadonlySet<Provider> = new Set([
   'lmstudio',
   'bedrock',
   'bedrock-mantle',
+  'groq',
+  'cerebras',
+  'openrouter',
   'kiro',
 ]);
 

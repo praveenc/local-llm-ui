@@ -171,7 +171,7 @@ describe('AISDKService.getModels', () => {
     });
   });
 
-  describe('groq and cerebras (unchanged)', () => {
+  describe('groq and cerebras', () => {
     it('keeps the id as the name when the route gives no name', async () => {
       mockFetch({
         ok: true,
@@ -191,21 +191,15 @@ describe('AISDKService.getModels', () => {
       ]);
     });
 
-    it('falls back to the static Groq list on failure', async () => {
-      mockFetch({ ok: false, json: () => Promise.resolve({}) });
+    it.each([
+      ['groq', 'Groq'],
+      ['cerebras', 'Cerebras'],
+    ] as const)('%s: a failed list is an error, not a static list', async (provider, name) => {
+      mockFetch({ ok: false, json: () => Promise.resolve({ error: 'Invalid API Key' }) });
 
-      const models = await new AISDKService('groq').getModels({ apiKey: 'gsk-test' });
-
-      expect(models[0]).toMatchObject({ modelId: 'llama-3.3-70b-versatile' });
-      expect(models).toHaveLength(5);
-    });
-
-    it('falls back to the static Cerebras list on failure', async () => {
-      mockFetch({ ok: false, json: () => Promise.resolve({}) });
-
-      const models = await new AISDKService('cerebras').getModels({ apiKey: 'csk-test' });
-
-      expect(models.map((m) => m.modelId)).toEqual(['llama-3.3-70b', 'llama3.1-8b']);
+      await expect(new AISDKService(provider).getModels({ apiKey: 'bad' })).rejects.toThrow(
+        `Cannot connect to ${name}. Please check your API key.`
+      );
     });
   });
 });
