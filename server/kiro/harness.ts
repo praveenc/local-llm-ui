@@ -2,6 +2,7 @@
  * The Kiro adapter of the ACP agent: how to start `kiro-cli acp`, Kiro's names, errors, folder,
  * signed-out rules, and the `_meta.kiro` fields that the agent keeps per session.
  */
+import { asRecord } from '../../src/utils/isRecord.ts';
 import type { AcpHarness, AgentErrorKind } from '../acp/harness.ts';
 import { PrivateDirError, ensurePrivateDir } from '../private-files.ts';
 import { defaultKiroEnvironment, resolveKiroBinary } from './binary.ts';
@@ -16,6 +17,7 @@ import {
   KiroSessionError,
   KiroSignedOutError,
 } from './errors.ts';
+import { kiroMeta } from './reply-meta.ts';
 import { defaultKiroDir, kiroSettingsFor } from './settings.ts';
 import type { KiroSettings } from './settings.ts';
 
@@ -46,8 +48,6 @@ export interface KiroSessionInfo {
   contextPercent?: number;
   /** From focus_update */
   title?: string;
-  /** The session's credits as Kiro reports them in session_usage */
-  credits?: number;
 }
 
 export interface KiroHarnessOptions {
@@ -69,11 +69,6 @@ const ERRORS: Record<AgentErrorKind, new (message: string) => KiroError> = {
   crashed: KiroCrashedError,
   'cancel-timeout': KiroCancelTimeoutError,
 };
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 const asNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
@@ -154,22 +149,9 @@ export function createKiroHarness(options: KiroHarnessOptions = {}): AcpHarness<
 
     sessionInfo: {
       fromUpdate(update, info) {
-        const kiro = asRecord(asRecord(update._meta)?.kiro);
-        if (!kiro) return;
-        const kind = kiro.kind;
-        if (kind === 'context_usage' || (kind === undefined && kiro.contextUsage)) {
-          const percent =
-            asNumber(kiro.usagePercentage) ??
-            asNumber(asRecord(kiro.contextUsage)?.usagePercentage);
-          if (percent !== undefined) info.contextPercent = percent;
-        } else if (kind === 'focus_update') {
-          const title = typeof kiro.title === 'string' ? kiro.title : update.title;
-          if (typeof title === 'string' && title) info.title = title;
-        } else if (kind === 'session_usage' && Array.isArray(kiro.credits)) {
-          const credit = kiro.credits.map(asRecord).find((c) => c?.unit === 'credit');
-          const usage = asNumber(credit?.usage);
-          if (usage !== undefined) info.credits = usage;
-        }
+        const meta = kiroMeta(update);
+        if (meta?.contextPercent !== undefined) info.contextPercent = meta.contextPercent;
+        if (meta?.title) info.title = meta.title;
       },
       fromLoad(result, info) {
         const meta = asRecord(result?._meta);

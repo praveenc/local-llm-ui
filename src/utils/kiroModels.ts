@@ -5,6 +5,7 @@
  * Kiro lists its models in the `model` config option of a session. Each name is the same as the
  * id (`claude-opus-5.5`), and `_meta.kiro` gives the credit rate and the effort levels.
  */
+import { asRecord } from './isRecord.ts';
 import type { ThinkingEffort } from './thinkingEffort.ts';
 
 /** Kiro's effort levels, lowest first. `none` turns thinking off. */
@@ -36,11 +37,6 @@ const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/;
 
 const isEffortLevel = (value: unknown): value is KiroEffortLevel =>
   KIRO_EFFORT_LEVELS.includes(value as KiroEffortLevel);
-
-const record = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 /** Words that have their own spelling in a model name */
 const WORDS: Record<string, string> = {
@@ -81,16 +77,16 @@ export function kiroModelLabel(id: string): string {
  */
 export function parseKiroModels(configOptions: unknown): KiroModel[] {
   if (!Array.isArray(configOptions)) return [];
-  const option = configOptions.map(record).find((o) => o?.id === 'model');
+  const option = configOptions.map(asRecord).find((o) => o?.id === 'model');
   if (!option || !Array.isArray(option.options)) return [];
 
   const models: KiroModel[] = [];
   const seen = new Set<string>();
-  for (const entry of option.options.map(record)) {
+  for (const entry of option.options.map(asRecord)) {
     const id = entry?.value;
     if (typeof id !== 'string' || !MODEL_ID.test(id) || seen.has(id)) continue;
     seen.add(id);
-    const meta = record(record(entry?._meta)?.kiro);
+    const meta = asRecord(asRecord(entry?._meta)?.kiro);
     const model: KiroModel = { id, name: kiroModelLabel(id) };
     if (typeof entry?.description === 'string' && entry.description.trim()) {
       model.description = entry.description.trim().slice(0, 300);

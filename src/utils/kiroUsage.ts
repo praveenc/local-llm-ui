@@ -7,6 +7,7 @@
  * usageBreakdowns: [{ resourceType, used, limit, percentage, currentOverages, hasLimit, … }],
  * … } }`. The app shows Kiro's own numbers and never works them out again.
  */
+import { asRecord } from './isRecord.ts';
 
 interface KiroCredits {
   /** Credits used in this billing cycle */
@@ -32,11 +33,6 @@ export interface KiroUsage {
 
 const MAX_PLAN_NAME = 80;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 const isAmount = (value: unknown): value is number =>
   typeof value === 'number' && Number.isFinite(value) && value >= 0;

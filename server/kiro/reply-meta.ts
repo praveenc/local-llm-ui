@@ -3,6 +3,7 @@
  * context fill, a display_error, and the credits and time of turn_completion. Also the name of
  * a Kiro tool call.
  */
+import { asRecord } from '../../src/utils/isRecord.ts';
 import type { SessionUpdate, ToolCallUpdate } from '../acp/types.ts';
 
 /** An MCP tool's title is `@server/tool` */
@@ -38,13 +39,29 @@ export function kiroToolName(update: Pick<ToolCallUpdate, 'toolCallId' | 'title'
   return 'tool';
 }
 
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-
 const asNumber = (value: unknown) =>
   typeof value === 'number' && Number.isFinite(value) ? value : undefined;
+
+/**
+ * `_meta.kiro` of a session_info_update, with the context fill of context_usage and the title of
+ * focus_update. The agent's session info and the reply both read these two.
+ */
+export function kiroMeta(
+  update: SessionUpdate
+): { kiro: Record<string, unknown>; contextPercent?: number; title?: string } | undefined {
+  const kiro = asRecord(asRecord(update._meta)?.kiro);
+  if (!kiro) return undefined;
+  if (kiro.kind === 'context_usage' || (kiro.kind === undefined && kiro.contextUsage)) {
+    const contextPercent =
+      asNumber(kiro.usagePercentage) ?? asNumber(asRecord(kiro.contextUsage)?.usagePercentage);
+    return { kiro, contextPercent };
+  }
+  if (kiro.kind === 'focus_update') {
+    const title = typeof kiro.title === 'string' ? kiro.title : update.title;
+    return { kiro, title: typeof title === 'string' && title ? title : undefined };
+  }
+  return { kiro };
+}
 
 export interface KiroReplyMeta {
   /** For each update that the update mapper does not handle */
@@ -72,20 +89,15 @@ export function createKiroReplyMeta(input: {
   const onUpdate = (update: SessionUpdate) => {
     // available_commands_update, config_option_update, _kiro/*: nothing to do
     if (update.sessionUpdate !== 'session_info_update') return;
-    const kiro = asRecord(asRecord(update._meta)?.kiro);
-    if (!kiro) return;
-    if (kiro.kind === 'focus_update') {
-      const next = typeof kiro.title === 'string' ? kiro.title : update.title;
-      if (typeof next === 'string' && next && next !== title) {
-        title = next;
-        if (!isPromptEcho(next, input.prompt)) input.send({ title: next });
-      }
-    } else if (kiro.kind === 'context_usage' || (kiro.kind === undefined && kiro.contextUsage)) {
-      contextPercent =
-        asNumber(kiro.usagePercentage) ??
-        asNumber(asRecord(kiro.contextUsage)?.usagePercentage) ??
-        contextPercent;
-    } else if (kiro.kind === 'display_error') {
+    const meta = kiroMeta(update);
+    if (!meta) return;
+    const { kiro } = meta;
+    if (meta.title && meta.title !== title) {
+      title = meta.title;
+      if (!isPromptEcho(meta.title, input.prompt)) input.send({ title: meta.title });
+    }
+    contextPercent = meta.contextPercent ?? contextPercent;
+    if (kiro.kind === 'display_error') {
       // MCP connection errors come on many normal replies
       const detail = asRecord(kiro.displayError);
       const type = kiro.errorType ?? detail?.errorType;

@@ -29,6 +29,7 @@
  */
 import type { IncomingMessage, ServerResponse } from 'http';
 
+import { asRecord } from '../../src/utils/isRecord.ts';
 import { KIRO_SESSION_ID } from '../../src/utils/kiroChat.ts';
 import {
   KIRO_IMPORT_MAX_BYTES,
@@ -93,11 +94,6 @@ export const KIRO_SESSION_OPEN_FAILED =
 export const KIRO_SESSION_NOT_FOUND = 'Kiro has no session with this id.';
 export const KIRO_SESSION_BUSY =
   'Kiro is answering in this session. Try again when the reply ends.';
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 const SIGN_IN = { error: 'Sign in to Kiro in Preferences → Providers.', code: 'signed-out' };
 

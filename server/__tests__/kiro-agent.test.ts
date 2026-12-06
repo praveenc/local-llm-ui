@@ -937,7 +937,7 @@ describe('KiroAgent review fixes', () => {
 });
 
 describe('KiroAgent API for K5 and K6', () => {
-  it('sessionInfo keeps context, title, and credits, also outside prompts', async () => {
+  it('sessionInfo keeps context and title, also outside prompts', async () => {
     const c = await setup();
     expect(c.agent.sessionInfo('sess_x')).toBeUndefined();
     const { sessionId } = await c.agent.newSession();
@@ -946,7 +946,6 @@ describe('KiroAgent API for K5 and K6', () => {
     expect(c.agent.sessionInfo(sessionId)).toEqual({
       contextPercent: 4.2,
       title: 'Fake title',
-      credits: 0.05,
     });
 
     await c.agent.ensureSession('sess_loaded', c.dir);
