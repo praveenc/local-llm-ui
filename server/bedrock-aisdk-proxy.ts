@@ -218,7 +218,7 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
   let mcpCleanup: (() => Promise<void>) | undefined;
   try {
     // MCP and web search tools. Inside the try, so a failure after the MCP start still cleans up
-    const chat = await chatTools(request, webSearchProviders);
+    const chat = await chatTools(request, webSearchProviders, (chunk) => res.write(chunk));
     const tools = chat.tools;
     mcpCleanup = chat.cleanup;
 

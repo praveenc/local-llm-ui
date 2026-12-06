@@ -5,6 +5,7 @@ import { defineConfig } from 'vite';
 
 import { createAISDKProxy } from './server/aisdk-proxy.ts';
 import { createAnthropicProxy } from './server/anthropic-aisdk-proxy.ts';
+import { handleAskUserAnswer } from './server/ask-user.ts';
 import { handleBedrockAISDKRequest } from './server/bedrock-aisdk-proxy.ts';
 import { handleBedrockRequest } from './server/bedrock-proxy.ts';
 import { createKiroProxy } from './server/kiro-proxy.ts';
@@ -46,6 +47,15 @@ export default defineConfig({
       name: 'providers-proxy',
       configureServer(server) {
         server.middlewares.use(createProvidersProxy());
+      },
+    },
+    // The answers to the ask_user tool of every chat proxy except Kiro (SEC-26)
+    {
+      name: 'ask-user',
+      configureServer(server) {
+        server.middlewares.use('/api/ask-user/answer', (req, res) => {
+          void handleAskUserAnswer(req, res);
+        });
       },
     },
     // Bedrock proxy for AWS SDK integration
