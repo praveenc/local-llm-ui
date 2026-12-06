@@ -38,4 +38,12 @@ describe('validateMCPServerConfig', () => {
   it('takes plain arguments', () => {
     expect(validateMCPServerConfig(local(['-y', '@scope/pkg', '--port=3000']))).toBeNull();
   });
+
+  it('refuses a URL that is not http or https, as the server does', () => {
+    const remote = (url: string) =>
+      validateMCPServerConfig({ id: 'r', name: 'r', enabled: true, transport: 'http', url });
+    expect(remote('ftp://example.com/mcp')).toBe('Only http and https URLs work');
+    expect(remote('file:///etc/passwd')).toBe('Only http and https URLs work');
+    expect(remote('https://example.com/mcp')).toBeNull();
+  });
 });

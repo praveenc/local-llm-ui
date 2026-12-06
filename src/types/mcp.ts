@@ -146,7 +146,9 @@ export function validateMCPServerConfig(config: MCPServerConfig): string | null 
     case 'http':
       if (!config.url.trim()) return 'URL is required';
       try {
-        new URL(config.url);
+        const { protocol } = new URL(config.url);
+        // The same rule as the server: it refuses other schemes
+        if (protocol !== 'http:' && protocol !== 'https:') return 'Only http and https URLs work';
       } catch {
         return 'Invalid URL format';
       }
