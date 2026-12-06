@@ -127,7 +127,9 @@ export function createAskUserTool(write: (chunk: string) => void, timeoutMs: num
     }),
     execute: async ({ questions }, { toolCallId, abortSignal }): Promise<AskUserResult> => {
       const requestId = randomUUID();
-      write(`data: ${JSON.stringify({ askUser: { requestId, toolCallId, questions } })}\n\n`);
+      const expiresAt = Date.now() + timeoutMs;
+      const event = { askUser: { requestId, toolCallId, questions, expiresAt } };
+      write(`data: ${JSON.stringify(event)}\n\n`);
       const answers = await waitForAnswer(requestId, questions, {
         signal: abortSignal,
         timeoutMs,

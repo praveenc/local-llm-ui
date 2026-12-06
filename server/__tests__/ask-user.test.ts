@@ -105,6 +105,7 @@ describe('ask_user tool', () => {
           { ...QUESTIONS[0], multiSelect: false },
           { ...QUESTIONS[1], multiSelect: true },
         ],
+        expiresAt: expect.any(Number) as number,
       },
     });
     expect(

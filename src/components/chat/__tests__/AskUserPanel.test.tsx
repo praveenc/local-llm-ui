@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -135,5 +135,25 @@ describe('AskUserPanel', () => {
       'Your answer was not sent: This question has ended'
     );
     expect(screen.getByRole('button', { name: 'Submit' })).toBeEnabled();
+  });
+
+  it('counts down the time left, with minutes for screen readers', () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      render(<AskUserPanel request={{ ...REQUEST, expiresAt: 125_000 }} />);
+      const panel = screen.getByRole('region', { name: 'Questions from the model' });
+      expect(panel).toHaveTextContent('2:05');
+      expect(screen.getByText('3 minutes left to answer')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(70_000));
+      expect(panel).toHaveTextContent('0:55');
+      expect(screen.getByText('Less than 1 minute left to answer')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('shows no clock without a deadline', () => {
+    render(<AskUserPanel request={REQUEST} />);
+    expect(screen.queryByText(/left to answer/)).not.toBeInTheDocument();
   });
 });

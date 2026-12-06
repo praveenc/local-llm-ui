@@ -48,8 +48,8 @@ export interface UserPreferences extends WebSearchPreferences {
    * only when a new key appears.
    */
   mcpImportDismissed?: string[];
-  /** Offer the model the `ask_user` tool (**Let the model ask questions**). Absent: off. */
-  askUserEnabled?: boolean;
+  /** Offer the model the `ask_user` tool (**Let the model ask questions**) */
+  askUserEnabled: boolean;
   /** Minutes to answer a question of the `ask_user` tool (ASK_USER_TIMEOUT_MINUTES) */
   askUserTimeoutMinutes: number;
 }
@@ -71,6 +71,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   avatarInitials: '',
   bedrockMantleRegion: 'us-west-2',
   mcpImportDismissed: [],
+  askUserEnabled: true,
   askUserTimeoutMinutes: 10,
 };
 

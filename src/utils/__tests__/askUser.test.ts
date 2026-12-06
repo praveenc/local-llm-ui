@@ -66,6 +66,12 @@ describe('parseAskUserRequest', () => {
     expect(parseAskUserRequest({ ...event, questions: [] })).toBeUndefined();
     expect(parseAskUserRequest({ ...event, requestId: '' })).toBeUndefined();
   });
+
+  it('keeps a numeric deadline and drops any other', () => {
+    const event = { requestId: 'r', toolCallId: 'c', questions: [question()] };
+    expect(parseAskUserRequest({ ...event, expiresAt: 1000 })?.expiresAt).toBe(1000);
+    expect(parseAskUserRequest({ ...event, expiresAt: '1000' })).not.toHaveProperty('expiresAt');
+  });
 });
 
 describe('parseAskUserAnswerBody', () => {

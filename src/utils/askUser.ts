@@ -53,6 +53,8 @@ export interface AskUserRequest {
   requestId: string;
   toolCallId: string;
   questions: AskUserQuestion[];
+  /** When the wait ends, in ms since the epoch. The server and the browser share the clock. */
+  expiresAt?: number;
 }
 
 /** The answer to one question: option labels, and the text of "Other" */
@@ -134,7 +136,13 @@ export function parseAskUserRequest(value: unknown): AskUserRequest | undefined 
   }
   const input = parseAskUserInput(value);
   if (!input.ok) return undefined;
-  return { requestId: value.requestId, toolCallId: value.toolCallId, ...input.value };
+  const { expiresAt } = value;
+  return {
+    requestId: value.requestId,
+    toolCallId: value.toolCallId,
+    ...input.value,
+    ...(typeof expiresAt === 'number' && Number.isFinite(expiresAt) && { expiresAt }),
+  };
 }
 
 /** Checks the body of POST /api/ask-user/answer. The registry checks the labels. */

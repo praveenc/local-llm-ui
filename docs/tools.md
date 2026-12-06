@@ -52,7 +52,7 @@ The model decides how many searches it makes. For a wide question, it often spli
 
 ## Questions from the model
 
-The setting **Preferences → Chat → Let the model ask questions** lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The setting is off by default. When it is on, it applies to all chats with a model that uses tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
+The setting **Preferences → Chat → Let the model ask questions** lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The setting is on by default. It applies to all chats with a model that uses tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
 
 The model asks 1 to 4 questions at a time. The questions show in a panel above the chat input, one question at a time, with a tab for each question. Each question has 2 to 4 numbered choices and **Other**:
 
@@ -64,7 +64,7 @@ You can use only the keyboard. The focus starts on the first choice. Use ↑ and
 
 The model gets your answers and goes on with the same reply. The reply shows one line for the questions in its work row, for example "Questions · Budget: Medium · Style: Solo". Open the line to see each question with its answer. The line stays with the reply, also when you open the chat again later.
 
-If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Chat → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
+The panel shows the time left to answer, for example 9:41. In the last minute the time shows in a warning color. If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Chat → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
 
 Each set of questions counts as one tool step (see [Max tool steps](#max-tool-steps)).
 

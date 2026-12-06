@@ -6,7 +6,7 @@
  * go to the previous or next question, and Enter goes to the next question or sends the answers.
  * The panel stays off after the send, until the tool result ends the question.
  */
-import { ArrowRight, Check, ChevronLeft, MessageCircleQuestion } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, MessageCircleQuestion, Timer } from 'lucide-react';
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -109,6 +109,39 @@ function RowText({
   );
 }
 
+/** Whole seconds until `expiresAt`, updated each second; undefined when there is no deadline */
+function useSecondsLeft(expiresAt?: number): number | undefined {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (expiresAt === undefined) return;
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, [expiresAt]);
+  return expiresAt === undefined ? undefined : Math.max(0, Math.ceil((expiresAt - now) / 1000));
+}
+
+/**
+ * The time left to answer. The clock is hidden from screen readers, so they do not hear a change
+ * each second; they read the minutes left instead. The last minute shows in the warning color.
+ */
+function TimeLeft({ seconds }: { seconds: number }) {
+  const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  return (
+    <span
+      className={cn(
+        'flex items-center gap-1 tabular-nums',
+        seconds <= 60 ? 'font-medium text-status-warn' : 'text-muted-foreground'
+      )}
+    >
+      <Timer aria-hidden className="size-3.5" />
+      <span aria-hidden>{clock}</span>
+      <span className="sr-only">
+        {seconds <= 60 ? 'Less than 1 minute' : `${Math.ceil(seconds / 60)} minutes`} left to answer
+      </span>
+    </span>
+  );
+}
+
 export function AskUserPanel({ request }: { request: AskUserRequest }) {
   const { questions } = request;
   const [choices, setChoices] = useState<Choice[]>(() =>
@@ -117,6 +150,7 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
   const [step, setStep] = useState(0);
   const [state, setState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [error, setError] = useState<string | null>(null);
+  const secondsLeft = useSecondsLeft(request.expiresAt);
   const listRef = useRef<HTMLDivElement>(null);
   const otherRef = useRef<HTMLInputElement>(null);
 
@@ -244,7 +278,9 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
   return (
     <section
       aria-label="Questions from the model"
-      className="mx-auto mb-2 w-full max-w-3xl rounded-2xl border bg-card p-3 text-card-foreground shadow-lg shadow-foreground/5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
+      // 1 rem narrower than the chat input on each side, with a deep shadow: a layer above the
+      // input, not a second input. Full width on a phone.
+      className="mx-auto mb-2 w-full rounded-2xl border bg-card p-3 text-card-foreground shadow-xl shadow-black/10 sm:w-[calc(min(100%,48rem)-2rem)] dark:shadow-black/40 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
       onKeyDown={onKeyDown}
     >
       <div className="mb-3 flex items-center gap-2">
@@ -279,11 +315,14 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
         ) : (
           <span className="text-xs font-medium text-muted-foreground">{question.header}</span>
         )}
-        {questions.length > 1 && (
-          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
-            {step + 1} of {questions.length}
-          </span>
-        )}
+        <span className="ml-auto flex items-center gap-3 text-xs">
+          {questions.length > 1 && (
+            <span className="tabular-nums text-muted-foreground">
+              {step + 1} of {questions.length}
+            </span>
+          )}
+          {secondsLeft !== undefined && state === 'idle' && <TimeLeft seconds={secondsLeft} />}
+        </span>
       </div>
       <fieldset disabled={state !== 'idle'} className="space-y-2">
         <legend className="mb-2 px-0.5 text-sm font-medium text-foreground">

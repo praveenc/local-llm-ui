@@ -52,6 +52,7 @@ test('the model asks a question, the user answers, and the reply goes on', async
                 requestId: '11111111-2222-4333-8444-555555555555',
                 toolCallId: 'call-1',
                 questions,
+                expiresAt: Date.now() + 600_000,
               },
             })
           );
@@ -77,14 +78,13 @@ test('the model asks a question, the user answers, and the reply goes on', async
   });
 
   await page.goto('/');
-  // The setting is in Preferences → Chat, off by default
+  // The setting is in Preferences → Chat, on by default
   await page.getByRole('button', { name: 'Preferences' }).click();
   const preferences = page.getByRole('dialog', { name: 'Preferences' });
   await preferences.getByRole('tab', { name: 'Chat' }).click();
-  const setting = preferences.getByRole('switch', { name: /Let the model ask questions/ });
-  await expect(setting).not.toBeChecked();
-  await setting.click();
-  await expect(setting).toBeChecked();
+  await expect(
+    preferences.getByRole('switch', { name: /Let the model ask questions/ })
+  ).toBeChecked();
   await preferences.getByRole('button', { name: 'Done' }).click();
   await sendMessage(page, 'Compare the plans');
 
@@ -92,6 +92,7 @@ test('the model asks a question, the user answers, and the reply goes on', async
   const panel = page.getByRole('region', { name: 'Questions from the model' });
   await expect(panel).toBeVisible();
   await expect(panel).toContainText('Which format do you want?');
+  await expect(panel).toContainText('10 minutes left to answer');
   const chatBody = await page.evaluate(
     () => (globalThis as unknown as { chatBody: unknown }).chatBody
   );

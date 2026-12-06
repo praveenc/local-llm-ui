@@ -1154,13 +1154,13 @@ describe('PreferencesDialog display radio groups', () => {
 describe('PreferencesDialog chat', () => {
   beforeEach(() => localStorage.clear());
 
-  it('turns on the questions of the model and keeps the time to answer', () => {
+  it('turns off the questions of the model, on by default, and keeps the time to answer', () => {
     const { onSave } = renderDialog({});
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Chat' }), { button: 0 });
     const setting = screen.getByRole('switch', { name: /Let the model ask questions/ });
-    expect(setting).not.toBeChecked();
+    expect(setting).toBeChecked();
     fireEvent.click(setting);
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserEnabled: true }));
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserEnabled: false }));
     const time = screen.getByRole('radiogroup', { name: 'Time to answer a question' });
     expect(within(time).getByRole('radio', { name: '10 min' })).toBeChecked();
     fireEvent.click(within(time).getByRole('radio', { name: '5 min' }));

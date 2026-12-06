@@ -409,7 +409,7 @@ export function PreferencesDialog({
                 </Label>
                 <Switch
                   id="ask-user-enabled"
-                  checked={preferences.askUserEnabled ?? false}
+                  checked={preferences.askUserEnabled}
                   onCheckedChange={(checked) => updatePreference('askUserEnabled', checked)}
                 />
               </div>
