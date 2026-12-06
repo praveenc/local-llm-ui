@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added
 
-- You can give the model your own instructions for every chat. Type them in **Preferences → Chat → Instructions**. The default instructions tell the model to ask clarifying questions before detailed answers, to give no preamble, and to use no em or en dashes. You and current users get these default instructions. Change them, click **Reset to default** to put them back, or make the box empty to send none. The box takes at most 4000 characters. A change applies to the next message in all chats. Kiro does not get these instructions, because Kiro uses the instructions of its own agent.
+- You can give the model your own instructions for every chat. Type them in **Preferences → Chat → Instructions**. The default instructions tell the model to ask clarifying questions before detailed answers, to give no preamble, and to use no em or en dashes. You and current users get these default instructions. Change them, click **Reset to default** to put them back, or make the box empty to send none. The box takes at most 4000 characters. A change applies to the next message in all chats. Kiro does not get these instructions, because Kiro uses the instructions of its own agent ([#281])
 
 ## [1.8.0] - 2026-12-06
 
@@ -584,6 +584,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#281]: https://github.com/praveenc/local-llm-ui/pull/281
 [#279]: https://github.com/praveenc/local-llm-ui/pull/279
 [#275]: https://github.com/praveenc/local-llm-ui/pull/275
 [#273]: https://github.com/praveenc/local-llm-ui/pull/273
