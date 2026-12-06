@@ -555,8 +555,8 @@ const ChatContainer = ({
     }
   }, []);
   // Stable callbacks: PromptInput adds its drop listeners again when they change
-  const handleFileError = useCallback((err: { code: string; message: string }) => {
-    setFileError(err.message);
+  const handleFileError = useCallback((message: string) => {
+    setFileError(message);
     clearTimeout(fileErrorTimerRef.current);
     fileErrorTimerRef.current = setTimeout(() => setFileError(null), 5000);
   }, []);
