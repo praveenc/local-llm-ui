@@ -1,6 +1,6 @@
 # Tools
 
-This guide tells you how to let the model search the web and use tools from MCP servers.
+This guide tells you how to let the model search the web, ask you questions, and use tools from MCP servers.
 
 [← Back to README](../README.md)
 
@@ -49,6 +49,22 @@ The free credits and the monthly quotas of all three providers reset on the firs
 Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
 
 The model decides how many searches it makes. For a wide question, it often splits the question into several searches, one for each part. To limit this, lower **Max Tool Steps** or ask for one search in your message.
+
+## Questions from the model
+
+The question button in the chat input (**Let the model ask questions**) lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The button is off when you open the app, because many local models reject a request with tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
+
+The model asks 1 to 4 questions at a time. Each question has 2 to 4 choices:
+
+- Radio buttons: pick one choice.
+- Check boxes: pick one or more choices.
+- **Other**: type your own answer. When you type, the app selects **Other**.
+
+Click **Submit**. The model gets your answers and goes on with the same reply. After that, the questions show as a list of your answers. The list stays with the reply, also when you open the chat again later.
+
+If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Display → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
+
+Each set of questions counts as one tool step (see [Max tool steps](#max-tool-steps)).
 
 ## Max tool steps
 

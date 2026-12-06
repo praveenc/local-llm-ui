@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Added
+
+- The model can ask you questions in the middle of a reply. Turn on the question button (**Let the model ask questions**) in the chat input. The model then asks 1 to 4 multiple-choice questions in the chat, and you can also type your own answer. After **Submit**, the model goes on with the same reply. The answers stay with the reply when you open the chat again. If you do not answer in time, the model goes on without your answer; set the time in **Preferences → Display → Time to answer a question** (default 10 minutes). It works with all providers except Bedrock Mantle and Kiro
+
 ## [1.7.5] - 2026-12-01
 
 PR numbers link to GitHub.
