@@ -252,7 +252,7 @@ A toast shows when a reply ends or fails, in any chat:
 - **Reply ready**: the reply ended.
 - **Reply failed**: the reply failed.
 
-A third toast, **Kiro is waiting for your answer**, shows when Kiro asks a question about a tool in a chat that is not on screen. A chat is not on screen when you have a different chat open or the browser tab is hidden. In the open chat, the step above the answer already shows the question.
+A third toast, **Waiting for your answer**, shows when Kiro asks a question about a tool, or the model asks you questions (`ask_user`), in a chat that is not on screen. A chat is not on screen when you have a different chat open or the browser tab is hidden. In the open chat, the step above the answer already shows the question.
 
 Each toast shows the title of the chat. A toast for a chat that is not on screen also has an **Open** button that opens that chat. A chat has one toast at a time, and a new event of the chat replaces it. The app shows no toast for a reply that you stop. If you miss a toast, the sidebar row still tells you the state.
 

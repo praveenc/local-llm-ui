@@ -320,7 +320,7 @@ describe('ViewPromptsModal pager', () => {
 describe('ViewPromptsModal at 390 px (#149)', () => {
   it('stacks the search field and the category filter below sm', () => {
     setup();
-    const search = screen.getByPlaceholderText('Search prompts...');
+    const search = screen.getByRole('textbox', { name: 'Search prompts' });
     const row = search.parentElement?.parentElement;
     expect(row).toHaveClass('flex-col', 'sm:flex-row');
     expect(search.parentElement).toHaveClass('sm:max-w-[300px]');

@@ -55,6 +55,14 @@ describe('toUIMessage', () => {
     expect(ui.reasoningMs).toBe(4200);
   });
 
+  it('keeps <think> tags in a user message, and in a reply that does not start with them', () => {
+    const text = 'Why does my model print <think>hello</think> first?';
+    expect(toUIMessage(dbMessage({ role: 'user', content: text })).parts).toEqual([
+      { type: 'text', text },
+    ]);
+    expect(toUIMessage(dbMessage({ content: text })).parts).toEqual([{ type: 'text', text }]);
+  });
+
   it('splits <think> tags into a reasoning part', () => {
     const ui = toUIMessage(dbMessage({ content: '<think>plan</think>\nanswer' }));
     expect(ui.parts).toEqual([

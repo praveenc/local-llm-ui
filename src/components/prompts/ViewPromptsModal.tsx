@@ -188,6 +188,7 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
                     setCurrentPage(1);
                   }}
                   placeholder="Search prompts..."
+                  aria-label="Search prompts"
                   className="pl-9"
                 />
               </div>

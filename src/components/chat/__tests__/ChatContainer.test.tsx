@@ -58,6 +58,24 @@ describe('ChatContainer', () => {
     expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument();
   });
 
+  it('says which rating of a reply is chosen', () => {
+    chatMessages.current = [
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'one' }] },
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'first' }],
+        feedback: 'helpful',
+      },
+    ];
+    renderChat();
+    expect(screen.getByRole('button', { name: 'Helpful' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'Not helpful' })).toHaveAttribute(
+      'aria-pressed',
+      'false'
+    );
+  });
+
   it('has a polite live region for reply status', () => {
     renderChat();
     expect(screen.getByRole('status')).toHaveAttribute('aria-live', 'polite');
