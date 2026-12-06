@@ -14,7 +14,6 @@ import {
   Pencil,
   RefreshCw,
   Square,
-  StopCircle,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
@@ -820,7 +819,7 @@ const ChatContainer = ({
                           {message.role === 'assistant' &&
                             isLastMessage &&
                             wasInterrupted &&
-                            !message.endedAs && <InterruptedIndicator />}
+                            !message.endedAs && <UnansweredTurnRow stopped />}
                         </Fragment>
                       );
                     })}
@@ -1362,14 +1361,6 @@ const GeneratingIndicator = ({ status }: { status?: string | null }) => (
       <Loader2 className="h-4 w-4 animate-spin" />
       <span className="text-sm">{status || 'Generating response...'}</span>
     </div>
-  </div>
-);
-
-// Indicator shown when response generation was manually stopped
-const InterruptedIndicator = () => (
-  <div className="flex items-center gap-1.5 mt-2 text-muted-foreground">
-    <StopCircle className="h-3.5 w-3.5" />
-    <span className="text-[13px]">Response stopped</span>
   </div>
 );
 

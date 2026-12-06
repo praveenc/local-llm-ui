@@ -1,11 +1,10 @@
 import { Check, Copy, X } from 'lucide-react';
-import { toast } from 'sonner';
-
-import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
+
+import { useCopyStatus } from './useCopyStatus';
 
 interface CopyToClipboardProps {
   text: string;
@@ -23,22 +22,7 @@ export function CopyToClipboard({
   size = 'icon',
   showText = false,
 }: CopyToClipboardProps) {
-  const [status, setStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus('copied');
-      // sonner is announced by the global Toaster live region
-      toast.success('Copied');
-      setTimeout(() => setStatus('idle'), 2000);
-    } catch (err) {
-      console.error('Failed to copy text:', err);
-      setStatus('failed');
-      toast.error('Copy failed');
-      setTimeout(() => setStatus('idle'), 2000);
-    }
-  };
+  const { status, copy } = useCopyStatus();
 
   const label =
     status === 'copied' ? 'Copied' : status === 'failed' ? 'Copy failed' : 'Copy to clipboard';
@@ -51,7 +35,7 @@ export function CopyToClipboard({
         <Button
           variant={variant}
           size={size}
-          onClick={handleCopy}
+          onClick={() => copy(text)}
           className={cn(className)}
           aria-label={label}
         >
