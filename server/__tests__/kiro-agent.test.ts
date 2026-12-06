@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { optionIdForKind } from '../acp/permissions.ts';
 import type { SessionUpdate } from '../acp/types.ts';
 import { createKiroProxy } from '../kiro-proxy.ts';
 import {
@@ -32,7 +33,6 @@ import {
   KiroSessionError,
   KiroSignedOutError,
   getKiroAgent,
-  optionIdForKind,
   shutdownKiroAgent,
 } from '../kiro/agent.ts';
 import type { KiroAgentOptions, PermissionEnd, PermissionQuestion } from '../kiro/agent.ts';

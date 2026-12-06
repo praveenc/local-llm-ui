@@ -22,6 +22,7 @@ import {
 } from '../../src/utils/kiroPermissions.ts';
 import type { PermissionAnswered, PermissionRegistry } from '../acp/permission-registry.ts';
 import { readBodyWithLimit, sendJson } from '../security.ts';
+import { KIRO_TOOL_ID_PREFIX } from './reply-meta.ts';
 
 const QUESTION_ENDED = 'This question has ended';
 const OPTION_NOT_OFFERED = 'Kiro did not offer this option';
@@ -29,8 +30,6 @@ const OPTION_NOT_OFFERED = 'Kiro did not offer this option';
 const LOG_KINDS = new Set(['allow_once', 'allow_always', 'reject_once', 'reject_always']);
 /** A tool name for the log: letters, digits, `_` and `-`, at most 64 characters */
 const LOG_TOOL_NAME = /^[A-Za-z0-9_-]{1,64}$/;
-/** The tool part of Kiro's tool call id, with the same characters and length */
-const LOG_TOOL = /^([A-Za-z0-9_-]{1,64}?)_tool(?:u|use)_/;
 
 /** Kiro's tool id of the question (`_meta.kiro.toolId`), only if it passes the strict pattern */
 function kiroToolId(meta: PermissionAnswered['meta']): string | undefined {
@@ -43,7 +42,7 @@ function kiroToolId(meta: PermissionAnswered['meta']): string | undefined {
 /** The log line of one accepted answer: the option kind and the tool name, nothing more */
 export function kiroPermissionAnswerLine({ toolCallId, kind, meta }: PermissionAnswered): string {
   const safeKind = LOG_KINDS.has(kind) ? kind : 'other';
-  const tool = kiroToolId(meta) ?? LOG_TOOL.exec(toolCallId)?.[1] ?? 'tool';
+  const tool = kiroToolId(meta) ?? KIRO_TOOL_ID_PREFIX.exec(toolCallId)?.[1] ?? 'tool';
   return `[kiro] permission answer: answered (${safeKind}, ${tool})`;
 }
 

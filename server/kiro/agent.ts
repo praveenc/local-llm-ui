@@ -15,7 +15,6 @@ import { createKiroHarness } from './harness.ts';
 import type { KiroHarnessOptions, KiroSessionInfo } from './harness.ts';
 
 export { AcpError } from '../acp/client.ts';
-export { optionIdForKind } from '../acp/permissions.ts';
 export type { PermissionEnd, PermissionQuestion } from '../acp/permissions.ts';
 export {
   KiroBusyError,

@@ -8,8 +8,11 @@ import type { SessionUpdate, ToolCallUpdate } from '../acp/types.ts';
 
 /** An MCP tool's title is `@server/tool` */
 const MCP_TITLE = /^@\S/;
-/** The tool id at the start of Kiro's toolCallId: `run_command_toolu_bdrk_01…` */
-const TOOL_ID = /^([a-z][a-z0-9_]*?)_tool(?:u|use)_/;
+/**
+ * The tool id at the start of Kiro's toolCallId (`run_command_toolu_bdrk_01…`): letters, digits,
+ * `_` and `-`, at most 64 characters. The work row and the permission log both use it.
+ */
+export const KIRO_TOOL_ID_PREFIX = /^([A-Za-z0-9_-]{1,64}?)_tool(?:u|use)_/;
 /** A display_error notice is cut to this size */
 const MAX_DISPLAY_ERROR = 300;
 
@@ -33,7 +36,8 @@ export function isPromptEcho(title: string, prompt: string): boolean {
 /** The name that the work row shows for a Kiro tool call */
 export function kiroToolName(update: Pick<ToolCallUpdate, 'toolCallId' | 'title' | 'kind'>) {
   if (typeof update.title === 'string' && MCP_TITLE.test(update.title)) return update.title;
-  const id = typeof update.toolCallId === 'string' ? TOOL_ID.exec(update.toolCallId)?.[1] : '';
+  const id =
+    typeof update.toolCallId === 'string' ? KIRO_TOOL_ID_PREFIX.exec(update.toolCallId)?.[1] : '';
   if (id) return id;
   if (typeof update.kind === 'string' && update.kind) return update.kind;
   return 'tool';
