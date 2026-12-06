@@ -132,17 +132,24 @@ export function validateUrlSecurity(urlString: string): void {
     hostname === 'localhost' ||
     hostname === '[::1]' ||
     hostname === '::1' ||
-    hostname === '127.0.0.1'
+    hostname === '[::]'
   ) {
     throw new Error(
       `[MCP Security] Localhost URLs are not allowed for remote MCP servers: '${hostname}'`
     );
   }
 
-  // Block private IP ranges (RFC 1918 + link-local)
+  // Block private IP ranges (RFC 1918 + link-local). The URL parser has made `0`, `2130706433`,
+  // and the like into dotted form already
   const ipMatch = hostname.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
   if (ipMatch) {
     const [, a, b] = ipMatch.map(Number);
+    if (a === 0 || a === 127) {
+      // 0.0.0.0/8 reaches this host too
+      throw new Error(
+        `[MCP Security] Localhost URLs are not allowed for remote MCP servers: '${hostname}'`
+      );
+    }
     if (
       a === 10 || // 10.0.0.0/8
       (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
@@ -151,6 +158,10 @@ export function validateUrlSecurity(urlString: string): void {
     ) {
       throw new Error(`[MCP Security] Private IP addresses are blocked: '${hostname}'`);
     }
+  }
+  // IPv6: IPv4-mapped (::ffff:0:0/96), unique local (fc00::/7), link-local (fe80::/10)
+  if (/^\[(::ffff:|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(hostname)) {
+    throw new Error(`[MCP Security] Private IP addresses are blocked: '${hostname}'`);
   }
 }
 
