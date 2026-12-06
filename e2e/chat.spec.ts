@@ -18,3 +18,14 @@ test('a reply streams in and the chat is still there after a reload', async ({
   await conversations.getByRole('button', { name: 'Say hello', exact: true }).click();
   await expect(chat.getByText('Hello from the fake model.')).toBeVisible();
 });
+
+test('the inference sliders have names and move with the keyboard', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Inference settings' }).click();
+  const maxTokens = page.getByRole('slider', { name: 'Max Tokens' });
+  const start = Number(await maxTokens.getAttribute('aria-valuenow'));
+  await maxTokens.focus();
+  await page.keyboard.press('ArrowRight');
+  await expect(maxTokens).toHaveAttribute('aria-valuenow', String(start + 256));
+  await expect(page.getByRole('slider', { name: 'Max Tool Steps' })).toBeVisible();
+});

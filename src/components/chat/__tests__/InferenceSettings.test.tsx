@@ -29,4 +29,16 @@ describe('InferenceSettings', () => {
     expect(screen.getByText('Max Tool Steps')).toBeInTheDocument();
     expect(screen.getByTestId('max-tool-steps-value')).toHaveTextContent('12');
   });
+
+  it('names each slider after its label', () => {
+    renderOpen();
+    expect(screen.getByRole('slider', { name: 'Max Tokens' })).toHaveAttribute(
+      'aria-valuenow',
+      '4096'
+    );
+    expect(screen.getByRole('slider', { name: 'Max Tool Steps' })).toHaveAttribute(
+      'aria-valuenow',
+      '12'
+    );
+  });
 });

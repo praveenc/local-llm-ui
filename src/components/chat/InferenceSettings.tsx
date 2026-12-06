@@ -56,12 +56,15 @@ export function InferenceSettings({
           {/* Max Tokens Slider */}
           <div className="space-y-2">
             <div className="flex justify-between">
-              <Label className="text-xs text-muted-foreground">Max Tokens</Label>
+              <Label id="max-tokens-label" className="text-xs text-muted-foreground">
+                Max Tokens
+              </Label>
               <span className="text-xs tabular-nums text-muted-foreground">
                 {maxTokens.toLocaleString()}
               </span>
             </div>
             <Slider
+              aria-labelledby="max-tokens-label"
               value={[maxTokens]}
               onValueChange={([value]) => setMaxTokens(value)}
               min={256}
