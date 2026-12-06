@@ -106,6 +106,8 @@ Click the settings button in the chat input to set these values:
 - **Max Tokens:** the maximum length of the reply.
 - **Max Tool Steps:** the maximum number of model calls in one reply when tools are on. See [Max tool steps](tools.md#max-tool-steps).
 
+Each slider has the same name as its label, so a screen reader can say which value you change.
+
 > [!NOTE]
 > The app does not send `temperature` or `top_p` to any model. Each model uses its own default sampling settings. Newer models (for example, Claude Opus 4.7 and later) reject these settings with the error "`temperature` is deprecated for this model". To keep the behavior the same for all models, the app also does not send them to older models.
 

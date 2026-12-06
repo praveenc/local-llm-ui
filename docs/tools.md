@@ -87,7 +87,7 @@ To add a server:
    - **Arguments**: one argument in each field, with no quotes. For `npx -y @modelcontextprotocol/server-filesystem ~/notes`, type `-y`, then `@modelcontextprotocol/server-filesystem`, then the full path of the folder. The app does not use a shell, so it does not remove quotes, and it does not expand `~` or `$HOME`. The grey text in an empty field is only an example. Type a value in each field, or remove the field: the app does not start a server with an empty argument.
    - **Environment Variables**: one variable in each row. Type the full value, with no quotes and no `$VAR`. The value field is a password field, so the value does not show on screen.
 
-   A remote server needs a URL and, if necessary, headers. A field whose value starts and ends with a quote shows a warning, because the quotes go to the server as part of the value.
+   A remote server needs a URL and, if necessary, headers. The URL must use `http` or `https`. Another scheme shows **Only http and https URLs work**, and the server refuses the same URL. A field whose value starts and ends with a quote shows a warning, because the quotes go to the server as part of the value.
 
 ![The MCP Servers tab of Preferences with a local server and the form of a remote HTTP server.](../.github/images/preferences-mcp-servers.png)
 

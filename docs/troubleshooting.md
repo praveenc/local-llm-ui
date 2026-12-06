@@ -26,7 +26,7 @@ This guide tells you what to do when the app does not work as you expect.
 
 1. Make sure that the provider runs on the correct port.
 2. Make sure that a firewall does not block the port.
-3. For cloud providers, make sure that the API key is correct.
+3. For cloud providers, make sure that the API key is correct. Groq, Cerebras, and OpenRouter show the provider's own message in the model picker. They do not replace that message with "Cannot connect".
 
 ## An MCP server shows an error
 
