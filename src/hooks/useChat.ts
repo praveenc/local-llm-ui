@@ -273,7 +273,12 @@ export function useChat({
       // The caller of a resend or a fork knows if the view still shows the chat
       let onScreen = target ? target.onScreen : false;
       if (!currentConversationId) {
-        const newConversation = await createConversation();
+        // The composer ignores a failed submit: say it here
+        const newConversation = await createConversation().catch((err: unknown) => {
+          console.error('Failed to create the chat:', err);
+          toast.error('Could not create the chat. Try again.');
+        });
+        if (!newConversation) return;
         currentConversationId = newConversation.id;
         // Agent and option picks made before the chat existed go with its first message (K9)
         movePendingSessionOptions(NEW_CHAT_KEY, currentConversationId);
@@ -1153,6 +1158,15 @@ export function useChat({
         if (firstDeleted) {
           await deleteMessagesFromSequence(activeConversationId, firstDeleted.sequence);
         }
+      } catch (err) {
+        // The callers do not wait for the promise: show the failure in the chat (as forkAndSend)
+        console.error('Resend failed:', err);
+        replyStore.fail(
+          activeConversationId,
+          replyStore.get(activeConversationId)?.messages ?? shownMessages,
+          (err as Error).message || 'Failed to send message'
+        );
+        return;
       } finally {
         waitingForStoppedRun.current = false;
       }
