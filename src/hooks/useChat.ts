@@ -133,7 +133,7 @@ interface UseBedrockChatOptions {
   maxToolSteps: number;
   thinkingEffort: ThinkingEffort;
   enableWebSearch?: boolean;
-  /** Offer the model the `ask_user` tool (not Kiro, not Mantle) */
+  /** The provider can use the `ask_user` tool (not Kiro, not Mantle); the preference turns it on */
   enableAskUser?: boolean;
   onConversationChange?: (id: string | null) => void;
 }
@@ -511,7 +511,7 @@ export function useChat({
           };
 
           const prefs = loadPreferences();
-          if (useTools && enableAskUser) {
+          if (useTools && enableAskUser && prefs.askUserEnabled) {
             requestBody.enableAskUser = true;
             requestBody.askUserTimeoutMinutes = prefs.askUserTimeoutMinutes;
           }

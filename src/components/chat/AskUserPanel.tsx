@@ -6,7 +6,7 @@
  * go to the previous or next question, and Enter goes to the next question or sends the answers.
  * The panel stays off after the send, until the tool result ends the question.
  */
-import { Check } from 'lucide-react';
+import { ArrowRight, Check, ChevronLeft, MessageCircleQuestion } from 'lucide-react';
 
 import { useEffect, useRef, useState } from 'react';
 
@@ -48,18 +48,61 @@ async function sendAnswer(requestId: string, answers: AskUserAnswer[]): Promise<
   throw new Error(typeof error === 'string' ? error : `HTTP ${response.status}`);
 }
 
+/**
+ * One choice. A checked row gets a tinted fill and a border in the primary color. The focus gets
+ * a ring, so "where I am" and "what I picked" look different. A check box is `sr-only` inside its
+ * label, so the label shows the focus of the box.
+ */
 const rowClass =
-  'flex w-full items-start gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=checked]:bg-muted has-[:checked]:bg-muted pointer-coarse:min-h-11';
+  'flex w-full items-start gap-3 rounded-lg border border-transparent px-2.5 py-2 text-left text-sm transition-colors hover:bg-muted/60 outline-none focus-visible:ring-2 focus-visible:ring-ring has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring data-[state=checked]:border-primary/40 data-[state=checked]:bg-primary/12 has-[:checked]:border-primary/40 has-[:checked]:bg-primary/12 pointer-coarse:min-h-11';
 
-/** The number and the words of one choice */
-function RowText({ n, label, description }: { n: number; label: string; description?: string }) {
+/** The key to press, as a small key cap */
+const Key = ({ children }: { children: React.ReactNode }) => (
+  <kbd className="rounded border border-b-2 bg-muted px-1 font-sans text-[10px] leading-4 text-foreground">
+    {children}
+  </kbd>
+);
+
+/**
+ * The badge and the words of one choice. The badge shows the number key; a checked choice shows a
+ * check in a filled badge (round for one choice, square for several).
+ */
+function RowText({
+  n,
+  label,
+  description,
+  checked,
+  multi,
+}: {
+  n: number;
+  label: string;
+  description?: string;
+  checked: boolean;
+  multi: boolean;
+}) {
   return (
     <>
-      <span aria-hidden className="w-4 shrink-0 tabular-nums text-muted-foreground">
-        {n}.
+      <span
+        aria-hidden
+        className={cn(
+          'mt-px grid size-5 shrink-0 place-items-center border text-[11px] tabular-nums transition-colors',
+          multi ? 'rounded-md' : 'rounded-full',
+          checked
+            ? 'border-primary bg-primary text-primary-foreground'
+            : 'border-border bg-background text-muted-foreground'
+        )}
+      >
+        {checked ? (
+          <Check
+            className="size-3.5 motion-safe:animate-in motion-safe:zoom-in-50"
+            strokeWidth={3}
+          />
+        ) : (
+          n
+        )}
       </span>
       <span className="min-w-0">
-        <span className="text-foreground">{label}</span>
+        <span className={cn('text-foreground', checked && 'font-medium')}>{label}</span>
         {description && <span className="block text-muted-foreground">{description}</span>}
       </span>
     </>
@@ -170,13 +213,13 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
             type="checkbox"
             checked={choice.otherOn}
             onChange={() => pick(OTHER)}
-            className="mt-0.5 size-4 shrink-0 accent-primary"
+            className="sr-only"
           />
-          <RowText n={otherNumber} label="Other" />
+          <RowText n={otherNumber} label="Other" checked={choice.otherOn} multi />
         </label>
       ) : (
         <RadioGroupPrimitive.Item value={OTHER} className={cn(rowClass, 'w-auto shrink-0')}>
-          <RowText n={otherNumber} label="Other" />
+          <RowText n={otherNumber} label="Other" checked={choice.otherOn} multi={false} />
         </RadioGroupPrimitive.Item>
       )}
       <Input
@@ -193,7 +236,7 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
             other: e.target.value,
           })
         }
-        className="h-8 text-sm"
+        className="h-9 rounded-lg text-sm"
       />
     </div>
   );
@@ -201,50 +244,70 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
   return (
     <section
       aria-label="Questions from the model"
-      className="mx-auto mb-2 w-full max-w-3xl rounded-xl border bg-card p-3 text-card-foreground shadow-sm"
+      className="mx-auto mb-2 w-full max-w-3xl rounded-2xl border bg-card p-3 text-card-foreground shadow-lg shadow-foreground/5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
       onKeyDown={onKeyDown}
     >
-      {questions.length > 1 && (
-        <nav aria-label="Questions" className="mb-2 flex flex-wrap gap-1">
-          {questions.map((q, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-current={i === step ? 'step' : undefined}
-              // The name starts with the visible header (WCAG label in name)
-              aria-label={isDone(i) ? `${q.header}, answered` : undefined}
-              onClick={() => go(i)}
-              className={cn(
-                'flex items-center gap-1 rounded-md px-2 py-0.5 text-xs text-muted-foreground hover:bg-muted/60 focus-visible:outline-2 focus-visible:outline-ring pointer-coarse:min-h-11',
-                i === step && 'bg-muted font-medium text-foreground'
-              )}
-            >
-              {isDone(i) && <Check className="size-3" aria-hidden />}
-              {q.header}
-            </button>
-          ))}
-        </nav>
-      )}
+      <div className="mb-3 flex items-center gap-2">
+        <span
+          aria-hidden
+          className="grid size-6 shrink-0 place-items-center rounded-full bg-primary/12 text-primary"
+        >
+          <MessageCircleQuestion className="size-3.5" />
+        </span>
+        {questions.length > 1 ? (
+          <nav aria-label="Questions" className="flex flex-wrap gap-1">
+            {questions.map((q, i) => (
+              <button
+                key={i}
+                type="button"
+                aria-current={i === step ? 'step' : undefined}
+                // The name starts with the visible header (WCAG label in name)
+                aria-label={isDone(i) ? `${q.header}, answered` : undefined}
+                onClick={() => go(i)}
+                className={cn(
+                  'flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs transition-colors outline-none focus-visible:ring-2 focus-visible:ring-ring pointer-coarse:min-h-11',
+                  i === step
+                    ? 'border-primary/40 bg-primary/12 font-medium text-foreground'
+                    : 'border-transparent text-muted-foreground hover:bg-muted/60 hover:text-foreground'
+                )}
+              >
+                {isDone(i) && <Check className="size-3 text-primary" strokeWidth={3} aria-hidden />}
+                {q.header}
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <span className="text-xs font-medium text-muted-foreground">{question.header}</span>
+        )}
+        {questions.length > 1 && (
+          <span className="ml-auto text-xs tabular-nums text-muted-foreground">
+            {step + 1} of {questions.length}
+          </span>
+        )}
+      </div>
       <fieldset disabled={state !== 'idle'} className="space-y-2">
-        <legend className="mb-2 text-sm font-medium text-foreground">
-          {questions.length === 1 && (
-            <span className="mr-1 text-muted-foreground">{question.header} ·</span>
-          )}
+        <legend className="mb-2 px-0.5 text-sm font-medium text-foreground">
           {question.question}
           {multi && <span className="font-normal text-muted-foreground"> (pick one or more)</span>}
         </legend>
         <div ref={listRef}>
           {multi ? (
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {question.options.map((option, i) => (
                 <label key={option.label} className={rowClass}>
                   <input
                     type="checkbox"
                     checked={choice.selected.includes(option.label)}
                     onChange={() => pick(option.label)}
-                    className="mt-0.5 size-4 shrink-0 accent-primary"
+                    className="sr-only"
                   />
-                  <RowText n={i + 1} label={option.label} description={option.description} />
+                  <RowText
+                    n={i + 1}
+                    label={option.label}
+                    description={option.description}
+                    checked={choice.selected.includes(option.label)}
+                    multi
+                  />
                 </label>
               ))}
               {otherRow}
@@ -255,7 +318,7 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
               orientation="vertical"
               value={choice.otherOn ? OTHER : (choice.selected[0] ?? '')}
               onValueChange={pick}
-              className="space-y-0.5"
+              className="space-y-1"
             >
               {question.options.map((option, i) => (
                 <RadioGroupPrimitive.Item
@@ -263,25 +326,49 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
                   value={option.label}
                   className={rowClass}
                 >
-                  <RowText n={i + 1} label={option.label} description={option.description} />
+                  <RowText
+                    n={i + 1}
+                    label={option.label}
+                    description={option.description}
+                    checked={!choice.otherOn && choice.selected[0] === option.label}
+                    multi={false}
+                  />
                 </RadioGroupPrimitive.Item>
               ))}
               {otherRow}
             </RadioGroupPrimitive.Root>
           )}
         </div>
-        <div className="flex items-center gap-2 pt-1">
-          <p className="mr-auto hidden text-xs text-muted-foreground sm:block">
-            ↑↓ choose · Enter {last ? 'send' : 'next'}
-            {questions.length > 1 && ' · ←→ questions'}
+        <div className="flex items-center gap-2 border-t pt-3">
+          <p className="mr-auto hidden items-center gap-1 text-xs text-muted-foreground sm:flex">
+            <Key>↑</Key>
+            <Key>↓</Key> choose <span aria-hidden>·</span> <Key>Enter</Key> {last ? 'send' : 'next'}
+            {questions.length > 1 && (
+              <>
+                {' '}
+                <span aria-hidden>·</span> <Key>←</Key>
+                <Key>→</Key> questions
+              </>
+            )}
           </p>
           {step > 0 && (
-            <Button type="button" variant="ghost" size="sm" onClick={() => go(step - 1)}>
-              Back
+            <Button
+              type="button"
+              variant="ghost"
+              aria-label="Back"
+              onClick={() => go(step - 1)}
+              className="size-11 rounded-full p-0 text-muted-foreground md:size-8"
+            >
+              <ChevronLeft aria-hidden />
             </Button>
           )}
-          <Button type="button" size="sm" onClick={() => void next()}>
+          <Button
+            type="button"
+            onClick={() => void next()}
+            className="h-11 gap-1.5 rounded-full pr-3 pl-4 md:h-8"
+          >
             {last ? 'Submit' : 'Next'}
+            {last ? <Check aria-hidden strokeWidth={3} /> : <ArrowRight aria-hidden />}
           </Button>
         </div>
       </fieldset>

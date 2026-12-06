@@ -12,6 +12,7 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 import { useKiroSignIn } from '../../hooks/useKiroSignIn';
@@ -53,7 +54,7 @@ interface PreferencesDialogProps {
   initialTab?: PreferencesTab;
 }
 
-export type PreferencesTab = 'providers' | 'web-search' | 'mcp' | 'display';
+export type PreferencesTab = 'providers' | 'chat' | 'web-search' | 'mcp' | 'display';
 
 /**
  * Settings that change while you type (API keys, avatar initials, MCP server fields). They
@@ -352,11 +353,14 @@ export function PreferencesDialog({
         >
           {/*
            * Two columns below `sm`, so "Web Search" and "MCP Servers" fit at 390 px (#148);
-           * four columns from `sm` up. Each tab is 44 px high on a touch screen.
+           * five columns from `sm` up. Each tab is 44 px high on a touch screen.
            */}
-          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-4 sm:gap-0 sm:pointer-fine:h-9">
+          <TabsList className="grid h-auto w-full grid-cols-2 gap-1 sm:grid-cols-5 sm:gap-0 sm:pointer-fine:h-9">
             <TabsTrigger value="providers" className={tabTrigger}>
               Providers
+            </TabsTrigger>
+            <TabsTrigger value="chat" className={tabTrigger}>
+              Chat
             </TabsTrigger>
             <TabsTrigger value="web-search" className={tabTrigger}>
               Web Search
@@ -389,6 +393,51 @@ export function PreferencesDialog({
                   onFolderSaved: () => setStatus('saved'),
                 }}
               />
+            </TabsContent>
+
+            <TabsContent value="chat" className="mt-0 space-y-6">
+              <div className="flex items-start gap-3 rounded-lg border px-3 py-3">
+                <Label
+                  htmlFor="ask-user-enabled"
+                  className="flex flex-1 flex-col items-start gap-1 leading-snug"
+                >
+                  Let the model ask questions
+                  <span className="text-xs font-normal text-muted-foreground">
+                    The model can stop in the middle of a reply and ask you multiple-choice
+                    questions. Only for models that use tools. Not for Bedrock Mantle or Kiro.
+                  </span>
+                </Label>
+                <Switch
+                  id="ask-user-enabled"
+                  checked={preferences.askUserEnabled ?? false}
+                  onCheckedChange={(checked) => updatePreference('askUserEnabled', checked)}
+                />
+              </div>
+
+              <div className="space-y-2">
+                <p id="ask-user-timeout-label" className="text-sm font-medium leading-none">
+                  Time to answer a question
+                </p>
+                <RadioGroup
+                  aria-labelledby="ask-user-timeout-label"
+                  value={String(preferences.askUserTimeoutMinutes)}
+                  onValueChange={(v) => updatePreference('askUserTimeoutMinutes', Number(v))}
+                  className="flex flex-wrap gap-4"
+                >
+                  {ASK_USER_TIMEOUT_MINUTES.map((minutes) => (
+                    <div key={minutes} className="flex items-center space-x-2">
+                      <RadioGroupItem value={String(minutes)} id={`ask-user-${minutes}`} />
+                      <Label htmlFor={`ask-user-${minutes}`} className="font-normal">
+                        {minutes} min
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+                <p className="text-xs text-muted-foreground">
+                  When the model asks you questions and you do not answer in this time, the model
+                  continues without your answer.
+                </p>
+              </div>
             </TabsContent>
 
             <TabsContent value="web-search" className="mt-0">
@@ -470,31 +519,6 @@ export function PreferencesDialog({
                 </RadioGroup>
                 <p className="text-xs text-muted-foreground">
                   Compact uses less space between messages and in the sidebar.
-                </p>
-              </div>
-
-              <div className="space-y-2">
-                <p id="ask-user-timeout-label" className="text-sm font-medium leading-none">
-                  Time to answer a question
-                </p>
-                <RadioGroup
-                  aria-labelledby="ask-user-timeout-label"
-                  value={String(preferences.askUserTimeoutMinutes)}
-                  onValueChange={(v) => updatePreference('askUserTimeoutMinutes', Number(v))}
-                  className="flex flex-wrap gap-4"
-                >
-                  {ASK_USER_TIMEOUT_MINUTES.map((minutes) => (
-                    <div key={minutes} className="flex items-center space-x-2">
-                      <RadioGroupItem value={String(minutes)} id={`ask-user-${minutes}`} />
-                      <Label htmlFor={`ask-user-${minutes}`} className="font-normal">
-                        {minutes} min
-                      </Label>
-                    </div>
-                  ))}
-                </RadioGroup>
-                <p className="text-xs text-muted-foreground">
-                  When the model asks you questions and you do not answer in this time, the model
-                  continues without your answer.
                 </p>
               </div>
 

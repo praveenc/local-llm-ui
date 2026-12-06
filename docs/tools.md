@@ -52,19 +52,19 @@ The model decides how many searches it makes. For a wide question, it often spli
 
 ## Questions from the model
 
-The question button in the chat input (**Let the model ask questions**) lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The button is off when you open the app, because many local models reject a request with tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
+The setting **Preferences → Chat → Let the model ask questions** lets the model stop in the middle of a reply and ask you questions. The model can ask at any time in the reply, for example after a web search. The setting is off by default. When it is on, it applies to all chats with a model that uses tools. It works with all providers except Bedrock Mantle and Kiro. Kiro asks its own questions about tools (see [Kiro](kiro.md)).
 
 The model asks 1 to 4 questions at a time. The questions show in a panel above the chat input, one question at a time, with a tab for each question. Each question has 2 to 4 numbered choices and **Other**:
 
-- One choice: pick it. For some questions you can pick more than one choice.
+- One choice: pick it. The choice gets a check and a colored row. For some questions you can pick more than one choice.
 - **Other**: type your own answer. When you type, the app selects **Other**.
-- Click **Next** to go to the next question, and **Submit** on the last question. Click a tab or **Back** to change an answer.
+- Click **Next** to go to the next question, and **Submit** on the last question. Click a tab or **Back** (the arrow at the left of **Next**) to change an answer.
 
 You can use only the keyboard. The focus starts on the first choice. Use ↑ and ↓ to move between the choices, 1 to 5 to pick a choice, Space to check a box, ← and → to go to the previous or next question, and Enter for **Next** or **Submit**.
 
 The model gets your answers and goes on with the same reply. The reply shows one line for the questions in its work row, for example "Questions · Budget: Medium · Style: Solo". Open the line to see each question with its answer. The line stays with the reply, also when you open the chat again later.
 
-If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Display → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
+If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Chat → Time to answer a question** (2 to 30 minutes, default 10). **Stop** also ends the questions.
 
 Each set of questions counts as one tool step (see [Max tool steps](#max-tool-steps)).
 

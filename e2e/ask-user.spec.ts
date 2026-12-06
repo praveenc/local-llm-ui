@@ -77,9 +77,15 @@ test('the model asks a question, the user answers, and the reply goes on', async
   });
 
   await page.goto('/');
-  const toggle = page.getByRole('button', { name: 'Let the model ask questions' });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  // The setting is in Preferences → Chat, off by default
+  await page.getByRole('button', { name: 'Preferences' }).click();
+  const preferences = page.getByRole('dialog', { name: 'Preferences' });
+  await preferences.getByRole('tab', { name: 'Chat' }).click();
+  const setting = preferences.getByRole('switch', { name: /Let the model ask questions/ });
+  await expect(setting).not.toBeChecked();
+  await setting.click();
+  await expect(setting).toBeChecked();
+  await preferences.getByRole('button', { name: 'Done' }).click();
   await sendMessage(page, 'Compare the plans');
 
   // The panel above the chat input asks one question at a time
