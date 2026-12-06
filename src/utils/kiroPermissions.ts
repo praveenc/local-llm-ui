@@ -146,8 +146,8 @@ export function parseKiroPermissionQuestion(value: unknown): KiroPermissionQuest
     ...(value.review === true && { review: true }),
     ...(command && { command }),
     ...(command &&
-      typeof value.command === 'string' &&
-      value.command.length > MAX_TEXT && {
+      (value.commandCut === true ||
+        (typeof value.command === 'string' && value.command.length > MAX_TEXT)) && {
         commandCut: true,
       }),
     ...(resource && { resource }),
