@@ -28,7 +28,6 @@ interface ProviderModelResponse {
     id: string;
     /** Display name, when the provider gives one (Anthropic) */
     name?: string;
-    ownedBy?: string;
   }>;
 }
 
@@ -61,7 +60,6 @@ export class AISDKService {
       modelId: model.id,
       modelName: model.name?.trim() ? model.name : model.id,
       provider: this.provider,
-      ownedBy: model.ownedBy,
     }));
   }
 

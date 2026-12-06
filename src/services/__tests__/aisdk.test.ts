@@ -186,7 +186,6 @@ describe('AISDKService.getModels', () => {
           modelId: 'llama-3.3-70b-versatile',
           modelName: 'llama-3.3-70b-versatile',
           provider: 'groq',
-          ownedBy: 'Meta',
         },
       ]);
     });

@@ -155,12 +155,7 @@ describe('useChat: a stopped or failed reply (#134)', () => {
     expect(rows[3].usage).toBeUndefined();
     // The shown reply has the stored id and the mark at once
     expect(result.current.messages.at(-1)).toMatchObject({ id: rows[3].id, endedAs: 'stopped' });
-    // No tokens are added to the chat's totals
-    expect(await db.conversations.get(a)).toMatchObject({
-      messageCount: 4,
-      totalInputTokens: 0,
-      totalOutputTokens: 0,
-    });
+    expect(await db.conversations.get(a)).toMatchObject({ messageCount: 4 });
 
     rerender({ conversationId: b });
     await waitFor(() => expect(result.current.messages.map(getTextContent)).toEqual(['other']));

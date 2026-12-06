@@ -26,13 +26,8 @@ const generateId = (): string => {
 /** The totals of a conversation, built from its messages (as `addMessage` adds them up) */
 const totalsOf = (
   messages: Message[]
-): Pick<
-  Conversation,
-  'messageCount' | 'totalInputTokens' | 'totalOutputTokens' | 'providers' | 'models'
-> => ({
+): Pick<Conversation, 'messageCount' | 'providers' | 'models'> => ({
   messageCount: messages.length,
-  totalInputTokens: messages.reduce((n, m) => n + (m.usage?.inputTokens || 0), 0),
-  totalOutputTokens: messages.reduce((n, m) => n + (m.usage?.outputTokens || 0), 0),
   providers: [...new Set(messages.map((m) => m.provider))],
   models: [...new Set(messages.map((m) => m.modelId))],
 });
@@ -90,12 +85,6 @@ async function addToTotals(input: CreateMessageInput): Promise<void> {
     updates.models = [...conversation.models, input.modelId];
   }
 
-  // Aggregate token usage
-  if (input.usage) {
-    updates.totalInputTokens = conversation.totalInputTokens + (input.usage.inputTokens || 0);
-    updates.totalOutputTokens = conversation.totalOutputTokens + (input.usage.outputTokens || 0);
-  }
-
   await db.conversations.update(input.conversationId, updates);
 }
 
@@ -150,8 +139,6 @@ export const conversationService = {
       updatedAt: now,
       status: 'active',
       messageCount: 0,
-      totalInputTokens: 0,
-      totalOutputTokens: 0,
       providers: [],
       models: [],
     };

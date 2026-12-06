@@ -106,8 +106,9 @@ export interface Conversation {
   updatedAt: Date;
   status: ConversationStatus;
   messageCount: number;
-  totalInputTokens: number;
-  totalOutputTokens: number;
+  /** Old rows only: no view reads the token totals, so the app no longer writes them */
+  totalInputTokens?: number;
+  totalOutputTokens?: number;
   providers: Provider[];
   models: string[];
   /**

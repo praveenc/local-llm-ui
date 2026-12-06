@@ -4,12 +4,6 @@ import type { ModelInfo } from './types';
 const LMSTUDIO_BASE_URL = '/api/lmstudio/v1';
 const LMSTUDIO_SDK_URL = '/api/lmstudio-sdk';
 
-export interface LMStudioModelInfo extends ModelInfo {
-  maxContextLength?: number;
-  architecture?: string;
-  paramsString?: string;
-}
-
 export class LMStudioService {
   private baseUrl: string;
   private sdkUrl: string;
@@ -19,7 +13,7 @@ export class LMStudioService {
     this.sdkUrl = sdkUrl;
   }
 
-  async getModels(): Promise<LMStudioModelInfo[]> {
+  async getModels(): Promise<ModelInfo[]> {
     try {
       // The server's REST list first (all downloaded models)
       const sdkResponse = await fetch(`${this.sdkUrl}/models`);
@@ -29,20 +23,10 @@ export class LMStudioService {
 
         if (data.models && data.models.length > 0) {
           return data.models.map(
-            (model: {
-              modelId: string;
-              modelName: string;
-              maxContextLength?: number;
-              architecture?: string;
-              paramsString?: string;
-              vision?: boolean;
-            }) => ({
+            (model: { modelId: string; modelName: string; vision?: boolean }) => ({
               modelId: model.modelId,
               modelName: model.modelName,
               provider: 'lmstudio' as const,
-              maxContextLength: model.maxContextLength,
-              architecture: model.architecture,
-              paramsString: model.paramsString,
               // LM Studio says whether the model reads images (D-A c)
               vision: model.vision === true,
             })
@@ -79,7 +63,7 @@ export class LMStudioService {
     }
   }
 
-  private async getLoadedModels(): Promise<LMStudioModelInfo[]> {
+  private async getLoadedModels(): Promise<ModelInfo[]> {
     const response = await fetch(`${this.baseUrl}/models`);
 
     if (!response.ok) {
