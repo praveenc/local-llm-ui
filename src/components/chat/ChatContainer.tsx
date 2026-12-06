@@ -169,8 +169,15 @@ function findModelSwitches(messages: UIMessage[]): Map<number, string> {
   return switches;
 }
 
+// One array for each parts array, so the memoized WorkRow skips a render on each keystroke
+const toolCallsCache = new WeakMap<object, ToolCallPart[]>();
 const getToolCalls = (message: { parts: Array<{ type: string }> }): ToolCallPart[] => {
-  return message.parts.filter((p): p is ToolCallPart => p.type === 'tool-call');
+  let calls = toolCallsCache.get(message.parts);
+  if (!calls) {
+    calls = message.parts.filter((p): p is ToolCallPart => p.type === 'tool-call');
+    toolCallsCache.set(message.parts, calls);
+  }
+  return calls;
 };
 
 /** Shown when files are added to a Kiro chat */
@@ -547,11 +554,17 @@ const ChatContainer = ({
       setFileError(null);
     }
   }, []);
-  const handleFileError = (err: { code: string; message: string }) => {
+  // Stable callbacks: PromptInput adds its drop listeners again when they change
+  const handleFileError = useCallback((err: { code: string; message: string }) => {
     setFileError(err.message);
     clearTimeout(fileErrorTimerRef.current);
     fileErrorTimerRef.current = setTimeout(() => setFileError(null), 5000);
-  };
+  }, []);
+  const checkFiles = useCallback(
+    (incoming: File[], current: Array<{ filename?: string; mediaType?: string; size?: number }>) =>
+      checkComposerFiles(selectedModel, incoming, current),
+    [selectedModel]
+  );
 
   const handleCopy = async (content: string) => {
     try {
@@ -907,9 +920,7 @@ const ChatContainer = ({
                 // another type is refused with the reason in words (D-B)
                 accept={acceptList(accepts) || undefined}
                 multiple
-                checkFiles={(incoming, current) =>
-                  checkComposerFiles(selectedModel, incoming, current)
-                }
+                checkFiles={checkFiles}
                 className="@container w-full max-w-3xl mx-auto"
                 inputGroupClassName={composerCard}
               >

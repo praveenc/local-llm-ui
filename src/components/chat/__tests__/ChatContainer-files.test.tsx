@@ -76,6 +76,14 @@ afterEach(() => {
 });
 
 describe('ChatContainer files', () => {
+  it('keeps its drop listeners while the user types', async () => {
+    const user = userEvent.setup();
+    render(chatElement(groq, client));
+    const added = vi.spyOn(document, 'addEventListener');
+    await user.type(screen.getByRole('textbox', { name: 'Message' }), 'abc');
+    expect(added.mock.calls.filter(([type]) => type === 'drop')).toEqual([]);
+  });
+
   it('has no Add photos or files for a Mantle model', async () => {
     const user = userEvent.setup();
     render(chatElement(mantle, client));
