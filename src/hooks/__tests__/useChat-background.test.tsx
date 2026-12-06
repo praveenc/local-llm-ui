@@ -15,11 +15,7 @@ const forkConversationMock = vi.hoisted(() => vi.fn());
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('../index', () => ({
-  useConversation: (id: string | null) => ({
-    conversation: undefined,
-    messages: id ? db.messages[id] : undefined,
-    isLoading: false,
-  }),
+  useConversation: (id: string | null) => ({ messages: id ? db.messages[id] : undefined }),
   useConversationMutations: () => ({
     createConversation: vi.fn(async () => ({ id: 'new-1' })),
     addMessage: addMessageMock,

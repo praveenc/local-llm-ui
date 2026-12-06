@@ -10,7 +10,7 @@ const addMessageMock = vi.hoisted(() =>
 
 // The hook loads a conversation and persists messages through these hooks.
 vi.mock('../index', () => ({
-  useConversation: () => ({ conversation: undefined, messages: undefined, isLoading: false }),
+  useConversation: () => ({ messages: undefined }),
   useConversationMutations: () => ({
     createConversation: vi.fn(async () => ({ id: 'conv-1' })),
     addMessage: addMessageMock,
