@@ -28,6 +28,7 @@ vi.mock('../mcp-manager.ts', async (importOriginal) => ({
 
 const { handleBedrockAISDKRequest } = await import('../bedrock-aisdk-proxy');
 const harness = await import('./fixtures/chat-proxy-harness');
+const { FINAL_STEP_PROMPT } = await import('../tool-loop');
 
 /** Send one request to the proxy. Returns the status and the body text. */
 async function post(path: string, body: unknown) {
@@ -101,6 +102,34 @@ describe('Bedrock AI SDK proxy errors', () => {
     });
     expect(status).toBe(200);
     expect(body).toContain('"content":"Hi"');
+  });
+
+  it('sends a leading system message as the system prompt, also on the last tool step', async () => {
+    const model = harness.toolThenTextModel();
+    mockModel.current = model;
+    mcpSpy.mockImplementationOnce(async () => ({
+      tools: harness.ECHO_TOOLS,
+      cleanup: async () => undefined,
+    }));
+    const { status, body } = await chat({
+      messages: [
+        { role: 'system', content: 'Answer in French.', files: [] },
+        { role: 'user', content: 'Hello', files: [] },
+      ],
+      maxToolSteps: 2,
+      mcpServers: [harness.MCP_SERVER],
+    });
+    expect(status).toBe(200);
+    expect(body).toContain('"content":"Done"');
+    expect(model.doStreamCalls).toHaveLength(2);
+    for (const call of model.doStreamCalls) {
+      expect(call.prompt[0]).toEqual({ role: 'system', content: 'Answer in French.' });
+      expect(call.prompt.filter((m) => m.role === 'system')).toHaveLength(1);
+    }
+    expect(model.doStreamCalls[1].prompt.at(-1)).toMatchObject({
+      role: 'user',
+      content: [{ type: 'text', text: FINAL_STEP_PROMPT }],
+    });
   });
 
   it('cleans up MCP and caps the JSON error when a step after the MCP start throws', async () => {
