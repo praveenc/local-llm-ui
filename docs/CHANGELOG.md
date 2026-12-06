@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.1] - 2026-12-06
+
+PR numbers link to GitHub.
+
+Version 1.9.1 fixes the bugs of an audit of the whole project. The dev server no longer stops after a bad request from any website. Remote MCP server URLs to local and private addresses get the SSRF error. Kiro, the chat, and the context meter get fixes that you can see.
+
+**Upgrade notes.**
+
+- Chats, saved prompts, and preferences do not change, and there is no database change.
+- A remote MCP server with a URL to `0.0.0.0`, a `127.x.x.x` address, or a private IPv6 address no longer starts. Use a public URL, or run the server as a local (stdio) server.
+- No new packages. `npm install` is not necessary.
+
 ### 2026-12
 
 #### Fixed
@@ -747,7 +759,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.9.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.9.1...HEAD
+[1.9.1]: https://github.com/praveenc/local-llm-ui/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/praveenc/local-llm-ui/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/praveenc/local-llm-ui/compare/v1.7.5...v1.8.0
 [1.7.5]: https://github.com/praveenc/local-llm-ui/compare/v1.7.4...v1.7.5
