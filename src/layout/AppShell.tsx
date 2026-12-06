@@ -339,15 +339,27 @@ function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }
       }
       onColorThemeChange={(colorTheme) => handleAppearanceChange({ colorTheme })}
       onVisualModeChange={(visualMode) => handleAppearanceChange({ visualMode })}
-      navigation={
+      navigation={(closeNavigation) => (
         <Sidebar
-          onNewChat={handleNewChat}
-          onInsertPrompt={(text) => insertPromptRef.current?.(text)}
-          onOpenPreferences={() => openPreferences()}
+          onNewChat={() => {
+            closeNavigation();
+            handleNewChat();
+          }}
+          onInsertPrompt={(text) => {
+            closeNavigation();
+            insertPromptRef.current?.(text);
+          }}
+          onOpenPreferences={() => {
+            closeNavigation();
+            openPreferences();
+          }}
           activeConversationId={activeConversationId}
-          onSelectConversation={handleSelectConversation}
+          onSelectConversation={(id) => {
+            closeNavigation();
+            handleSelectConversation(id);
+          }}
         />
-      }
+      )}
     >
       <div className="flex h-full flex-col">
         <ChatContainer

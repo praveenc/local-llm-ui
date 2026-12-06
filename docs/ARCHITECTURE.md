@@ -79,7 +79,7 @@ Code shared by the browser and the server lives in `src/utils/` (`thinkingEffort
 ## Component Structure
 
 - `src/layout/AppShell.tsx` - Main orchestrator, manages state. A model that the user picks cancels the pending default model and a default lookup that still runs (`handleSelectModel`, #187)
-- `src/layout/AppLayout.tsx` - Layout wrapper with sidebar
+- `src/layout/AppLayout.tsx` - Layout wrapper with sidebar. From 1024 px the sidebar is an aside; below, it is a sheet. Only one of them is mounted. `navigation` is a function that gets `closeNavigation`, so a pick in the sheet (a chat, New Conversation, Preferences, a saved prompt) closes the sheet
 - `src/components/chat/ChatContainer.tsx` - Chat UI container
 - `src/components/chat/UnansweredTurnRow.tsx` - The row under the last question when the chat is idle and the question has no reply (#238). It says "Response stopped" or "No reply" and shows **Retry**, which calls `retryLast`. `ChatContainer` shows **Retry** only when the error alert has none, the chat is not a Kiro chat (the chat record has a Kiro session or a Kiro user row, or a Kiro reply exists, or Kiro is selected), a model is selected, and the question is not in the editor
 - `src/components/chat/SessionAgentPicker.tsx`, `SessionOptionsMenu.tsx` - The **Agent** picker (ACP category `mode`) and the **Options** menu for a Kiro chat (K9). `SessionAgentList.tsx` is the agent list that the picker and the default agent row share
