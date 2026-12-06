@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.0] - 2026-12-06
+
+PR numbers link to GitHub.
+
+Version 1.9.0 adds **Instructions**: a system prompt that you write one time and that the model gets in every chat. The box is in **Preferences → Chat**. It starts with default instructions: ask clarifying questions before detailed answers, no preamble, and no em or en dashes.
+
+**Upgrade notes.**
+
+- The default instructions apply also to an existing install. Every chat except Kiro sends them as the system prompt. To change them, or to send none, edit or empty the box in **Preferences → Chat → Instructions**.
+- Chats, saved prompts, and other preferences do not change, and there is no database change.
+- No new packages. `npm install` is not necessary.
+
 ### 2026-12
 
 #### Added
@@ -717,7 +729,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.8.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.9.0...HEAD
+[1.9.0]: https://github.com/praveenc/local-llm-ui/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/praveenc/local-llm-ui/compare/v1.7.5...v1.8.0
 [1.7.5]: https://github.com/praveenc/local-llm-ui/compare/v1.7.4...v1.7.5
 [1.7.4]: https://github.com/praveenc/local-llm-ui/compare/v1.7.3...v1.7.4
