@@ -88,7 +88,6 @@ export type KiroChatAgent = Pick<
   | 'prompt'
   | 'deleteSession'
   | 'closeSession'
-  | 'isBusy'
   | 'isLive'
   | 'reserve'
   | 'release'
@@ -99,7 +98,7 @@ export type KiroChatAgent = Pick<
 
 export interface KiroChatHandlerOptions {
   agent: KiroChatAgent;
-  statusReader: { read(refresh?: boolean): Promise<KiroStatus> };
+  statusReader: { read(refresh?: boolean): Promise<KiroStatus>; cached?(): KiroStatus | undefined };
   models: Pick<KiroModelList, 'update'>;
   /** The open questions, shared with POST /api/kiro/permission */
   permissions: Pick<PermissionRegistry, 'ask'>;
@@ -256,7 +255,10 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
     });
     // The browser left before the listener was attached
     if (res.destroyed) controller.abort();
-    const status = await statusReader.read();
+    // A running Kiro was signed in, and the prompt maps a sign-out error (KiroSignedOutError):
+    // the last status is enough, so no kiro-cli run (about 0.4 s) comes before every message
+    const status =
+      (agent.state().running && statusReader.cached?.()) || (await statusReader.read());
     // The browser left during the status read: send no prompt
     if (controller.signal.aborted) return;
     if (status.state === 'not-installed') {
@@ -322,23 +324,21 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
 
       // A reply that runs or is cancelling (Stop, then a quick resend) ends first: no option may
       // change during it
-      if (agent.isBusy(id)) {
-        const idle = await Promise.race([
-          agent.waitForIdle(id, options.busyWaitMs ?? agent.cancelWaitMs),
-          aborted(controller.signal),
-        ]);
-        if (controller.signal.aborted) {
-          stopReason = 'cancelled';
-          return;
-        }
-        if (!idle) {
-          stopReason = 'busy';
-          endStreamWithError(res, BUSY_TEXT);
-          return;
-        }
-        // A cancel that timed out stopped the process: open the session again on the new one
-        if (!agent.isLive(id)) await agent.ensureSession(id, opened.cwd);
+      const idle = await Promise.race([
+        agent.waitForIdle(id, options.busyWaitMs ?? agent.cancelWaitMs),
+        aborted(controller.signal),
+      ]);
+      if (controller.signal.aborted) {
+        stopReason = 'cancelled';
+        return;
       }
+      if (!idle) {
+        stopReason = 'busy';
+        endStreamWithError(res, BUSY_TEXT);
+        return;
+      }
+      // A cancel that timed out stopped the process: open the session again on the new one
+      if (!agent.isLive(id)) await agent.ensureSession(id, opened.cwd);
       if (controller.signal.aborted) {
         stopReason = 'cancelled';
         return;

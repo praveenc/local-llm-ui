@@ -30,6 +30,8 @@ export interface KiroStatusReader {
    * started before the account change can give the old state. An older run then writes no cache.
    */
   readFresh(): Promise<KiroStatus>;
+  /** The last status that a read gave, also after the cache time; undefined before the first */
+  cached(): KiroStatus | undefined;
 }
 
 /** The first non-empty line of stderr, else of stdout, at most 200 characters */
@@ -134,5 +136,6 @@ export function createKiroStatusReader(options: KiroStatusReaderOptions = {}): K
       generation += 1;
       return start();
     },
+    cached: () => cached?.status,
   };
 }

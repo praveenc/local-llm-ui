@@ -254,7 +254,11 @@ describe('kiro status cache', () => {
     expect(await runs(s.log)).toHaveLength(2); // --version + whoami
     await reader.read(true);
     expect(await runs(s.log)).toHaveLength(4);
+    expect(reader.cached()).toMatchObject({ state: 'signed-in' });
     time += 31_000;
+    // cached() runs nothing, also after the cache time
+    expect(reader.cached()).toMatchObject({ state: 'signed-in' });
+    expect(await runs(s.log)).toHaveLength(4);
     await reader.read();
     expect(await runs(s.log)).toHaveLength(6);
   });

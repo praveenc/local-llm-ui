@@ -66,6 +66,7 @@ import { errorForLog, readBodyWithLimit, sendJson } from './security.ts';
 
 interface KiroStatusSource {
   read(refresh?: boolean): Promise<KiroStatus>;
+  cached?(): KiroStatus | undefined;
 }
 
 export type KiroProxy = Connect.NextHandleFunction & {
