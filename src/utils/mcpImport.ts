@@ -9,6 +9,7 @@
  * returns values, for the servers that the user selects.
  */
 import type { MCPServerConfig, MCPServersMap, MCPTransportType } from '../types/mcp.ts';
+import { listNames } from './attachments.ts';
 import {
   argumentError,
   classifyCommand,
@@ -440,13 +441,6 @@ export interface ImportRow {
   note: string | null;
 }
 
-/** "Kiro", "Kiro and Pi", "Kiro, Pi, and Cursor" */
-function joinLabels(labels: readonly string[]): string {
-  if (labels.length <= 1) return labels[0] ?? '';
-  if (labels.length === 2) return `${labels[0]} and ${labels[1]}`;
-  return `${labels.slice(0, -1).join(', ')}, and ${labels[labels.length - 1]}`;
-}
-
 const TOOL_ORDER: readonly string[] = MCP_IMPORT_TOOLS.map((tool) => tool.id);
 
 /**
@@ -564,7 +558,7 @@ export function importLineText(
   const tools = TOOL_ORDER.filter((id) =>
     importable.some((row) => row.tools.includes(id as MCPImportToolId))
   );
-  const where = joinLabels(tools.map(toolLabel));
+  const where = listNames(tools.map(toolLabel));
   const n = importable.length;
   return n === 1
     ? `1 server in ${where} is not in this app`
@@ -573,5 +567,5 @@ export function importLineText(
 
 /** "Found in Kiro and Pi", for a row that more than one tool has */
 export function foundInText(row: ImportRow): string | null {
-  return row.tools.length > 1 ? `Found in ${joinLabels(row.tools.map(toolLabel))}` : null;
+  return row.tools.length > 1 ? `Found in ${listNames(row.tools.map(toolLabel))}` : null;
 }
