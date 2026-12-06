@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added
 
-- The model can ask you questions in the middle of a reply. The setting **Preferences → Chat → Let the model ask questions** is on by default. The model then asks 1 to 4 multiple-choice questions in a panel above the chat input, one question at a time, and you can also type your own answer. You can answer with the keyboard only. After **Submit**, the model goes on with the same reply. The reply keeps one line with your answers, also when you open the chat again. The panel shows the time left to answer. If you do not answer in time, the model goes on without your answer; set the time in **Preferences → Chat → Time to answer a question** (default 10 minutes). It works with all providers except Bedrock Mantle and Kiro
+- The model can ask you questions in the middle of a reply. The setting **Preferences → Chat → Let the model ask questions** is on by default. The model then asks 1 to 4 multiple-choice questions in a panel above the chat input, one question at a time, and you can also type your own answer. You can answer with the keyboard only. After **Submit**, the model goes on with the same reply. The reply keeps one line with your answers, also when you open the chat again. The panel shows the time left to answer. If you do not answer in time, the model goes on without your answer; set the time in **Preferences → Chat → Time to answer a question** (default 10 minutes). It works with all providers except Bedrock Mantle and Kiro ([#279])
 
 ## [1.7.5] - 2026-12-01
 
@@ -566,6 +566,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#279]: https://github.com/praveenc/local-llm-ui/pull/279
 [#275]: https://github.com/praveenc/local-llm-ui/pull/275
 [#273]: https://github.com/praveenc/local-llm-ui/pull/273
 [#270]: https://github.com/praveenc/local-llm-ui/pull/270
