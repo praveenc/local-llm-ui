@@ -180,6 +180,7 @@ docs/prompts/
 
 # Vite
 dist
+dist-server
 dist-ssr
 *.local
 .vite

@@ -46,4 +46,6 @@ export default defineConfig({
     headers: securityHeaders,
     cors: false,
   },
+  // The server build (`vite build --ssr server/main.ts`) needs no copy of public/
+  environments: { ssr: { build: { copyPublicDir: false } } },
 });

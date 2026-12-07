@@ -3,6 +3,16 @@
   "version": "1.9.2",
   "description": "A chat app for local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Built with React, TypeScript, Vite, and shadcn/ui",
   "type": "module",
+  "bin": {
+    "local-llm-ui": "bin/local-llm-ui.mjs"
+  },
+  "files": [
+    "dist",
+    "dist-server",
+    "bin",
+    "README.md",
+    "LICENSE"
+  ],
   "author": "Praveen Chamarthi",
   "license": "MIT",
   "keywords": [
@@ -30,14 +40,15 @@
   "homepage": "https://github.com/praveenc/local-llm-ui#readme",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "tsc -b && vite build && vite build --ssr server/main.ts --outDir dist-server",
+    "start": "node dist-server/main.js",
     "test": "vitest",
     "test:run": "vitest run",
     "e2e": "playwright test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"{src,server,e2e,scripts}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
-    "format:check": "prettier --check \"{src,server,e2e,scripts}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
+    "format": "prettier --write \"{src,server,e2e,scripts,bin}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
+    "format:check": "prettier --check \"{src,server,e2e,scripts,bin}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
     "preview": "vite preview",
     "demo:svg": "node scripts/make-demo-svg.mjs",
     "prepare": "husky"
