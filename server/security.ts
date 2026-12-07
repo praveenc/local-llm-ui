@@ -259,8 +259,8 @@ export async function readBodyWithLimit(
 
 /**
  * A body limit for a request that a proxy pipes to an upstream (Vite's `server.proxy`), where the
- * body is never read into memory. Register it on http-proxy-3's `start` event, which runs right
- * before `req.pipe(proxyReq)`: a declared Content-Length over the limit, or more bytes than the
+ * body is never read into memory. Call it right before `req.pipe(upstreamRequest)`
+ * (`server/plain-proxy.ts`): a declared Content-Length over the limit, or more bytes than the
  * limit, get a 413 and the request is destroyed. Returns false when it refused the request.
  *
  * The upstream can get at most one read of the socket (up to 64 KB) past the limit: the pipe
@@ -281,8 +281,8 @@ export function limitStreamedBody(
       sendJsonError(res, 413, BODY_TOO_LARGE);
     }
     // The 413 is sent, so the proxy does not destroy its upstream request when the response
-    // closes. http-proxy-3 does destroy it, with no log line, for a client socket that ends with
-    // ECONNRESET, so end the request that way. The no-op listener keeps a server with no other
+    // closes. The plain proxy destroys it when the client request fails, so end the request with
+    // ECONNRESET. The no-op listener keeps a server with no other
     // 'error' listener on the request from stopping.
     req.on('error', () => undefined);
     req.destroy(Object.assign(new Error(BODY_TOO_LARGE), { code: 'ECONNRESET' }));

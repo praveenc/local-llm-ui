@@ -68,7 +68,37 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 6. Type a message and push **Enter**.
 
 > [!NOTE]
-> Always start the app with `npm run dev`. The provider proxies run inside the Vite development server. `npm run preview` serves only the static files, so chats do not work there.
+> Start the app with `npm run dev` or with `npm start` (see below). Both run the provider proxies.
+
+### Run without the dev server
+
+`npm start` runs a small local server. It serves the built app and the same provider proxies, with no Vite development server.
+
+1. Build the app one time, and again after each update:
+
+   ```bash
+   npm ci
+   npm run build
+   ```
+
+2. Start the server:
+
+   ```bash
+   npm start
+   ```
+
+3. Open `http://localhost:5173`. The server opens it for you when you start it from a terminal.
+
+Keep the address `http://localhost:5173`. The browser keeps your chats and your API keys for one exact address. On another port or host name, the app is empty.
+
+Do not run `npm start` and `npm run dev` at the same time. They use the same port. Only one `npm start` server runs at a time.
+
+Options (put them after `--`, for example `npm start -- --no-open`):
+
+- `--port N`: use port N (1024 to 65535). The app on that port does not show the chats and keys of port 5173.
+- `--no-open`: do not open the browser.
+
+The server listens only on your computer (`127.0.0.1` and `::1`). Other computers on the network cannot connect.
 
 ## Documentation
 
@@ -102,9 +132,10 @@ local-llm-ui/
 │   ├── layout/            # App shell and layout
 │   ├── services/          # Provider model lists, conversations, saved prompts
 │   └── utils/             # Helper functions; some are shared with server/
-├── server/                # Provider proxies, the ACP harness layer (acp/) and Kiro (kiro/), MCP manager, web search, security
+├── server/                # Provider proxies (app.ts), the standalone server (main.ts), the ACP harness layer (acp/) and Kiro (kiro/), MCP manager, web search, security
+├── bin/                   # The local-llm-ui command (runs the built server)
 ├── docs/                  # Guides, design notes, and security notes
-└── vite.config.ts         # Vite configuration and proxy middleware
+└── vite.config.ts         # Vite configuration; mounts the /api routes of server/app.ts
 ```
 
 ## Technologies

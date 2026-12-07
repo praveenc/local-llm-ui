@@ -21,6 +21,7 @@ Playwright runs the real dev server and the real UI in Chromium.
 
 - The server gets a new temporary `HOME`. The real `~/.local-llm-ui/` cannot change a result, and the first-run screen shows each time.
 - The `setup` project goes through the first-run screen (`e2e/first-run.spec.ts`). The other scenarios start after it, with Ollama as the only provider.
+- The `standalone` project (`e2e/standalone.spec.ts`) runs against the built server (`node dist-server/main.js --port 5198`), with its own temporary `HOME`. `make verify` builds before the scenarios. A plain `make e2e` builds only when `dist-server/main.js` is missing, so run `npm run build` after a server change.
 - `e2e/fixtures.ts` fakes the model providers in the browser:
   - a fake Ollama with one model, `e2e-model:1b`;
   - `fakeChat(events)`: the chat route answers with these SSE events (the format of `server/chat-stream.ts`).

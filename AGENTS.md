@@ -19,8 +19,8 @@ How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that y
 
 - Node.js 22.12 or later. Run `npm install`. It runs only `husky` (the Git hooks). There is no postinstall step.
 - For the browser scenarios, install Chromium one time: `npx playwright install chromium`.
-- Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are Vite middleware in `vite.config.ts`. There is no production server.
-- `npm run preview` serves static files only. Chats do not work there.
+- Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are in `server/app.ts` (`createLocalApi`). The `local-api` plugin in `vite.config.ts` mounts them in the dev and preview servers.
+- `npm run build && npm start` runs the standalone server (`server/main.ts`, built to `dist-server/`) at the same address. Do not run it and `npm run dev` together: they use the same port.
 - AWS credentials and `AWS_REGION` for Bedrock come from the usual AWS chain and the shell that runs `npm run dev`. Vite does not put `.env` values in `process.env`, so a `.env` file has no effect on the server.
 - The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`). Tests must never read or write the real folder (see [Tests](#tests)).
 
@@ -59,7 +59,8 @@ npm run dev                     # the app, for a manual check
 | Preferences dialog | `src/components/sidebar/PreferencesDialog.tsx`, `ProviderSettings.tsx` |
 | Model lists of all providers | `src/hooks/useAllModels.ts`, `src/services/` |
 | Chat stream of all providers | `src/hooks/useChat.ts`, `src/utils/replyStore.ts` |
-| Server proxies | `server/`, registered in `vite.config.ts` |
+| Server proxies | `server/`, registered in `server/app.ts` |
+| Standalone server (`npm start`) | `server/main.ts`, `server/static.ts`, `server/host-check.ts` |
 | Same-origin guard, body limits | `server/security.ts` |
 | Kiro (ACP) | `server/acp/` (generic), `server/kiro/` (Kiro adapter) |
 | Code shared by browser and server | `src/utils/` |
@@ -73,7 +74,7 @@ npm run dev                     # the app, for a manual check
 The app runs on the user's computer with the user's rights. Read [docs/SECURITY-LEARNINGS.md](docs/SECURITY-LEARNINGS.md) before you change a route, the MCP code, or a file on disk.
 
 - Keep API keys only in the preferences (`local-llm-ui-preferences` in `localStorage`). Do not add another place that stores a key: not a file, not a service, not a log.
-- Every `/api` route goes behind `apiGuardPlugin` (SEC-13). Keep it the first plugin. Do not add another `enforce: 'pre'` plugin. Keep `server.cors` off.
+- Every `/api` route goes behind the same-origin guard (SEC-13). The `local-api` plugin is the only `enforce: 'pre'` plugin. `createApiGuard` runs first inside `createLocalApi`. Keep `server.cors` off.
 - Use `POST` for a route that changes state. A `GET` must only read.
 - Read a body with `readBodyWithLimit` and a small limit (SEC-07). Check the JSON with a parser in `src/utils/` before you use a field (SEC-22).
 - Never take a file path from the browser. The server uses fixed paths under `os.homedir()`.
@@ -98,14 +99,14 @@ Change all of these, or the new provider is only partly there:
 - `src/components/sidebar/providerOptions.ts` (label and icon) and `src/hooks/useAllModels.ts` (`PROVIDER_NAMES`, the service).
 - `src/hooks/useChat.ts` (the chat route) and `src/utils/attachments.ts` (`PROVIDER_TABLE`, the files that it reads).
 - `src/utils/preferences.ts` (`PROVIDER_API_KEY_FIELDS`), if it needs a key. `src/utils/thinkingEffort.ts` (`THINKING_EFFORT_PROVIDERS`), if it takes a thinking effort.
-- `server/providers-proxy.ts` (`ROUTE_PROVIDERS`), so that the provider gate covers its routes. Its proxy plugin in `vite.config.ts`.
+- `server/providers-proxy.ts` (`ROUTE_PROVIDERS`), so that the provider gate covers its routes. Its routes in `server/app.ts`.
 - `docs/providers.md`, `docs/ARCHITECTURE.md`, and the README.
 
 A user who already has `~/.local-llm-ui/providers.json` gets the new provider turned off. Say this in the changelog.
 
 ### Add an `/api` route
 
-- Put it in a plugin after `apiGuardPlugin`, with no `enforce`.
+- Register it in `server/app.ts` after the provider gate. Do not add a Vite plugin or a `server.proxy` entry for it.
 - Follow the [Security](#security) rules.
 - If the route belongs to one provider, add its prefix to `ROUTE_PROVIDERS` in `server/providers-proxy.ts`.
 - Test it through `createApiGuard()` and a real HTTP server, as `server/__tests__/provider-settings.test.ts` does. Test a cross-site request (403), a body that is not JSON (415), and a body over the limit (413).
