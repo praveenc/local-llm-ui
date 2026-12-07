@@ -115,30 +115,30 @@ export type WireConversation = Wire<Conversation>;
 export type WireMessage = Wire<Message>;
 export type WireSavedPrompt = Wire<SavedPrompt>;
 
-export const toWireConversation = (c: Conversation): WireConversation => ({
+const toWireConversation = (c: Conversation): WireConversation => ({
   ...c,
   createdAt: c.createdAt.getTime(),
   updatedAt: c.updatedAt.getTime(),
 });
-export const fromWireConversation = (w: WireConversation): Conversation => ({
+const fromWireConversation = (w: WireConversation): Conversation => ({
   ...w,
   createdAt: new Date(w.createdAt),
   updatedAt: new Date(w.updatedAt),
 });
-export const toWireMessage = <T extends { createdAt: Date }>(m: T) => ({
+const toWireMessage = <T extends { createdAt: Date }>(m: T) => ({
   ...m,
   createdAt: m.createdAt.getTime(),
 });
-export const fromWireMessage = (w: WireMessage): Message => ({
+const fromWireMessage = (w: WireMessage): Message => ({
   ...w,
   createdAt: new Date(w.createdAt),
 });
-export const toWireSavedPrompt = (p: SavedPrompt): WireSavedPrompt => ({
+const toWireSavedPrompt = (p: SavedPrompt): WireSavedPrompt => ({
   ...p,
   createdAt: p.createdAt.getTime(),
   updatedAt: p.updatedAt.getTime(),
 });
-export const fromWireSavedPrompt = (w: WireSavedPrompt): SavedPrompt => ({
+const fromWireSavedPrompt = (w: WireSavedPrompt): SavedPrompt => ({
   ...w,
   createdAt: new Date(w.createdAt),
   updatedAt: new Date(w.updatedAt),
