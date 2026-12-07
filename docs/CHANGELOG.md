@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Bedrock Mantle keeps the status from the provider. Before, a 400, 404, 429, or 5xx from Mantle became a 500 ([#285])
 - **Regenerate**, **Edit**, and **Retry** show a database failure in the chat. A new chat that the database refuses shows **Could not create the chat. Try again.** Before, these failures showed nothing ([#285])
 - A Kiro send does not run `kiro-cli --version` and `whoami` while Kiro is already running. Before, each send could wait about 0.4 seconds for them ([#285])
+- On a phone, a toast such as **Reply ready** shows below the header. Before, it covered **Open navigation** and **New chat** for a few seconds after each reply ([#285])
 - The plain Ollama and LM Studio proxies no longer take the AI SDK routes. Before, a request to an unknown `/api/ollama-aisdk/` or `/api/lmstudio-aisdk/` path went to the model server with a broken path ([#285])
 
 #### Changed
