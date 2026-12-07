@@ -7,7 +7,7 @@
 import type { IncomingMessage, ServerResponse } from 'http';
 
 import { mantleReasoningEffort } from '../src/utils/thinkingEffort.ts';
-import { refuseFilesOr400 } from './model-messages.ts';
+import { flattenedText, refuseFilesOr400 } from './model-messages.ts';
 import {
   UpstreamError,
   abortOnClose,
@@ -264,7 +264,8 @@ async function handleChat(
     reasoning_effort?: string;
   } = {
     model,
-    messages: messages.map((msg) => ({ role: msg.role, content: msg.content })),
+    // Mantle has no tools: each tool step of an earlier reply goes as text (D0-5)
+    messages: messages.map((msg) => ({ role: msg.role, content: flattenedText(msg) })),
     stream: true,
     stream_options: { include_usage: true },
     max_tokens: capMaxTokens(max_tokens),

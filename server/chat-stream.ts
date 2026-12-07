@@ -10,6 +10,7 @@ import type { ServerResponse } from 'node:http';
 import { ASK_USER_TOOL, askUserTimeoutMs } from '../src/utils/askUser.ts';
 import { createAskUserTool } from './ask-user.ts';
 import { getMCPTools } from './mcp-manager.ts';
+import { applyFlattenRule } from './model-messages.ts';
 import {
   abortOnClose,
   capMaxTokens,
@@ -179,7 +180,8 @@ export async function runChatStream(
       ...(await options.call(abortSignal)),
       // AI SDK 7 rejects system messages in `messages` by default; the local user owns the whole prompt
       allowSystemInMessages: true,
-      messages,
+      // A tool step of an earlier reply whose tool is not offered now goes as text (D0-5)
+      messages: applyFlattenRule(messages, new Set(Object.keys(tools ?? {}))),
       maxOutputTokens: capMaxTokens(request.max_tokens),
       tools,
       abortSignal,

@@ -5,9 +5,9 @@
  */
 import type { Provider } from '../db/types';
 import type { ToolCallPart } from '../types/ai-messages';
-import { ASK_USER_TOOL, parseAskUserResult } from './askUser';
-import { approvalOutcome, toStoredApproval } from './kiroPermissions';
-import { WEB_SEARCH_PROVIDER_LABELS, isWebSearchProvider } from './webSearch';
+import { ASK_USER_TOOL, parseAskUserResult } from './askUser.ts';
+import { approvalOutcome, toStoredApproval } from './kiroPermissions.ts';
+import { WEB_SEARCH_PROVIDER_LABELS, isWebSearchProvider } from './webSearch.ts';
 
 /** One web search result. Older chats saved Tavily results, which have the same fields. */
 export interface SearchResult {
@@ -37,6 +37,9 @@ export type StoredToolCall = Omit<ToolCallPart, 'type'>;
 const STORED_RESULTS = 10;
 const STORED_SNIPPET = 400;
 const STORED_OUTPUT = 8000;
+
+/** The result of a tool call that had no result when the reply ended */
+export const TOOL_ENDED_EARLY = 'The reply ended before this tool returned a result.';
 
 export function isWebSearchTool(toolName: string): boolean {
   return toolName === 'webSearch' || toolName === 'tavily_search';
@@ -151,7 +154,7 @@ export function toStoredToolCall(part: ToolCallPart): StoredToolCall {
   const status = part.status === 'pending' ? 'error' : part.status;
   let result: unknown;
   if (part.status === 'pending') {
-    result = 'The reply ended before this tool returned a result.';
+    result = TOOL_ENDED_EARLY;
   } else if (isWebSearchTool(part.toolName) && parseSearchResults(part.result)) {
     const info = parseSearchInfo(part.result);
     const raw = part.result as SearchResponse;

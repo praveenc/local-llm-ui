@@ -207,6 +207,90 @@ describe('readChatRequest', () => {
   });
 });
 
+describe('readChatRequest with assistant parts', () => {
+  const call = { type: 'tool-call', toolCallId: 'c1', toolName: 'webSearch', input: { q: 'x' } };
+  const result = { type: 'tool-result', toolCallId: 'c1', toolName: 'webSearch', output: 'r' };
+  const body = (parts: unknown[], content = 'Found it.', role = 'assistant') =>
+    JSON.stringify({
+      model: 'm',
+      messages: [hi, { role, content, parts }, { role: 'user', content: 'And?' }],
+    });
+
+  it('takes text, tool calls, and tool results in order', async () => {
+    const parts = [call, result, { type: 'text', text: 'Found it.' }];
+    const { status, request } = await read(body(parts));
+    expect(status).toBe(200);
+    expect(request?.messages[1].parts).toEqual(parts);
+  });
+
+  it('keeps a reply that has tool steps and no text', async () => {
+    const { request } = await read(body([call, result], ''));
+    expect(request?.messages).toHaveLength(3);
+  });
+
+  it.each([
+    ['an unknown part type', [{ type: 'reasoning', text: 'hm' }]],
+    ['a file part', [{ type: 'file', attachmentId: 'a' }]],
+    ['a result with no call', [result]],
+    ['a call with no result', [call]],
+    ['a result before its call', [result, call]],
+    ['the same call twice', [call, result, call, result]],
+    [
+      'an empty tool call id',
+      [
+        { ...call, toolCallId: '' },
+        { ...result, toolCallId: '' },
+      ],
+    ],
+    [
+      'a tool call id over 128 characters',
+      [
+        { ...call, toolCallId: 'i'.repeat(129) },
+        { ...result, toolCallId: 'i'.repeat(129) },
+      ],
+    ],
+    [
+      'a tool name with a space',
+      [
+        { ...call, toolName: 'a b' },
+        { ...result, toolName: 'a b' },
+      ],
+    ],
+    [
+      'a tool name over 128 characters',
+      [
+        { ...call, toolName: 'n'.repeat(129) },
+        { ...result, toolName: 'n'.repeat(129) },
+      ],
+    ],
+    ['more than 200 parts', Array.from({ length: 201 }, () => ({ type: 'text', text: '' }))],
+    ['text with a control character', [{ type: 'text', text: 'a\u0000b' }]],
+    ['a flag that is not a boolean', [call, { ...result, isError: 'yes' }]],
+  ])('answers 400 for %s', async (_name, parts) => {
+    const text = parts
+      .map((p) => ((p as { type: string }).type === 'text' ? (p as { text: string }).text : ''))
+      .join('');
+    const response = await read(body(parts, text));
+    expect(response.status).toBe(400);
+    expect(JSON.parse(response.text)).toEqual({ error: 'Invalid chat request' });
+  });
+
+  it('answers 400 when the content is not the text of the parts', async () => {
+    const response = await read(body([{ type: 'text', text: 'One' }], 'Two'));
+    expect(JSON.parse(response.text)).toEqual({ error: 'Invalid chat request' });
+  });
+
+  it('answers 400 for parts on a user message', async () => {
+    const response = await read(body([{ type: 'text', text: 'Hi' }], 'Hi', 'user'));
+    expect(JSON.parse(response.text)).toEqual({ error: 'Invalid chat request' });
+  });
+
+  it('takes text with a line feed, a tab, and a return', async () => {
+    const text = 'a\nb\tc\r';
+    expect((await read(body([{ type: 'text', text }], text))).status).toBe(200);
+  });
+});
+
 describe('capErrorText and sendJsonError', () => {
   it('cuts a long text to 500 characters and leaves a short one', () => {
     expect(capErrorText('x'.repeat(5000))).toHaveLength(MAX_ERROR_LENGTH);

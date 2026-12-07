@@ -22,7 +22,7 @@ import {
 import type { ReasoningLevel } from '../src/utils/thinkingEffort.ts';
 import { chatTools, cleanUpMcp, endChatStream, writeStreamPart } from './chat-stream.ts';
 import { getMCPServerStatus } from './mcp-manager.ts';
-import { modelMessagesOr400 } from './model-messages.ts';
+import { applyFlattenRule, modelMessagesOr400 } from './model-messages.ts';
 import {
   abortOnClose,
   capErrorText,
@@ -239,6 +239,11 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
     const chat = await chatTools(request, webSearchProviders, (chunk) => res.write(chunk));
     const tools = chat.tools;
     mcpCleanup = chat.cleanup;
+    // A tool step of an earlier reply whose tool is not offered now goes as text (D0-5)
+    const historyMessages = applyFlattenRule(
+      transformedMessages,
+      new Set(Object.keys(tools ?? {}))
+    );
 
     // Cancel streamText when the browser closes the connection
     const abortSignal = abortOnClose(res);
@@ -271,7 +276,7 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
         model: bedrock(model),
         // AI SDK 7 rejects system messages in `messages` by default; the local user owns the whole prompt
         allowSystemInMessages: true,
-        messages: transformedMessages,
+        messages: historyMessages,
         tools,
         abortSignal,
         // Tool loop that always ends with an answer (see tool-loop.ts)

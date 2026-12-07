@@ -19,6 +19,8 @@ import {
   messageLimitReason,
 } from '../src/utils/attachments.ts';
 import { isRecord } from '../src/utils/isRecord.ts';
+import { isWireParts } from '../src/utils/messageParts.ts';
+import type { WirePart } from '../src/utils/messageParts.ts';
 
 // ─── SEC-13: Same-origin guard ───────────────────────────────────────────────
 //
@@ -394,6 +396,11 @@ export interface ChatRequestMessage {
   content: string;
   /** The files of a user message; each proxy turns them into its provider's parts (model-messages.ts) */
   files?: ChatRequestFile[];
+  /**
+   * An assistant message's text, tool calls, and tool results in order (design 0001 §2.3). The
+   * proxies use them in place of `content`, which must be their text.
+   */
+  parts?: WirePart[];
 }
 
 /** A chat body after `readChatRequest`. The proxy checks its own extra fields */
@@ -460,6 +467,14 @@ function isChatFile(value: unknown): value is ChatRequestFile {
   );
 }
 
+/** The parts of an assistant message: valid (isWireParts), and their text is the content */
+function hasValidParts(message: ChatRequestMessage): boolean {
+  const parts: unknown = message.parts;
+  if (parts === undefined) return true;
+  if (message.role !== 'assistant' || !isWireParts(parts)) return false;
+  return parts.map((p) => (p.type === 'text' ? p.text : '')).join('') === message.content;
+}
+
 function isChatMessage(value: unknown): value is ChatRequestMessage {
   if (!isRecord(value)) return false;
   return (
@@ -482,6 +497,7 @@ function checkChatRequest(body: unknown): ChatRequest | string {
   if (model.length > MODEL_ID_MAX) return 'Model ID too long';
   if (hasControlCharacter(model)) return 'Invalid model ID format';
   if (!messages.every(isChatMessage)) return 'Invalid messages array';
+  if (!messages.every(hasValidParts)) return 'Invalid chat request';
   // The limits of one message (D-H): 20 images, 5 documents, about 7.5 MB raw
   for (const message of messages) {
     const files = (message.files ?? []).map((file) => ({
@@ -507,7 +523,10 @@ function checkChatRequest(body: unknown): ChatRequest | string {
     return 'mcpServers must be an array';
   }
   const nonEmpty = messages.filter(
-    (message) => message.content.trim().length > 0 || (message.files?.length ?? 0) > 0
+    (message) =>
+      message.content.trim().length > 0 ||
+      (message.files?.length ?? 0) > 0 ||
+      (message.parts?.length ?? 0) > 0
   );
   if (nonEmpty.length === 0) return 'At least one non-empty message is required';
   return { ...(body as unknown as ChatRequest), messages: nonEmpty };

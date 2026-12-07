@@ -108,6 +108,24 @@ describe('conversationService attachments', () => {
     expect(await db.attachments.count()).toBe(0);
   });
 
+  it('adds a file part for each file, and a fork points it at the copied row', async () => {
+    const { id } = await conversationService.create();
+    const input = { ...userMessage(id, 1, 'see'), parts: [{ type: 'text' as const, text: 'see' }] };
+    const saved = (await conversationService.addMessage(input, [
+      file('photo.png', 'png', 'image/png', PNG),
+    ]))!;
+    const fileId = saved.attachments![0].id;
+    expect(saved.parts).toEqual([
+      { type: 'text', text: 'see' },
+      { type: 'file', attachmentId: fileId },
+    ]);
+
+    const fork = await conversationService.fork(id, 1);
+    const [copy] = await conversationService.getMessages(fork.id);
+    expect(copy.parts?.[1]).toEqual({ type: 'file', attachmentId: copy.attachments![0].id });
+    expect(copy.attachments![0].id).not.toBe(fileId);
+  });
+
   it('copies the rows to a fork with the new message ids', async () => {
     const { id } = await conversationService.create();
     const source = (await conversationService.addMessage(userMessage(id, 1), [
