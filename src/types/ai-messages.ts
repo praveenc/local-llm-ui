@@ -11,13 +11,13 @@ import type {
   Provider,
   ReplyEnd,
   StoredAttachment,
-} from '../db/types';
-import type { AskUserRequest } from '../utils/askUser';
-import { isRecord } from '../utils/isRecord';
-import { type ToolApproval, readStoredApprovals } from '../utils/kiroPermissions';
-import { getMediaTypeFromFormat } from '../utils/mediaTypes';
-import { type StoredPart, legacyParts, parseStoredParts } from '../utils/messageParts';
-import { type StoredToolCall, toStoredToolCall } from '../utils/toolResults';
+} from '../db/types.ts';
+import type { AskUserRequest } from '../utils/askUser.ts';
+import { isRecord } from '../utils/isRecord.ts';
+import { type ToolApproval, readStoredApprovals } from '../utils/kiroPermissions.ts';
+import { getMediaTypeFromFormat } from '../utils/mediaTypes.ts';
+import { type StoredPart, legacyParts, parseStoredParts } from '../utils/messageParts.ts';
+import { type StoredToolCall, toStoredToolCall } from '../utils/toolResults.ts';
 
 /**
  * Text part of a message
