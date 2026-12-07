@@ -7,12 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-**Upgrade notes for 2.0.**
+## [2.0.0] - 2026-12-06
+
+PR numbers link to GitHub.
+
+Version 2.0.0 stores your chats on your computer, not in the browser. Chats, messages, attached files, and saved prompts are now in a SQLite file under `~/.local-llm-ui/data/`, which the local server keeps. They stay after you clear the browser data, and every browser on this computer shows them. On the first start, a one-time screen, **Moving your chats**, copies your chats from the browser.
+
+**Upgrade notes.**
 
 - Run `npm install`. Version 2.0 adds the package `better-sqlite3`. `npm install` gets a prebuilt binary for your computer. When none exists, it builds from source, and the build needs Python and a C++ toolchain. See [npm install cannot build better-sqlite3](troubleshooting.md#npm-install-cannot-build-better-sqlite3).
 - The first start after the upgrade imports your chats from `http://localhost:5173`. Open the app at this address, so that the import finds them.
 - The browser copy of your chats stays as it is until version 2.1.
-- API keys and preferences stay in the browser.
+- API keys and preferences stay in the browser. Another browser shows your chats, but not your API keys: enter the keys again in that browser.
 - Version 1.x cannot read the new storage. A chat that you make in 2.0 does not show in 1.x.
 
 ### 2026-12
@@ -845,7 +851,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.10.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.0.0...HEAD
+[2.0.0]: https://github.com/praveenc/local-llm-ui/compare/v1.10.0...v2.0.0
 [1.10.0]: https://github.com/praveenc/local-llm-ui/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/praveenc/local-llm-ui/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/praveenc/local-llm-ui/compare/v1.9.0...v1.9.1
