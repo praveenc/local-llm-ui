@@ -46,19 +46,25 @@ import {
 } from '../utils/webSearch';
 import { AppLayout } from './AppLayout';
 import { ProviderSetup } from './ProviderSetup';
+import { StorageImport } from './StorageImport';
 
 const toModelRef = (message?: { modelId: string; provider: Provider }): ModelRef | undefined =>
   message ? { id: message.modelId, provider: message.provider } : undefined;
 
 /**
  * Reads the provider choice first (SEC-25): the first-run screen when there is none, else the app
- * with the providers that are on. Nothing fetches a model before the choice is known.
+ * with the providers that are on. Nothing fetches a model before the choice is known. The one-time
+ * chat import from IndexedDB runs between the two (design 0002).
  */
 export default function AppShell() {
   const { data: selection } = useProviderSelection();
   if (!selection) return <div className="min-h-svh bg-background" aria-busy="true" />;
   if (!selection.configured) return <ProviderSetup />;
-  return <AppMain enabledProviders={selection.enabled} />;
+  return (
+    <StorageImport>
+      <AppMain enabledProviders={selection.enabled} />
+    </StorageImport>
+  );
 }
 
 function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }) {
