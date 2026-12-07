@@ -71,7 +71,7 @@ To import prompts from files:
    - If the whole file is one fenced code block, the prompt is the text in the block.
 3. A message tells you how many prompts the app imported. It names each file that it skipped, and the reason: a file of another type, a file larger than 256 KB, a file with no text, or a file with the same text as a saved prompt.
 
-The files stay in your browser. The app does not send them to the server.
+The app reads the files in your browser. It stores the prompts with your chats in `~/.local-llm-ui/data/` on your computer.
 
 ## Themes and display
 

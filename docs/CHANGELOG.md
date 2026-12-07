@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+**Upgrade notes for 2.0.**
+
+- Run `npm install`. Version 2.0 adds the package `better-sqlite3`. `npm install` gets a prebuilt binary for your computer. When none exists, it builds from source, and the build needs Python and a C++ toolchain. See [npm install cannot build better-sqlite3](troubleshooting.md#npm-install-cannot-build-better-sqlite3).
+- The first start after the upgrade imports your chats from `http://localhost:5173`. Open the app at this address, so that the import finds them.
+- The browser copy of your chats stays as it is until version 2.1.
+- API keys and preferences stay in the browser.
+- Version 1.x cannot read the new storage. A chat that you make in 2.0 does not show in 1.x.
+
+### 2026-12
+
+#### Added
+
+- A one-time import screen, **Moving your chats**. On the first start of 2.0, it copies your chats, messages, attached files, and saved prompts from the browser into the new storage, and shows the progress. If the import fails, it shows the reason, **Retry**, and **Download a backup** ([#290])
+
+#### Changed
+
+- Chats, messages, attached files, and saved prompts are now stored in a SQLite file under `~/.local-llm-ui/data/`. Before, they were in the browser. They stay after you clear the browser data, and every browser on this computer shows them ([#290])
+
 ## [1.10.0] - 2026-12-06
 
 PR numbers link to GitHub.
@@ -689,6 +707,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#290]: https://github.com/praveenc/local-llm-ui/pull/290
 [#288]: https://github.com/praveenc/local-llm-ui/pull/288
 [#287]: https://github.com/praveenc/local-llm-ui/pull/287
 [#285]: https://github.com/praveenc/local-llm-ui/pull/285

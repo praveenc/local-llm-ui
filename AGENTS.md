@@ -17,12 +17,12 @@ How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that y
 
 ## Setup and run
 
-- Node.js 22.12 or later. Run `npm install`. It runs only `husky` (the Git hooks). There is no postinstall step.
+- Node.js 22.12 or later. Run `npm install`. It runs `husky` (the Git hooks) and the install script of `better-sqlite3` (`allowScripts` in `package.json`). The script gets a prebuilt binary. When none exists for your Node.js version or platform, it builds from source with Python and a C++ toolchain. After you change the Node.js version, run `npm rebuild better-sqlite3`.
 - For the browser scenarios, install Chromium one time: `npx playwright install chromium`.
 - Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are in `server/app.ts` (`createLocalApi`). The `local-api` plugin in `vite.config.ts` mounts them in the dev and preview servers.
 - `npm run build && npm start` runs the standalone server (`server/main.ts`, built to `dist-server/`) at the same address. Do not run it and `npm run dev` together: they use the same port.
 - AWS credentials and `AWS_REGION` for Bedrock come from the usual AWS chain and the shell that runs `npm run dev`. Vite does not put `.env` values in `process.env`, so a `.env` file has no effect on the server.
-- The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`). Tests must never read or write the real folder (see [Tests](#tests)).
+- The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`, and the chat database in `data/`). Tests must never read or write the real folder (see [Tests](#tests)).
 
 ## Commands
 
