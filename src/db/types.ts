@@ -2,6 +2,7 @@
  * Database types for conversation persistence
  */
 import type { KiroSessionSync } from '../utils/kiroSessions';
+import type { StoredPart } from '../utils/messageParts';
 import type { SessionOptionValues } from '../utils/sessionOptions';
 import type { ThinkingEffort } from '../utils/thinkingEffort';
 import type { StoredToolCall } from '../utils/toolResults';
@@ -97,6 +98,14 @@ export interface Message {
   endedAs?: ReplyEnd;
   /** Set when the user rates the message; absent until then */
   feedback?: MessageFeedback;
+  /**
+   * The message in stream order: text, thinking, tool calls with their full results, and files
+   * (design 0001, D0-1). `content` and `toolCalls` are still written (D0-2). A row without parts
+   * gets derived parts (`legacyParts`). Not indexed, so no schema version.
+   */
+  parts?: StoredPart[];
+  /** The format of `parts`. Not indexed, so no schema version. */
+  partsVersion?: 1;
 }
 
 export interface Conversation {
