@@ -22,6 +22,7 @@ import { createMCPImportProxy } from './mcp-import-proxy.ts';
 import { closeAllMCPClients } from './mcp-manager.ts';
 import { createOllamaAISDKProxy } from './ollama-aisdk-proxy.ts';
 import { createOpenRouterAISDKProxy } from './openrouter-aisdk-proxy.ts';
+import { createPlainProxy } from './plain-proxy.ts';
 import { createProviderSettings } from './provider-settings.ts';
 import { createProvidersProxy } from './providers-proxy.ts';
 import { createApiGuard } from './security.ts';
@@ -101,6 +102,9 @@ export function createLocalApi(opts: { home?: string } = {}): LocalApi {
         }
       }
     },
+    // The plain proxies to the local model servers, prefix removed (D1-3)
+    createPlainProxy('/api/lmstudio', 'http://localhost:1234', 'LM Studio'),
+    createPlainProxy('/api/ollama', 'http://localhost:11434', 'Ollama'),
   ];
 
   return {
