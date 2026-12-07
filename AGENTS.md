@@ -121,6 +121,7 @@ A user who already has `~/.local-llm-ui/providers.json` gets the new provider tu
 - Test the behavior that a user sees: roles and accessible names (`getByRole('button', { name: 'Retry' })`), not class names.
 - A test for a bug must fail without the fix. Check this one time before you finish.
 - Browser scenarios are in `e2e/` (Playwright). They use the fakes in `e2e/fixtures.ts`, not a real provider. A scenario fails on any page error or `console.error`.
+- The browser scenarios of one run share one server database, and they run in parallel. Give each chat that a scenario makes its own text, so that a locator finds only that chat.
 
 ## Docs to update
 
