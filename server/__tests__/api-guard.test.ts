@@ -364,8 +364,8 @@ describe('the guard on real Vite servers', () => {
   });
 
   describe("the app's vite.config.ts", () => {
-    it('runs the guard before every other configureServer middleware', () => {
-      expect(ready.order[0]).toBe('api-guard');
+    it('runs the local api, with the guard first, before every other middleware', () => {
+      expect(ready.order[0]).toBe('local-api');
     });
 
     it.each([

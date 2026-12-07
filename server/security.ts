@@ -7,7 +7,6 @@
  * SEC-22: Chat request validation, before any side effect
  */
 import type { IncomingMessage, ServerResponse } from 'http';
-import type { Plugin } from 'vite';
 
 import type { MCPServerConfig } from '../src/types/mcp.ts';
 import {
@@ -193,8 +192,8 @@ export function errorForLog(error: unknown): string {
 }
 
 /**
- * Connect middleware for the Vite dev and preview servers. Register it before every proxy and
- * before `server.proxy`: Vite runs middlewares from `configureServer` before its proxy middleware.
+ * Connect middleware. It is the first step of `createLocalApi` (server/app.ts), so it runs before
+ * every route and every proxy, in the Vite servers and in the standalone server.
  */
 export function createApiGuard() {
   return (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void): void => {
@@ -216,26 +215,6 @@ export function createApiGuard() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.end(JSON.stringify({ error: rejection.error }));
-  };
-}
-
-/**
- * The guard as a Vite plugin. It uses `enforce: 'pre'` and is the first plugin in vite.config.ts,
- * so its middleware runs before every other `configureServer` middleware. Vite adds all of those
- * before `server.proxy` and `preview.proxy`, so the guard also covers the plain proxies to Ollama
- * and LM Studio. vite.config.ts turns off Vite's own CORS middleware, which would otherwise answer
- * preflights from other localhost ports before the guard runs.
- */
-export function apiGuardPlugin(): Plugin {
-  return {
-    name: 'api-guard',
-    enforce: 'pre',
-    configureServer(server) {
-      server.middlewares.use(createApiGuard());
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(createApiGuard());
-    },
   };
 }
 
