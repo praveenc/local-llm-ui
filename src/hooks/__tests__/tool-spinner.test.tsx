@@ -4,13 +4,15 @@
  * keeps status "pending", and the UI shows "Running…" until the user leaves the chat.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationService } from '../../services/conversationService';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import type { ToolCallPart } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));

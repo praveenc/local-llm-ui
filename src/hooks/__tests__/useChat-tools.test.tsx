@@ -1,8 +1,11 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { useChat } from '../useChat';
 import type { ChatModel } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('../index', () => ({
   useConversation: () => ({ messages: undefined }),

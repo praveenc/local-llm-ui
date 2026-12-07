@@ -3,15 +3,16 @@
  * nothing, so the request must not go to the provider, and the chat says why.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
+import { countRows, withInMemoryStorage } from '../../test/storageHarness';
 import { replyStore } from '../../utils/replyStore';
 import { type ChatModel, useChat } from '../useChat';
+
+withInMemoryStorage();
 
 // The Kiro check before a send passes at once
 vi.mock('../../services/kiroSyncs', async (importOriginal) => ({
@@ -29,8 +30,6 @@ beforeEach(async () => {
   replyStore.clear();
   vi.mocked(notifyReply).mockClear();
   vi.mocked(toast.error).mockClear();
-  await db.conversations.clear();
-  await db.messages.clear();
   globalThis.fetch = vi.fn(async () => {
     throw new Error('The request must not go');
   }) as never;
@@ -67,8 +66,8 @@ describe('a send to a chat that another tab deleted', () => {
     // No toast and no new chat
     expect(toast.error).not.toHaveBeenCalled();
     expect(notifyReply).not.toHaveBeenCalled();
-    expect(await db.conversations.count()).toBe(0);
-    expect(await db.messages.count()).toBe(0);
+    expect((await countRows()).conversations).toBe(0);
+    expect((await countRows()).messages).toBe(0);
   });
 
   it('sends no request to Kiro either', async () => {
@@ -92,6 +91,6 @@ describe('a send to a chat that another tab deleted', () => {
     expect(globalThis.fetch).not.toHaveBeenCalled();
     expect(result.current.error).toBe('This chat was deleted in another tab.');
     expect(notifyReply).not.toHaveBeenCalled();
-    expect(await db.messages.count()).toBe(0);
+    expect((await countRows()).messages).toBe(0);
   });
 });

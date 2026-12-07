@@ -3,17 +3,20 @@
  * regenerate sends them again, and earlier files past the request budget go as a text line.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
-import { afterAll, afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
-import { db } from '../../db';
+import type { Storage } from '../../../server/storage/index.ts';
 import { conversationService } from '../../services/conversationService';
+import { seedRows, withInMemoryStorage } from '../../test/storageHarness';
 import type { FilePart } from '../../types/ai-messages';
 import { bytesToBase64 } from '../../types/ai-messages';
 import type { UIMessage } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
+import type { StorageParsedArgs } from '../../utils/storageApi';
 import { REQUEST_BUDGET, REQUEST_LIMIT, buildChatMessages, useChat } from '../useChat';
+
+const harness = withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -30,28 +33,6 @@ type SentMessage = {
   content: string;
   files: Array<{ name: string; format: string; bytes: string }>;
 };
-
-// The test database (fake-indexeddb) clones values with Node's structuredClone, so a stored
-// ArrayBuffer comes back from Node's realm. Dexie's live query cache copies a buffer of another
-// realm as an empty object, and the chat would see no bytes. A browser's IndexedDB returns the
-// page's own ArrayBuffer, so the test makes the clone return this realm's buffers.
-const nodeClone = globalThis.structuredClone;
-const isObject = (value: unknown) => Object.prototype.toString.call(value) === '[object Object]';
-const sameRealm = (value: unknown): unknown => {
-  if (Object.prototype.toString.call(value) === '[object ArrayBuffer]') {
-    return new Uint8Array(value as ArrayBuffer).slice().buffer;
-  }
-  if (Array.isArray(value)) return value.map(sameRealm);
-  if (isObject(value)) {
-    return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, sameRealm(v)]));
-  }
-  return value;
-};
-globalThis.structuredClone = ((value: unknown, options?: StructuredSerializeOptions) =>
-  sameRealm(nodeClone(value, options))) as typeof structuredClone;
-afterAll(() => {
-  globalThis.structuredClone = nodeClone;
-});
 
 const encoder = new TextEncoder();
 const originalFetch = globalThis.fetch;
@@ -155,7 +136,7 @@ describe('useChat files', () => {
       content: '',
       files: [{ name: 'photo.png', format: 'png', bytes: PNG }],
     });
-    const stored = await db.messages.where('conversationId').equals(id).sortBy('sequence');
+    const stored = await conversationService.getMessages(id);
     expect(stored[0].content).toBe('');
     expect((await conversationService.get(id))?.title).toBe('New Conversation');
   });
@@ -267,7 +248,7 @@ describe('useChat files', () => {
       await add('assistant', 'two');
 
       const { result } = renderChat(id);
-      // Two large files load slowly from fake-indexeddb when the host is busy
+      // Two large files load slowly from the test storage when the host is busy
       await waitFor(() => expect(result.current.messages).toHaveLength(4), { timeout: 10_000 });
       await act(async () => {
         await result.current.sendMessage('third');
@@ -293,17 +274,21 @@ describe('useChat files', () => {
   it('sends a file that was not kept as a text line, with its name', async () => {
     const bodies = mockReplies();
     const { id } = await conversationService.create();
-    await db.messages.add({
-      id: 'u1',
-      conversationId: id,
-      role: 'user',
-      content: 'look',
-      sequence: 1,
-      createdAt: new Date(),
-      provider: 'bedrock',
-      modelId: model.id,
-      modelName: model.name,
-      attachments: [{ id: 'a1', name: 'lost.png', format: 'png', sizeBytes: 9, kept: false }],
+    await seedRows({
+      messages: [
+        {
+          id: 'u1',
+          conversationId: id,
+          role: 'user',
+          content: 'look',
+          sequence: 1,
+          createdAt: new Date(),
+          provider: 'bedrock',
+          modelId: model.id,
+          modelName: model.name,
+          attachments: [{ id: 'a1', name: 'lost.png', format: 'png', sizeBytes: 9, kept: false }],
+        },
+      ],
     });
     const { result } = renderChat(id);
     await waitFor(() => expect(result.current.messages).toHaveLength(1));
@@ -344,10 +329,15 @@ describe('useChat files', () => {
   });
 
   it('over the storage cap still sends the file, and the message says "not kept"', async () => {
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      storage: { estimate: async () => ({ usage: 600 * 1024 * 1024, quota: 10 ** 12 }) },
-    });
+    // Over the cap, the server stores the files as metadata only
+    const { storage } = harness;
+    const handle = storage.handle.bind(storage);
+    vi.spyOn(storage, 'handle').mockImplementation(((op, args) => {
+      if (op !== 'messages.add') return handle(op, args);
+      const add = args as StorageParsedArgs<'messages.add'>;
+      const files = add.files?.map((file) => ({ ...file, data: undefined }));
+      return handle(op, { ...add, ...(files && { files }) });
+    }) as Storage['handle']);
     const bodies = mockReplies();
     const { id } = await conversationService.create();
     const { result } = renderChat(id);
@@ -393,7 +383,7 @@ describe('useChat files', () => {
       const newFile = bytesToBase64(new Uint8Array((512 * 1024 * 3) / 4).fill(4).buffer);
 
       const { result } = renderChat(id);
-      // A large earlier file loads slowly from fake-indexeddb when the host is busy
+      // A large earlier file loads slowly from the test storage when the host is busy
       await waitFor(() => expect(result.current.messages).toHaveLength(1), { timeout: 10_000 });
       await act(async () => {
         await result.current.sendMessage('third', [

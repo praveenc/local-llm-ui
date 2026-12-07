@@ -484,7 +484,7 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 
 - **Host allowlist on every request**, not only `/api`: `localhost:<port>`, `127.0.0.1:<port>`, or `[::1]:<port>`, with the listen port, case-insensitive. Any other Host, a Host with no port or another port, and a missing Host get `421 {"error":"Unknown host"}` with `Cache-Control: no-store`. The check runs before the `/api` routes and before the static files. It is stricter than Vite's check (exact names, exact port).
 - **Loopback only.** The server listens on `127.0.0.1` and `::1` (two listeners; it skips `::1` on a computer with no IPv6). It never listens on `0.0.0.0`, and there is no `--host` option. Other computers cannot connect.
-- **No automatic port change.** On `EADDRINUSE` the server stops with exit code 1 and tells you to stop the other server or use `--port N`. The chats (IndexedDB) and the keys (`localStorage`) belong to one exact origin, so a silent move to another port would show an empty app.
+- **No automatic port change.** On `EADDRINUSE` the server stops with exit code 1 and tells you to stop the other server or use `--port N`. The keys and the preferences (`localStorage`) belong to one exact origin, so a silent move to another port would show an empty app.
 - **One server at a time.** `~/.local-llm-ui/server.lock` (folder 0700, file 0600, created with `O_EXCL`) holds the pid and the port. A second server stops with a message that gives the port and the pid of the first one, and no path. A lock whose process is gone (`process.kill(pid, 0)` gives `ESRCH`) is replaced. The server removes the lock when it stops.
 - **Static files** (`server/static.ts`): GET and HEAD only, the security headers on every reply, and the path is decoded one time and must stay in `dist/` after `path.resolve`. `..` and an encoded `%2e%2e` give 404. No directory listing.
 - Errors give a reason, not a host path: a start error with a Node error code prints only the code.
@@ -492,6 +492,23 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 **Not in v1**: a per-launch token (design D1-8). A browser attack is stopped by SEC-13 and the Host check. A local process already runs as the user. Look at this again when a tool can run programs.
 
 **Tests**: `server/__tests__/host-check.test.ts` (the allowed forms, a wrong port, `evil.example:5173`, a missing Host, `localhost.evil.example`), `server/__tests__/static.test.ts`, `server/__tests__/server-lock.test.ts`, `server/__tests__/main.test.ts` (421 through the real server), and the `standalone` browser project (`e2e/standalone.spec.ts`), which sends a forged Host to the built server.
+
+### SEC-28: The Storage Routes and the Served Files
+
+**Risk**: From 2.0 the server keeps the chats, the messages, the attached files, and the saved prompts in SQLite (design 0002). Every page on the app's origin can call the storage routes, and the attached files can hold HTML or SVG. A stored file that the browser shows as a page of the app's origin runs its script with access to every chat. A generic table API, a path from the browser, or an error that shows SQL would give a page more than it needs.
+
+**Rules** (`server/storage/`):
+
+- **Behind the guard and the Host check.** The routes are in `createLocalApi` after the same-origin guard (SEC-13) and the provider gate, so the standalone server checks the Host first (SEC-27). They are not provider routes, so the provider gate never refuses them.
+- **Operations, not tables.** `POST /api/storage/<op>` runs one named operation of `src/utils/storageApi.ts` in one transaction. An unknown op gets 404 and another method gets 405. Only `GET /api/storage/files/<id>` and `GET /api/storage/events` are GETs, and they only read.
+- **Body limits and parsers first.** Each op has its own limit (64 KB by default, 11 MB for `messages.add`, 12 MB for `import.batch`), read with `readBodyWithLimit` (SEC-07). The op's parser checks the body before any database work (SEC-22). A failed check is `400 { error, code: 'invalid' }`, and the error names the field, never its value.
+- **No path from the browser.** Every id matches `^[A-Za-z0-9_-]{1,128}$` (D2-14). A file is at `data/files/<conversationId>/<fileId>`, made from two checked ids. The files route decodes the id one time and checks it again; `..%2F` gives 404.
+- **Files never run on the app's origin** (D2-7). The reply has `X-Content-Type-Options: nosniff`, `Content-Security-Policy: sandbox; default-src 'none'`, and `Cache-Control: private, max-age=31536000, immutable`. Only `image/png`, `image/jpeg`, `image/gif`, and `image/webp` show in place. Every other type, **SVG and HTML included**, gets `Content-Disposition: attachment`. A stored media type that is not a plain `type/subtype` is sent as `application/octet-stream`.
+- **Errors and logs** (D2-13). An error is `{ error, code }` with the status of its code: `not-found` 404, `conflict` 409, `too-large` 413, `invalid` 400, `unavailable` 503. A database error becomes `conflict` or `unavailable` with a fixed text: no SQL, no path, no value. A log line gives only the op name and an error code.
+- **Modes.** `~/.local-llm-ui/data/`, `data/files/`, each chat's folder, and `data/backups/` are 0700 (`ensurePrivateDirSync`, SEC-21). `app.db` is made with mode 0600 before SQLite opens it, so the `-wal` and `-shm` files get 0600 too. The umask is 0077 during the open where the process can set it. A file is written to a temp name with mode 0600, then renamed. A backup before a migration is 0600, and the 3 newest stay.
+- **No keys.** The database holds no API key. Keys stay in the preferences in `localStorage`.
+
+**Tests**: `server/storage/__tests__/routes.test.ts` (through `startServer` with a temporary home: 403 cross-site, 415 for a body that is not JSON, 413 over the limit, and 421 for a forged Host, for a read op, `messages.add`, `import.batch`, and the files GET; the headers of PNG, SVG, HTML, and a bad media type; the change feed), `server/storage/__tests__/db.test.ts` (the modes of the folders, `app.db`, `-wal`, `-shm`, and a backup), and `server/storage/__tests__/repository.test.ts`.
 
 ---
 
@@ -683,6 +700,7 @@ Items identified but not yet implemented (long-term):
 | 2026-12-05 | `ask_user` tool and its answer route (SEC-26) | 0 (new route: same-origin guard, 8 KB body, server-made id, listed choices only, one answer, every question ends) | — |
 | 2026-12-06 | Full project (second audit) | 5 (a request path `//` and a body upload that the browser stopped each made an unhandled rejection that stopped the dev server; a `Host` header with a bad port did the same on the Bedrock and Mantle routes; `mcp-status` sent the `JSON.parse` error text, which quotes the body with MCP env values, and had no small limit; SEC-03 let `0.0.0.0`, `127.0.0.2`, `[::ffff:127.0.0.1]`, and private IPv6 hosts through; a failed `kiro-cli` start sent its host path to the browser) | 5 of 5 |
 | 2026-12-06 | Standalone server (SEC-27) | 0 (new server: Host allowlist on every request, loopback only, no automatic port change, one server at a time, static paths stay in `dist/`) | — |
+| 2026-12-06 | SQLite storage routes and served files (SEC-28) | 0 (new routes: same-origin guard and Host check, a body limit and a parser for each op, no path from the browser, files as attachments with a sandbox CSP, 0700 folders and 0600 files) | — |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
@@ -702,7 +720,8 @@ server/
 ├── mcp-command.ts          # MCP: find the program of a stdio server on PATH (SEC-23)
 ├── mcp-import.ts           # MCP import: the fixed list of other tools' files, scan (no values) and read (selected servers) (SEC-24)
 ├── mcp-import-proxy.ts     # MCP import: POST /api/mcp/import/scan and /read, body limits, no path from the browser (SEC-24)
-├── private-files.ts        # The app's own folders: ensurePrivateDir (0700, owner check, SEC-21), errorCode
+├── private-files.ts        # The app's own folders: ensurePrivateDir and ensurePrivateDirSync (0700, owner check, SEC-21), errorCode
+├── storage/                # SQLite storage: /api/storage/<op>, files with attachment headers, events; 0700 and 0600 (SEC-28)
 ├── provider-settings.ts    # Provider choice: ~/.local-llm-ui/providers.json, 0600, atomic write, no keys (SEC-25)
 ├── providers-proxy.ts      # Provider choice: GET and POST /api/providers, and the gate of the provider routes (SEC-25)
 ├── ask-user.ts             # The ask_user tool and POST /api/ask-user/answer: server id, listed choices, one answer, time limit (SEC-26)

@@ -3,11 +3,12 @@
  * `titleEdited`. Edit or Regenerate from the first message deletes all rows (messageCount 0),
  * so the resend replaces a title that the user set.
  */
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { db } from '../../db';
+import { patchConversation, withInMemoryStorage } from '../../test/storageHarness';
 import { conversationService } from '../conversationService';
+
+withInMemoryStorage();
 
 const add = (conversationId: string, role: 'user' | 'assistant', content: string) =>
   conversationService.addMessage({
@@ -19,11 +20,6 @@ const add = (conversationId: string, role: 'user' | 'assistant', content: string
     modelId: 'model-x',
     modelName: 'Model X',
   });
-
-beforeEach(async () => {
-  await db.conversations.clear();
-  await db.messages.clear();
-});
 
 describe('a title that the user set survives a resend of the first message', () => {
   it('keeps the title after Edit of the first message (delete from 1, then add again)', async () => {
@@ -42,7 +38,7 @@ describe('a title that the user set survives a resend of the first message', () 
   it('keeps a title from Kiro after the first message is stored again', async () => {
     const { id } = await conversationService.create();
     await add(id, 'user', 'hello');
-    await db.conversations.update(id, { title: 'Kiro title', titleFromKiro: true });
+    await patchConversation(id, { title: 'Kiro title', titleFromKiro: true });
 
     await conversationService.deleteMessagesFromSequence(id, 1);
     await add(id, 'user', 'hello, edited');

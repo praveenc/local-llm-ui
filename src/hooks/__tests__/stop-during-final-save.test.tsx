@@ -3,14 +3,15 @@
  * the chat shows "Response stopped" (wasInterrupted) and no "Reply ready" toast comes.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -27,8 +28,6 @@ const originalFetch = globalThis.fetch;
 beforeEach(async () => {
   replyStore.clear();
   vi.mocked(notifyReply).mockClear();
-  await db.conversations.clear();
-  await db.messages.clear();
   vi.spyOn(console, 'log').mockImplementation(() => {});
 });
 afterEach(() => {

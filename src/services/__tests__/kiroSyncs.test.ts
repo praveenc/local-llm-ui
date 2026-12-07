@@ -1,9 +1,9 @@
-import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
+import { patchConversation, withInMemoryStorage } from '../../test/storageHarness';
 import { KIRO_COUNT_ONLY_SKIP, type KiroSessionOpenResponse } from '../../utils/kiroSessions';
 import { replyStore } from '../../utils/replyStore';
+import { conversationService } from '../conversationService';
 import { importKiroSession } from '../kiroImport';
 import {
   KIRO_CHECK_STATUS_DELAY_MS,
@@ -12,6 +12,8 @@ import {
   syncKiroChatOnOpen,
   trackKiroSync,
 } from '../kiroSyncs';
+
+withInMemoryStorage();
 
 const service = vi.hoisted(() => ({
   openSession: vi.fn(),
@@ -51,19 +53,17 @@ const answer = (turns: string[], skip: number, updatedAt = LATER): KiroSessionOp
 /** A chat that holds the turn "one" of SESSION, synced at AT */
 async function chat(kiro: { turns?: number; updatedAt?: string } = { turns: 1, updatedAt: AT }) {
   const id = await importKiroSession(SESSION, answer(['one'], 0, AT), { id: 'auto', name: 'auto' });
-  const stored = (await db.conversations.get(id))!.kiro!;
-  await db.conversations.update(id, {
+  const stored = (await conversationService.get(id))!.kiro!;
+  await patchConversation(id, {
     kiro: { ...stored, turns: kiro.turns, updatedAt: kiro.updatedAt },
   });
   return id;
 }
 
 const contents = async (id: string) =>
-  (await db.messages.where('conversationId').equals(id).sortBy('sequence')).map((m) => m.content);
+  (await conversationService.getMessages(id)).map((m) => m.content);
 
 beforeEach(async () => {
-  await db.conversations.clear();
-  await db.messages.clear();
   service.openSession.mockReset();
   service.checkSession.mockReset();
   vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -127,14 +127,14 @@ describe('prepareKiroSend (K11)', () => {
     await prepareKiroSend(id, onSync);
     expect(onSync).toHaveBeenCalledTimes(1);
     expect(await contents(id)).toEqual(['one', 'one!', 'two', 'two!']);
-    expect((await db.conversations.get(id))?.kiro).toMatchObject({ turns: 2, updatedAt: LATER });
+    expect((await conversationService.get(id))?.kiro).toMatchObject({ turns: 2, updatedAt: LATER });
   });
 
   it('goes on when the check fails', async () => {
     const id = await chat();
     service.checkSession.mockRejectedValue(new Error('Kiro could not open this session.'));
     await expect(prepareKiroSend(id, vi.fn())).resolves.toBeUndefined();
-    expect((await db.conversations.get(id))?.kiro).toMatchObject({ turns: 1, updatedAt: AT });
+    expect((await conversationService.get(id))?.kiro).toMatchObject({ turns: 1, updatedAt: AT });
   });
 
   it('does not check a chat with no turn count, or with no time (D24)', async () => {
@@ -236,7 +236,7 @@ describe('syncKiroChatOnOpen (K11)', () => {
     expect(service.openSession).toHaveBeenCalledWith(SESSION, KIRO_COUNT_ONLY_SKIP);
     expect(service.checkSession).not.toHaveBeenCalled();
     expect(await contents(id)).toEqual(['one', 'one!']);
-    expect((await db.conversations.get(id))?.kiro).toMatchObject({ turns: 2, updatedAt: LATER });
+    expect((await conversationService.get(id))?.kiro).toMatchObject({ turns: 2, updatedAt: LATER });
   });
 
   it('replays once for a chat with a count and no time', async () => {

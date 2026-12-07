@@ -17,12 +17,12 @@ How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that y
 
 ## Setup and run
 
-- Node.js 22.12 or later. Run `npm install`. It runs only `husky` (the Git hooks). There is no postinstall step.
+- Node.js 22.12 or later. Run `npm install`. It runs `husky` (the Git hooks) and the install script of `better-sqlite3` (`allowScripts` in `package.json`). The script gets a prebuilt binary. When none exists for your Node.js version or platform, it builds from source with Python and a C++ toolchain. After you change the Node.js version, run `npm rebuild better-sqlite3`.
 - For the browser scenarios, install Chromium one time: `npx playwright install chromium`.
 - Start the app with `npm run dev` (http://localhost:5173). All `/api` routes are in `server/app.ts` (`createLocalApi`). The `local-api` plugin in `vite.config.ts` mounts them in the dev and preview servers.
 - `npm run build && npm start` runs the standalone server (`server/main.ts`, built to `dist-server/`) at the same address. Do not run it and `npm run dev` together: they use the same port.
 - AWS credentials and `AWS_REGION` for Bedrock come from the usual AWS chain and the shell that runs `npm run dev`. Vite does not put `.env` values in `process.env`, so a `.env` file has no effect on the server.
-- The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`). Tests must never read or write the real folder (see [Tests](#tests)).
+- The dev server keeps its own files in `~/.local-llm-ui/` (`providers.json`, `kiro-settings.json`, and the chat database in `data/`). Tests must never read or write the real folder (see [Tests](#tests)).
 
 ## Commands
 
@@ -64,7 +64,7 @@ npm run dev                     # the app, for a manual check
 | Same-origin guard, body limits | `server/security.ts` |
 | Kiro (ACP) | `server/acp/` (generic), `server/kiro/` (Kiro adapter) |
 | Code shared by browser and server | `src/utils/` |
-| Stored chats | `src/db/schema.ts`, `src/services/conversationService.ts` |
+| Stored chats | `server/storage/`, `src/services/storageClient.ts`, `src/services/conversationService.ts` |
 | Preferences and API keys | `src/utils/preferences.ts` |
 
 ## Rules
@@ -116,10 +116,12 @@ A user who already has `~/.local-llm-ui/providers.json` gets the new provider tu
 - Vitest. Put tests in a `__tests__/` folder next to the code.
 - The default environment is jsdom. A server test starts with `// @vitest-environment node`.
 - A server test that touches the home folder injects a temporary home, as `createProviderSettings({ home })` does. A test that starts a real Vite server sets `HOME` to a temporary folder (see `server/__tests__/api-guard.test.ts`). Then the real `~/.local-llm-ui/` cannot change the result.
-- A component that calls a TanStack Query hook needs a `QueryClientProvider`. Many component tests render without one. Pass the data as a prop, or mock the hook, as `src/components/sidebar/__tests__/PreferencesDialog.test.tsx` does.
+- A test that reads or writes chats, messages, files, or saved prompts calls `withInMemoryStorage()` from `src/test/storageHarness.ts`, not fake-indexeddb. It gives each test a new SQLite database in memory, with the real op handlers. Seed rows through the services or `seedRows()`. The storage hooks need no `QueryClientProvider`.
+- A component that calls another TanStack Query hook needs a `QueryClientProvider`. Many component tests render without one. Pass the data as a prop, or mock the hook, as `src/components/sidebar/__tests__/PreferencesDialog.test.tsx` does.
 - Test the behavior that a user sees: roles and accessible names (`getByRole('button', { name: 'Retry' })`), not class names.
 - A test for a bug must fail without the fix. Check this one time before you finish.
 - Browser scenarios are in `e2e/` (Playwright). They use the fakes in `e2e/fixtures.ts`, not a real provider. A scenario fails on any page error or `console.error`.
+- The browser scenarios of one run share one server database, and they run in parallel. Give each chat that a scenario makes its own text, so that a locator finds only that chat.
 
 ## Docs to update
 

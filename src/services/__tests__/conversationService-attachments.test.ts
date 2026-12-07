@@ -1,19 +1,20 @@
 /**
- * The bytes of attached files in the `attachments` table (#102, D-C), with the real Dexie code
- * on `fake-indexeddb`: written with the message, read back, removed and copied with it, and
- * never at the cost of the message text.
+ * The bytes of attached files (#102, D-C), with the real storage on in-memory SQLite: written
+ * with the message, read back, removed and copied with it, and never at the cost of the message
+ * text.
  */
-import type DexieType from 'dexie';
-import 'fake-indexeddb/auto';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
+import type { Storage } from '../../../server/storage/index.ts';
+import { ATTACHMENT_STORAGE_CAP } from '../../../server/storage/repository.ts';
 import type { NewAttachment } from '../../db';
-import { ATTACHMENT_STORAGE_CAP, conversationService } from '../conversationService';
+import { countRows, seedRows, withInMemoryStorage } from '../../test/storageHarness';
+import { StorageError } from '../../utils/storageApi';
+import { conversationService } from '../conversationService';
 
-// Dexie's error classes from the app's own instance: a value import of 'dexie' here would load
-// it before fake-indexeddb is in place
-const Dexie = db.constructor as typeof DexieType;
+const harness = withInMemoryStorage();
+
+// The cap itself is server logic: server/storage/__tests__/repository.test.ts covers it
 
 const PNG = [137, 80, 78, 71, 13, 10, 26, 10];
 const PDF = [37, 80, 68, 70, 45];
@@ -38,13 +39,20 @@ const userMessage = (conversationId: string, n: number, content = `question ${n}
 
 const bytesOf = (data: ArrayBuffer) => [...new Uint8Array(data)];
 
-beforeEach(async () => {
-  await conversationService.clearAll();
-});
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.unstubAllGlobals();
 });
+
+/** The next `errors.length` writes of a message fail with these errors, in order */
+function failMessageWrites(...errors: Error[]) {
+  const { storage } = harness;
+  const handle = storage.handle.bind(storage);
+  vi.spyOn(storage, 'handle').mockImplementation(((op, args) => {
+    const error = op === 'messages.add' ? errors.shift() : undefined;
+    if (error) throw error;
+    return handle(op, args);
+  }) as Storage['handle']);
+}
 
 describe('conversationService attachments', () => {
   it('stores the files with the user message and reads the bytes back', async () => {
@@ -79,8 +87,7 @@ describe('conversationService attachments', () => {
     ]);
 
     expect(saved).toBeUndefined();
-    expect(await db.messages.count()).toBe(0);
-    expect(await db.attachments.count()).toBe(0);
+    expect(await countRows()).toMatchObject({ messages: 0, files: 0 });
   });
 
   it('removes the rows with the conversation, from a sequence on, and with clearAll', async () => {
@@ -105,7 +112,7 @@ describe('conversationService attachments', () => {
     expect(await conversationService.getAttachments(b.id)).toHaveLength(1);
 
     await conversationService.clearAll();
-    expect(await db.attachments.count()).toBe(0);
+    expect((await countRows()).files).toBe(0);
   });
 
   it('adds a file part for each file, and a fork points it at the copied row', async () => {
@@ -156,66 +163,24 @@ describe('conversationService attachments', () => {
     expect(await conversationService.getAttachments(id)).toHaveLength(2);
   });
 
-  it('over the cap (browser estimate) saves the text and the metadata only', async () => {
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      storage: { estimate: async () => ({ usage: ATTACHMENT_STORAGE_CAP, quota: 10 ** 12 }) },
-    });
+  it('a file that was not kept does not count for the cap', async () => {
     const { id } = await conversationService.create();
-    const saved = (await conversationService.addMessage(userMessage(id, 1, 'keep this text'), [
-      file('photo.png', 'png', 'image/png', PNG),
-    ]))!;
-
-    expect(saved.attachments).toEqual([
-      { id: expect.any(String), name: 'photo.png', format: 'png', sizeBytes: 8, kept: false },
-    ]);
-    const [stored] = await conversationService.getMessages(id);
-    expect(stored.content).toBe('keep this text');
-    expect(stored.attachments?.[0].kept).toBe(false);
-    expect(await db.attachments.count()).toBe(0);
-  });
-
-  it('over the cap (sum of the kept files in the message metadata, no estimate) saves the metadata only', async () => {
-    const { id } = await conversationService.create();
-    // A message whose metadata says that its kept file fills the cap (no row: the bytes are never read)
-    await db.messages.add({
-      ...userMessage('other', 1),
-      sequence: 1,
-      id: 'm0',
-      attachments: [
+    const other = await conversationService.create();
+    await seedRows({
+      messages: [
         {
-          id: 'big',
-          name: 'big.pdf',
-          format: 'pdf',
-          sizeBytes: ATTACHMENT_STORAGE_CAP,
-          kept: true,
-        },
-      ],
-    });
-    const each = vi.spyOn(db.attachments, 'each');
-    const toArray = vi.spyOn(db.attachments, 'toArray');
-    const saved = (await conversationService.addMessage(userMessage(id, 1), [
-      file('photo.png', 'png', 'image/png', PNG),
-    ]))!;
-    expect(saved.attachments?.[0].kept).toBe(false);
-    expect(await conversationService.getAttachments(id)).toEqual([]);
-    expect(each).not.toHaveBeenCalled();
-    expect(toArray).not.toHaveBeenCalled();
-  });
-
-  it('without an estimate, a file that was not kept does not count', async () => {
-    const { id } = await conversationService.create();
-    await db.messages.add({
-      ...userMessage('other', 1),
-      sequence: 1,
-      id: 'm0',
-      attachments: [
-        {
-          id: 'big',
-          name: 'big.pdf',
-          format: 'pdf',
-          sizeBytes: ATTACHMENT_STORAGE_CAP,
-          kept: false,
+          ...userMessage(other.id, 1),
+          sequence: 1,
+          id: 'm0',
+          attachments: [
+            {
+              id: 'big',
+              name: 'big.pdf',
+              format: 'pdf',
+              sizeBytes: ATTACHMENT_STORAGE_CAP,
+              kept: false,
+            },
+          ],
         },
       ],
     });
@@ -225,9 +190,9 @@ describe('conversationService attachments', () => {
     expect(saved.attachments?.[0].kept).toBe(true);
   });
 
-  const expectTextKept = async (error: unknown) => {
+  it('on a failure of the write with the files keeps the text', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(db.attachments, 'bulkAdd').mockImplementation(() => Dexie.Promise.reject(error));
+    failMessageWrites(new StorageError('unavailable', 'secret detail'));
     const { id } = await conversationService.create();
     const saved = (await conversationService.addMessage(userMessage(id, 1, 'still here'), [
       file('photo.png', 'png', 'image/png', PNG),
@@ -239,46 +204,33 @@ describe('conversationService attachments', () => {
     expect(stored[0].content).toBe('still here');
     expect(stored[0].attachments?.[0].kept).toBe(false);
     expect((await conversationService.get(id))?.messageCount).toBe(1);
-    expect(await db.attachments.count()).toBe(0);
-    return log;
-  };
-
-  it('on a QuotaExceededError of the put request (a Dexie BulkError) keeps the text', async () => {
-    const quota = new DOMException('q', 'QuotaExceededError');
-    const log = await expectTextKept(new Dexie.BulkError('x', { 0: quota }));
-    // The log has the error name only, never the value
+    expect((await countRows()).files).toBe(0);
+    // The log has the error code only, never the message
     expect(log).toHaveBeenCalledTimes(1);
-    expect(log.mock.calls[0].join(' ')).toContain('BulkError');
+    expect(log.mock.calls[0].join(' ')).toContain('unavailable');
+    expect(log.mock.calls[0].join(' ')).not.toContain('secret detail');
     expect(log.mock.calls[0].every((arg) => typeof arg === 'string')).toBe(true);
-  });
-
-  it('on a quota failure at commit time (AbortError with the quota inside) keeps the text', async () => {
-    await expectTextKept(new Dexie.AbortError('x', new DOMException('q', 'QuotaExceededError')));
-  });
-
-  it('on any other failure of the file write (a DataCloneError) keeps the text', async () => {
-    const log = await expectTextKept(new DOMException('could not clone', 'DataCloneError'));
-    expect(log.mock.calls[0].join(' ')).toContain('DataCloneError');
-    expect(log.mock.calls[0].join(' ')).not.toContain('could not clone');
   });
 
   it('rethrows when the write without the files also fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    vi.spyOn(db.attachments, 'bulkAdd').mockImplementation(() =>
-      Dexie.Promise.reject(new DOMException('q', 'DataCloneError'))
+    failMessageWrites(
+      new StorageError('unavailable', 'files failed'),
+      new StorageError('unavailable', 'disk gone')
     );
-    const add = db.messages.add.bind(db.messages);
-    let calls = 0;
-    vi.spyOn(db.messages, 'add').mockImplementation((...args) => {
-      calls += 1;
-      return calls === 1 ? add(...args) : Dexie.Promise.reject(new Error('disk gone'));
-    });
     const { id } = await conversationService.create();
     await expect(
       conversationService.addMessage(userMessage(id, 1), [
         file('photo.png', 'png', 'image/png', PNG),
       ])
     ).rejects.toThrow('disk gone');
+    expect(await conversationService.getMessages(id)).toEqual([]);
+  });
+
+  it('does not save a message without files again when its write fails', async () => {
+    failMessageWrites(new StorageError('unavailable', 'disk gone'));
+    const { id } = await conversationService.create();
+    await expect(conversationService.addMessage(userMessage(id, 1))).rejects.toThrow('disk gone');
     expect(await conversationService.getMessages(id)).toEqual([]);
   });
 

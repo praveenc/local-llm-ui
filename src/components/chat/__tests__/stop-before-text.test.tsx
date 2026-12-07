@@ -1,17 +1,19 @@
 /**
  * A reply that the user stops before any text, thinking, or tool call arrives (#238). The chat
  * saves no reply, so the question gets its own Retry. The test uses the real ChatContainer, the
- * real useChat hook, and a real (fake-indexeddb) database. Only the network is fake.
+ * real useChat hook, and a real database (SQLite in memory). Only the network is fake.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UnifiedModel } from '../../../hooks/useAllModels';
 import { conversationService } from '../../../services/conversationService';
+import { withInMemoryStorage } from '../../../test/storageHarness';
 import { replyStore } from '../../../utils/replyStore';
 import ChatContainer from '../ChatContainer';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -142,7 +144,8 @@ describe('Stop before the first text', () => {
     expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByText('the new answer')).toBeInTheDocument();
+    // The shown reply takes the id of its stored row after the save, so read it again
+    await waitFor(() => expect(screen.getByText('the new answer')).toBeInTheDocument());
     await act(async () => {
       await replyStore.whenFinished(id);
     });

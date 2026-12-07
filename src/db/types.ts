@@ -1,12 +1,12 @@
 /**
  * Database types for conversation persistence
  */
-import type { KiroSessionSync } from '../utils/kiroSessions';
-import type { StoredPart } from '../utils/messageParts';
-import type { SessionOptionValues } from '../utils/sessionOptions';
-import type { ThinkingEffort } from '../utils/thinkingEffort';
-import type { StoredToolCall } from '../utils/toolResults';
-import type { MessageUsage } from '../utils/usage';
+import type { KiroSessionSync } from '../utils/kiroSessions.ts';
+import type { StoredPart } from '../utils/messageParts.ts';
+import type { SessionOptionValues } from '../utils/sessionOptions.ts';
+import type { ThinkingEffort } from '../utils/thinkingEffort.ts';
+import type { StoredToolCall } from '../utils/toolResults.ts';
+import type { MessageUsage } from '../utils/usage.ts';
 
 export type Provider =
   | 'lmstudio'
@@ -64,7 +64,7 @@ interface MessageParameters {
 }
 
 /** Token usage of a reply; the same type that the server proxies send */
-export type { MessageUsage } from '../utils/usage';
+export type { MessageUsage } from '../utils/usage.ts';
 
 /** How a saved reply ended early */
 export type ReplyEnd = 'stopped' | 'failed';

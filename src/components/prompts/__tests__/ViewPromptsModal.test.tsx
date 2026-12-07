@@ -291,7 +291,7 @@ describe('ViewPromptsModal pager', () => {
     await user.click(screen.getByRole('button', { name: 'Delete' }));
     await waitFor(() => expect(screen.getByText('Prompt 00')).toBeInTheDocument());
 
-    // A live query (for example from another tab) adds prompts again: no jump to page 2
+    // A storage query (for example after a write in another tab) adds prompts again: no jump to page 2
     state.prompts = manyPrompts(25);
     rerender();
     expect(screen.getByText('Prompt 00')).toBeInTheDocument();

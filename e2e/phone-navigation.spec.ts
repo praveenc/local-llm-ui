@@ -8,7 +8,7 @@ test('on a phone, a chat picked in the navigation sheet opens and the sheet clos
 }) => {
   await fakeChat([{ content: 'Hello from the fake model.' }]);
   await page.goto('/');
-  await sendMessage(page, 'Say hello');
+  await sendMessage(page, 'Say hello from a phone');
   const chat = page.getByRole('main');
   await expect(chat.getByText('Hello from the fake model.')).toBeVisible();
   // The header buttons stay clear of the toast, which takes the full width on a phone
@@ -22,7 +22,7 @@ test('on a phone, a chat picked in the navigation sheet opens and the sheet clos
   await expect(
     page.getByRole('navigation', { name: 'Conversations', includeHidden: true })
   ).toHaveCount(1);
-  await sheet.getByRole('button', { name: 'Say hello', exact: true }).click();
+  await sheet.getByRole('button', { name: 'Say hello from a phone', exact: true }).click();
 
   await expect(sheet).toHaveCount(0);
   await expect(chat.getByText('Hello from the fake model.')).toBeVisible();

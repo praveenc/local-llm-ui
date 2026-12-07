@@ -93,11 +93,11 @@
     "@tailwindcss/vite": "^4.3.4",
     "@tanstack/react-query": "^5.106.1",
     "ai": "^7.0.163",
+    "better-sqlite3": "^12.11.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
     "dexie": "^4.4.7",
-    "dexie-react-hooks": "^4.4.0",
     "lucide-react": "^1.69.0",
     "nanoid": "^6.0.2",
     "ollama-ai-provider-v2": "^4.1.0",
@@ -120,6 +120,7 @@
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
     "@trivago/prettier-plugin-sort-imports": "^6.0.2",
+    "@types/better-sqlite3": "^9.6.0",
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
@@ -146,6 +147,7 @@
     "node": ">=22.12.0"
   },
   "allowScripts": {
+    "better-sqlite3": true,
     "fsevents": false
   }
 }

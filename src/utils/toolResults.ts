@@ -3,8 +3,8 @@
  *
  * Keep this file free of DOM and Node imports.
  */
-import type { Provider } from '../db/types';
-import type { ToolCallPart } from '../types/ai-messages';
+import type { Provider } from '../db/types.ts';
+import type { ToolCallPart } from '../types/ai-messages.ts';
 import { ASK_USER_TOOL, parseAskUserResult } from './askUser.ts';
 import { approvalOutcome, toStoredApproval } from './kiroPermissions.ts';
 import { WEB_SEARCH_PROVIDER_LABELS, isWebSearchProvider } from './webSearch.ts';

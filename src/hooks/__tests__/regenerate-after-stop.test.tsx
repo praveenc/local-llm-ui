@@ -3,14 +3,16 @@
  * still saves its reply so far. That save lands after the delete, before the new turn.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
+import { call } from '../../services/storageClient';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -158,7 +160,7 @@ describe('Regenerate right after Stop', () => {
       await send;
       await fork;
     });
-    const forkId = (await db.conversations.toArray()).find((c) => c.id !== id)!.id;
+    const forkId = (await call('conversations.listActive', {})).find((c) => c.id !== id)!.id;
     expect(await stored(forkId)).toEqual([
       'user: q1',
       'assistant: partial (stopped)',

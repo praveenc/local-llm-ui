@@ -4,11 +4,12 @@
  * that interleave (two tabs, an old run after the 5 s wait, a send during a Kiro sync) stored
  * two rows with one sequence. `addMessage` now gives the sequence in its own transaction.
  */
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { db } from '../../db';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { conversationService } from '../conversationService';
+
+withInMemoryStorage();
 
 const save = (conversationId: string, content: string) =>
   conversationService.addMessage({
@@ -20,11 +21,6 @@ const save = (conversationId: string, content: string) =>
     modelId: 'model-x',
     modelName: 'Model X',
   });
-
-beforeEach(async () => {
-  await db.conversations.clear();
-  await db.messages.clear();
-});
 
 describe('two saves for one chat at the same time', () => {
   it('gives each stored message its own sequence', async () => {

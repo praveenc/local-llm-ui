@@ -8,13 +8,13 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ReactNode } from 'react';
 
-import { db } from '../../db';
+import { conversationService } from '../../services/conversationService';
 import { runningKiroSync } from '../../services/kiroSyncs';
+import { patchConversation, seedRows, withInMemoryStorage } from '../../test/storageHarness';
 import {
   KIRO_COUNT_ONLY_SKIP,
   type KiroSessionOpenResponse,
@@ -25,6 +25,8 @@ import { loadPreferences, savePreferences } from '../../utils/preferences';
 import type { ChatModel } from '../useChat';
 import { useChat } from '../useChat';
 import { useKiroSessions } from '../useKiroSessions';
+
+withInMemoryStorage();
 
 const SESSION = 'sess_00000000-0000-4000-8000-000000000001';
 const DAY = 24 * 60 * 60 * 1000;
@@ -188,27 +190,31 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 
 /** A chat that holds the session's turns, synced at `updatedAt` */
 async function storeChat(turns: Turn[], kiroFields: Record<string, unknown> = {}) {
-  await db.conversations.add({
-    id: 'c1',
-    title: 'Session',
-    createdAt: new Date(kiro.updatedAt),
-    updatedAt: new Date(kiro.updatedAt),
-    status: 'active',
-    messageCount: turns.length * 2,
-    totalInputTokens: 0,
-    totalOutputTokens: 0,
-    providers: ['kiro'],
-    models: ['auto'],
-    kiro: {
-      sessionId: SESSION,
-      seenMessages: turns.length * 2,
-      turns: turns.length,
-      updatedAt: kiro.updatedAt,
-      ...kiroFields,
-    },
+  await seedRows({
+    conversations: [
+      {
+        id: 'c1',
+        title: 'Session',
+        createdAt: new Date(kiro.updatedAt),
+        updatedAt: new Date(kiro.updatedAt),
+        status: 'active',
+        messageCount: turns.length * 2,
+        totalInputTokens: 0,
+        totalOutputTokens: 0,
+        providers: ['kiro'],
+        models: ['auto'],
+        kiro: {
+          sessionId: SESSION,
+          seenMessages: turns.length * 2,
+          turns: turns.length,
+          updatedAt: kiro.updatedAt,
+          ...kiroFields,
+        },
+      },
+    ],
   });
-  await db.messages.bulkAdd(
-    turns.flatMap((t, i) => [
+  await seedRows({
+    messages: turns.flatMap((t, i) => [
       {
         id: `u${i}`,
         conversationId: 'c1',
@@ -231,12 +237,11 @@ async function storeChat(turns: Turn[], kiroFields: Record<string, unknown> = {}
         modelId: 'auto',
         modelName: 'auto',
       },
-    ])
-  );
+    ]),
+  });
 }
 
-const chatTexts = async () =>
-  (await db.messages.where('conversationId').equals('c1').sortBy('sequence')).map((m) => m.content);
+const chatTexts = async () => (await conversationService.getMessages('c1')).map((m) => m.content);
 
 function renderBoth() {
   const sessions = renderHook(() => useKiroSessions(vi.fn()), { wrapper });
@@ -281,8 +286,6 @@ beforeEach(async () => {
     .mockReset()
     .mockImplementation(async (id: string, skip: number, after: string) => check(id, skip, after));
   service.rememberSessionOptions.mockReset();
-  await db.conversations.clear();
-  await db.messages.clear();
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
 });
 
@@ -337,7 +340,7 @@ async function reloadLists() {
   });
 }
 
-const storedKiro = async () => (await db.conversations.get('c1'))?.kiro;
+const storedKiro = async () => (await conversationService.get('c1'))?.kiro;
 
 /** The sessions list never loads: the browser holds no list */
 function noList() {
@@ -474,7 +477,7 @@ describe('a chat with no turn count (D24)', () => {
     expect((await storedKiro())?.turns).toBe(3);
 
     // A send into a chat with no count does not check: the next open counts
-    await db.conversations.update('c1', { kiro: { ...(await storedKiro())!, turns: undefined } });
+    await patchConversation('c1', { kiro: { ...(await storedKiro())!, turns: undefined } });
     service.checkSession.mockClear();
     mockChatRoute('four');
     await act(async () => {

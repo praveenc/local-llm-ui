@@ -4,13 +4,15 @@
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../../db';
 import type { Conversation } from '../../../db/types';
 import type { UnifiedModel } from '../../../hooks/useAllModels';
+import { conversationService } from '../../../services/conversationService';
+import { patchConversation, seedRows, withInMemoryStorage } from '../../../test/storageHarness';
 import ChatContainer from '../ChatContainer';
+
+withInMemoryStorage();
 
 const chat = vi.hoisted(() => ({
   messages: [] as unknown[],
@@ -59,27 +61,31 @@ const text = (id: string, role: string, value: string, provider = 'bedrock') => 
 
 /** The record of the chat `conv-1`: ChatContainer reads it to know if it is a Kiro chat */
 const saveRecord = (extra: Partial<Conversation> = {}) =>
-  db.conversations.put({
-    id: 'conv-1',
-    title: 'Chat',
-    createdAt: new Date(),
-    updatedAt: new Date(),
-    status: 'active',
-    messageCount: 1,
-    totalInputTokens: 0,
-    totalOutputTokens: 0,
-    providers: ['bedrock'],
-    models: [],
-    ...extra,
+  seedRows({
+    conversations: [
+      {
+        id: 'conv-1',
+        title: 'Chat',
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        status: 'active',
+        messageCount: 1,
+        totalInputTokens: 0,
+        totalOutputTokens: 0,
+        providers: ['bedrock'],
+        models: [],
+        ...extra,
+      },
+    ],
   });
 
 /**
- * Lets the live query of the chat record give its result. The query started first, so its read
+ * Lets the storage query of the chat record give its result. The query started first, so its read
  * ends before this read, and the timeout lets React take the result.
  */
 const settle = () =>
   act(async () => {
-    await db.conversations.get('conv-1');
+    await conversationService.get('conv-1');
     await new Promise((resolve) => setTimeout(resolve, 0));
   });
 
@@ -106,7 +112,6 @@ const renderChat = async (model: UnifiedModel | null = bedrock) => {
 
 describe('Retry under a question with no reply', () => {
   beforeEach(async () => {
-    await db.conversations.clear();
     await saveRecord();
     chat.messages = [text('u1', 'user', 'a question')];
     chat.status = 'ready';
@@ -142,7 +147,10 @@ describe('Retry under a question with no reply', () => {
 
   it('shows no Retry in a chat with a Kiro session and no Kiro reply when another model is selected', async () => {
     // The first Kiro question was stopped before any text: the record has the Kiro session
-    await saveRecord({ providers: ['kiro'], kiro: { sessionId: 'session-1', seenMessages: 1 } });
+    await patchConversation('conv-1', {
+      providers: ['kiro'],
+      kiro: { sessionId: 'session-1', seenMessages: 1 },
+    });
     await renderChat();
     expect(screen.getByRole('log')).toHaveTextContent('a question');
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();

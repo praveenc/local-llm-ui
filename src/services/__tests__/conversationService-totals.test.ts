@@ -1,9 +1,10 @@
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { db } from '../../db';
 import type { Provider } from '../../db';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { conversationService } from '../conversationService';
+
+withInMemoryStorage();
 
 const add = (
   conversationId: string,
@@ -23,11 +24,6 @@ const add = (
     modelName: modelId,
     ...(usage && { usage: { ...usage, totalTokens: usage.inputTokens + usage.outputTokens } }),
   });
-
-beforeEach(async () => {
-  await db.conversations.clear();
-  await db.messages.clear();
-});
 
 describe('conversationService totals after a delete', () => {
   it('recomputes the count, the providers, and the models from the rows left', async () => {
@@ -70,17 +66,17 @@ describe('conversationService totals after a delete', () => {
 
 describe('conversationService.setMessageFeedback on the database', () => {
   it('fails for a message with no row', async () => {
-    await expect(conversationService.setMessageFeedback('gone', 'helpful')).rejects.toThrow(
-      'Message not found'
-    );
+    await expect(conversationService.setMessageFeedback('gone', 'helpful')).rejects.toMatchObject({
+      code: 'not-found',
+    });
   });
 
   it('saves, and saves the same value again without an error', async () => {
     const { id } = await conversationService.create();
     const message = (await add(id, 1, 'assistant', 'bedrock', 'model-x'))!;
     await conversationService.setMessageFeedback(message.id, 'helpful');
-    // Dexie counts 0 changed rows here; the row exists, so it is not a failure
+    // The value does not change; the row exists, so it is not a failure
     await conversationService.setMessageFeedback(message.id, 'helpful');
-    expect((await db.messages.get(message.id))?.feedback).toBe('helpful');
+    expect((await conversationService.getMessages(id))[0].feedback).toBe('helpful');
   });
 });

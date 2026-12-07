@@ -30,7 +30,9 @@ The React app runs in the browser. The server proxies keep AWS credentials and S
 - `npm run dev`: the Vite dev server. The `local-api` plugin in `vite.config.ts` mounts the routes. `npm run preview` mounts them too.
 - `npm start`: the standalone server (`server/main.ts`), after `npm run build`. It serves `dist/` and the same routes, with no Vite. It listens only on `127.0.0.1` and `::1`, and it refuses a request with another `Host` (421). Only one runs at a time (`~/.local-llm-ui/server.lock`).
 
-Do not run both at the same time: they use the same port. Keep port 5173, because the browser stores the chats and keys for one address.
+Do not run both at the same time: they use the same port. Keep port 5173, because the browser stores the API keys and preferences for one address.
+
+The server stores the chats, messages, attached files, and saved prompts in a SQLite database, `~/.local-llm-ui/data/app.db`, with the file bytes in `~/.local-llm-ui/data/files/`. Tests must never open this folder: a unit test uses `withInMemoryStorage()` (`src/test/storageHarness.ts`), and a server test gives `createStorage` a temporary home.
 
 To add a route, register it in `server/app.ts` after the provider gate.
 
@@ -46,6 +48,7 @@ To add a route, register it in `server/app.ts` after the provider gate.
 | `/api/ask-user/answer` | Your answer to the questions of the `ask_user` tool. It goes to the chat reply that waits for it (no outside call) |
 | `/api/kiro` | Kiro CLI on the computer that runs the app: status, sign-in, models, chat, permission answers, saved sessions, the folder for new chats, and account credits |
 | `/api/providers` | The providers that are on (`GET` reads, `POST` saves `~/.local-llm-ui/providers.json`). It is also the gate: a route of a provider that is off gets the error 403 |
+| `/api/storage/<op>`, `/api/storage/files/<id>`, `/api/storage/events` | The chats, messages, files, and saved prompts in the local database (`POST` for each operation, `GET` for the file bytes and the change feed). Not a provider route |
 | `/api/mcp/import/scan`, `/api/mcp/import/read` | The MCP servers in the config files of other tools (a fixed list of files in your home folder) |
 
 The routes accept requests only from the pages of the app. A request from a different website gets the error 403. A request with a body (`POST`, `PUT`, `PATCH`, or `DELETE`) that is not JSON gets the error 415. Scripts and `curl` can still call the routes: they do not send the headers of a browser, but a request with a body must send `Content-Type: application/json`.

@@ -1,10 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../../db';
 import type { Conversation } from '../../../db/types';
 import type { UnifiedModel } from '../../../hooks/useAllModels';
 import {
@@ -13,8 +11,11 @@ import {
   pendingSessionOptions,
 } from '../../../hooks/useSessionOptions';
 import { kiroService } from '../../../services/kiro';
+import { seedRows, withInMemoryStorage } from '../../../test/storageHarness';
 import type { SessionOptionsSnapshot } from '../../../utils/sessionOptions';
 import ChatContainer from '../ChatContainer';
+
+withInMemoryStorage();
 
 const chat = vi.hoisted(() => ({ status: 'idle' as string }));
 
@@ -120,7 +121,6 @@ const conversation = (kiro: Conversation['kiro']): Conversation => ({
 });
 
 beforeEach(async () => {
-  await db.conversations.clear();
   await loadDefaults(defaults);
 });
 
@@ -171,13 +171,15 @@ describe('ChatContainer session options (K9)', () => {
   });
 
   it("shows the chat's stored values after a reload", async () => {
-    await db.conversations.add(
-      conversation({
-        sessionId: SESSION,
-        seenMessages: 2,
-        options: { mode: 'agent-b', autopilot: 'off' },
-      })
-    );
+    await seedRows({
+      conversations: [
+        conversation({
+          sessionId: SESSION,
+          seenMessages: 2,
+          options: { mode: 'agent-b', autopilot: 'off' },
+        }),
+      ],
+    });
     const first = render(chatElement(kiroModel, 'conv-k9'));
     expect(await screen.findByRole('button', { name: 'Agent: Agent B' })).toBeInTheDocument();
     first.unmount();
@@ -190,9 +192,11 @@ describe('ChatContainer session options (K9)', () => {
   });
 
   it("uses the session's own lists when the tab has them", async () => {
-    await db.conversations.add(
-      conversation({ sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-c' } })
-    );
+    await seedRows({
+      conversations: [
+        conversation({ sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-c' } }),
+      ],
+    });
     kiroService.rememberSessionOptions(SESSION, {
       mode: { ...defaults.mode!, currentValue: 'agent-c', values: agents('agent-a', 'agent-c') },
       options: [],

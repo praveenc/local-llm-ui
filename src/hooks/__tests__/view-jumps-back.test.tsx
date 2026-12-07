@@ -6,19 +6,21 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useState } from 'react';
 
 import { Sidebar } from '../../components/sidebar/Sidebar';
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { kiroService } from '../../services/kiro';
+import { call } from '../../services/storageClient';
+import { countRows, withInMemoryStorage } from '../../test/storageHarness';
 import type { KiroSessionOpenResponse } from '../../utils/kiroSessions';
 import { loadPreferences, savePreferences } from '../../utils/preferences';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -34,7 +36,7 @@ vi.mock('../useKiroStatus', () => ({
   useKiroStatus: () => ({ status: { state: 'signed-in' }, refresh: vi.fn(), isRefreshing: false }),
 }));
 vi.mock('../../components/prompts', () => ({ ViewPromptsModal: () => null }));
-// The sidebar's conversation list, without the dates that IndexedDB stores
+// The sidebar's conversation list, without the dates that the storage stores
 vi.mock('../useConversations', () => ({
   useConversations: () => ({
     conversations: [
@@ -50,8 +52,6 @@ const originalFetch = globalThis.fetch;
 
 beforeEach(async () => {
   replyStore.clear();
-  await db.conversations.clear();
-  await db.messages.clear();
   globalThis.fetch = vi.fn(async () => ({
     ok: true,
     body: { getReader: () => ({ read: async () => ({ done: true, value: undefined }) }) },
@@ -98,7 +98,7 @@ describe('open another chat while a new chat is created', () => {
     await act(async () => {
       await send;
     });
-    await waitFor(async () => expect(await db.conversations.count()).toBe(2));
+    await waitFor(async () => expect((await countRows()).conversations).toBe(2));
 
     // The view stays on the chat that the user opened
     expect(onConversationChange).not.toHaveBeenCalled();
@@ -135,7 +135,7 @@ describe('open another chat while a new chat is created', () => {
     });
 
     // The new chat has its message, and the open chat stays the chat that the user opened
-    const created = (await db.conversations.toArray()).find((c) => c.id !== other.id)!;
+    const created = (await call('conversations.listActive', {})).find((c) => c.id !== other.id)!;
     const stored = await conversationService.getMessages(created.id);
     expect(stored[0]).toMatchObject({ role: 'user', content: 'first message of a new chat' });
     expect(replyStore.onScreen()).toBe(other.id);
@@ -241,7 +241,7 @@ describe('open another chat while a new chat is created', () => {
       turnsLeftOut: 0,
     });
     await waitFor(() => expect(screen.queryByText('Importing…')).not.toBeInTheDocument());
-    expect(await db.conversations.count()).toBe(1);
+    expect((await countRows()).conversations).toBe(1);
 
     // The chat that the user opened stays open
     expect(lunch.getAttribute('aria-current')).toBe('page');
@@ -283,7 +283,7 @@ describe('open another chat while a new chat is created', () => {
     await user.click(await screen.findByRole('button', { name: /Deploy from the terminal/ }));
 
     await waitFor(() => expect(onSelectConversation).toHaveBeenCalledTimes(1));
-    const imported = await db.conversations.toCollection().first();
+    const [imported] = await call('conversations.listActive', {});
     expect(onSelectConversation).toHaveBeenCalledWith(imported?.id);
   });
 });

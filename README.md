@@ -14,6 +14,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 
 - [Features](#features)
 - [Installation](#installation)
+- [Upgrade to 2.0](#upgrade-to-20)
 - [Documentation](#documentation)
 - [Project structure](#project-structure)
 - [Technologies](#technologies)
@@ -28,7 +29,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 - **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. Import the servers that you already set up in other tools. Let the model stop and ask you multiple-choice questions in the chat, then go on with your answers.
 - **Instructions:** Write your own instructions once in **Preferences → Chat**. The model gets them in every chat.
 - **Documents and images:** Attach images, PDFs, and text files to the models that can read them.
-- **Private by default:** Keep all chats in your browser (IndexedDB). No account is necessary.
+- **Private by default:** Keep all chats on your computer, in a SQLite database in `~/.local-llm-ui/data/`. No account is necessary.
 - **Your workflow:** Search and rename chats, save prompts and import them from Markdown or text files (type `/` in the chat input to use one), ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant. On a narrow screen, the chat list closes after you pick a chat, start a new chat, or open **Preferences**.
 
 ## Installation
@@ -89,16 +90,36 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 
 3. Open `http://localhost:5173`. The server opens it for you when you start it from a terminal.
 
-Keep the address `http://localhost:5173`. The browser keeps your chats and your API keys for one exact address. On another port or host name, the app is empty.
+Keep the address `http://localhost:5173`. The browser keeps your API keys and preferences for one exact address. On another port or host name, you must type them again. The chats are on the server, so each address shows them.
 
 Do not run `npm start` and `npm run dev` at the same time. They use the same port. Only one `npm start` server runs at a time.
 
 Options (put them after `--`, for example `npm start -- --no-open`):
 
-- `--port N`: use port N (1024 to 65535). The app on that port does not show the chats and keys of port 5173.
+- `--port N`: use port N (1024 to 65535). The app on that port does not show the API keys and preferences of port 5173.
 - `--no-open`: do not open the browser.
 
 The server listens only on your computer (`127.0.0.1` and `::1`). Other computers on the network cannot connect.
+
+## Upgrade to 2.0
+
+Version 2.0 moves your chats, their files, and your saved prompts from the browser (IndexedDB) to a SQLite database on your computer, in `~/.local-llm-ui/data/`. Your API keys and preferences stay in the browser.
+
+1. Get the new version and install the dependencies again:
+
+   ```bash
+   git pull
+   npm install
+   ```
+
+   `npm install` gets a prebuilt `better-sqlite3` binary for your computer. If it cannot, see [npm install cannot build better-sqlite3](docs/troubleshooting.md#npm-install-cannot-build-better-sqlite3).
+
+2. Start the app and open the same address as before, for example `http://localhost:5173`.
+3. The app shows **Moving your chats** one time, with the number of chats that it moved. Do not close the tab until the chats show.
+
+The import keeps the browser copy of your chats, so a failed import loses nothing. If the import fails, see [The chat import failed](docs/troubleshooting.md#the-chat-import-failed).
+
+The browser keeps chats for each address. If you used more than one address (for example `http://localhost:5173` and `http://127.0.0.1:5173`), open each one time. The app imports the chats of each address into the same database.
 
 ## Documentation
 
@@ -127,7 +148,7 @@ local-llm-ui/
 │   │   ├── prompts/       # Saved prompts
 │   │   ├── sidebar/       # Sidebar, preferences, MCP settings
 │   │   └── ui/            # shadcn/ui components
-│   ├── db/                # Dexie.js (IndexedDB) schema
+│   ├── db/                # Stored types, and the old IndexedDB schema for the 2.0 import
 │   ├── hooks/             # React hooks
 │   ├── layout/            # App shell and layout
 │   ├── services/          # Provider model lists, conversations, saved prompts
@@ -144,7 +165,7 @@ local-llm-ui/
 - [shadcn/ui](https://ui.shadcn.com/) with [Radix UI](https://www.radix-ui.com/) and [Tailwind CSS 4](https://tailwindcss.com/)
 - [Vercel AI SDK](https://ai-sdk.dev/) for streaming and tool calls
 - [AI SDK MCP client](https://ai-sdk.dev/docs/ai-sdk-core/mcp-tools) for MCP servers
-- [Dexie.js](https://dexie.org/) for data in IndexedDB
+- [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) for the chats on your computer, and [Dexie.js](https://dexie.org/) to import the old chats from IndexedDB
 - [TanStack Query](https://tanstack.com/query) for provider data
 - [Streamdown](https://github.com/vercel/streamdown) and [Shiki](https://shiki.style/) for Markdown and code blocks
 

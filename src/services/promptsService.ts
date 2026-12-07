@@ -1,7 +1,6 @@
 /**
- * Service for managing saved prompts in Dexie DB
+ * Service for managing saved prompts. They live in the local server's database (design 0002).
  */
-import { db } from '../db';
 import type { CreateSavedPromptInput, SavedPrompt } from '../db';
 import {
   IMPORTED_PROMPT_CATEGORY,
@@ -10,6 +9,7 @@ import {
   isPromptFileName,
   parsePromptFile,
 } from '../utils/promptImport';
+import { call } from './storageClient';
 
 class PromptsService {
   /**
@@ -18,43 +18,32 @@ class PromptsService {
   async savePrompt(
     input: Omit<CreateSavedPromptInput, 'createdAt' | 'updatedAt'>
   ): Promise<string> {
-    // One prompt for one text (the Save Prompt dialog says this before you click Save)
-    const content = input.content.trim();
-    const same = (await db.savedPrompts.toArray()).find((p) => p.content.trim() === content);
-    if (same) throw new Error(`This text is already saved as "${same.name}"`);
-
-    const now = new Date();
-    const id = crypto.randomUUID();
-
-    const prompt: SavedPrompt = {
-      id,
+    // One prompt for one text: the server throws a conflict with the name of the saved prompt
+    const prompt = await call('prompts.save', {
       name: input.name,
       content: input.content,
       category: input.category || 'default',
-      createdAt: now,
-      updatedAt: now,
-    };
-
-    await db.savedPrompts.add(prompt);
-    return id;
+    });
+    return prompt.id;
   }
 
   /**
    * Delete a prompt
    */
   async deletePrompt(id: string): Promise<void> {
-    await db.savedPrompts.delete(id);
+    await call('prompts.delete', { id });
   }
 
   /**
    * Save each Markdown or text file as a prompt in the "imported" category. A file that is not a
    * prompt (another type, too large, no text) or that has the text of a saved prompt is skipped,
-   * with the reason. The files stay in the browser: nothing goes to the server.
+   * with the reason. The files are read in the browser: only the prompts go to the server.
    */
   async importFiles(files: readonly File[]): Promise<PromptImportResult> {
-    const saved = new Set((await db.savedPrompts.toArray()).map((p) => p.content.trim()));
+    const saved = new Set((await call('prompts.list', {})).map((p) => p.content.trim()));
     const result: PromptImportResult = { imported: [], skipped: [] };
     const prompts: SavedPrompt[] = [];
+    const fileNames: string[] = [];
     const now = Date.now();
 
     for (const file of files) {
@@ -96,10 +85,17 @@ class PromptsService {
         createdAt,
         updatedAt: createdAt,
       });
-      result.imported.push(parsed.name);
+      fileNames.push(file.name);
     }
 
-    if (prompts.length > 0) await db.savedPrompts.bulkAdd(prompts);
+    if (prompts.length === 0) return result;
+    // The server checks the text again: a prompt saved meanwhile (another tab) is a duplicate
+    const late = new Set((await call('prompts.addMany', { prompts })).skipped);
+    prompts.forEach((prompt, index) => {
+      if (late.has(prompt.id))
+        result.skipped.push({ fileName: fileNames[index], reason: 'duplicate' });
+      else result.imported.push(prompt.name);
+    });
     return result;
   }
 }

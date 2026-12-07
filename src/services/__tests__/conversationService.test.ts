@@ -1,61 +1,70 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { db } from '../../db';
+import { patchConversation, withInMemoryStorage } from '../../test/storageHarness';
+import { StorageError } from '../../utils/storageApi';
 import { conversationService } from '../conversationService';
 
-vi.mock('../../db', () => ({
-  db: {
-    messages: { get: vi.fn(), update: vi.fn() },
-    conversations: { update: vi.fn() },
-    transaction: vi.fn((_mode: string, _tables: unknown, work: () => Promise<unknown>) => work()),
-  },
-}));
+withInMemoryStorage();
+
+async function storedMessage() {
+  const { id } = await conversationService.create();
+  const message = await conversationService.addMessage({
+    conversationId: id,
+    role: 'assistant',
+    content: 'Hi',
+    createdAt: new Date(),
+    provider: 'ollama',
+    modelId: 'm',
+    modelName: 'M',
+  });
+  return { conversationId: id, messageId: message!.id };
+}
+
+const feedbackOf = async (conversationId: string) =>
+  (await conversationService.getMessages(conversationId))[0].feedback;
 
 describe('conversationService.setMessageFeedback', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(db.messages.get).mockResolvedValue({ id: 'm1' } as never);
-    vi.mocked(db.messages.update).mockResolvedValue(1);
-  });
-
   it('stores the rating on the message', async () => {
-    await conversationService.setMessageFeedback('m1', 'helpful');
-    expect(db.messages.update).toHaveBeenCalledWith('m1', { feedback: 'helpful' });
+    const { conversationId, messageId } = await storedMessage();
+    await conversationService.setMessageFeedback(messageId, 'helpful');
+    expect(await feedbackOf(conversationId)).toBe('helpful');
   });
 
   it('clears the rating when given null', async () => {
-    await conversationService.setMessageFeedback('m1', null);
-    expect(db.messages.update).toHaveBeenCalledWith('m1', { feedback: undefined });
+    const { conversationId, messageId } = await storedMessage();
+    await conversationService.setMessageFeedback(messageId, 'helpful');
+    await conversationService.setMessageFeedback(messageId, null);
+    expect(await feedbackOf(conversationId)).toBeUndefined();
   });
 
   it('fails when the message has no row', async () => {
-    vi.mocked(db.messages.get).mockResolvedValue(undefined);
-    vi.mocked(db.messages.update).mockResolvedValue(0);
-    await expect(conversationService.setMessageFeedback('gone', 'helpful')).rejects.toThrow();
-    expect(db.messages.update).not.toHaveBeenCalled();
+    const error = await conversationService
+      .setMessageFeedback('gone', 'helpful')
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(StorageError);
+    expect(error).toMatchObject({ code: 'not-found' });
   });
 
-  it('does not fail when the value is already stored (update counts 0)', async () => {
-    vi.mocked(db.messages.update).mockResolvedValue(0);
-    await expect(conversationService.setMessageFeedback('m1', 'helpful')).resolves.toBeUndefined();
+  it('does not fail when the value is already stored', async () => {
+    const { messageId } = await storedMessage();
+    await conversationService.setMessageFeedback(messageId, 'helpful');
+    await expect(conversationService.setMessageFeedback(messageId, 'helpful')).resolves.toBe(
+      undefined
+    );
   });
 });
 
 describe('conversationService.rename', () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(db.conversations.update).mockResolvedValue(1);
-  });
-
   it('changes only the title, so updatedAt keeps the date of the last message', async () => {
-    await conversationService.rename('c1', 'New name');
-    expect(db.conversations.update).toHaveBeenCalledTimes(1);
-    expect(db.conversations.update).toHaveBeenCalledWith('c1', {
-      title: 'New name',
-      titleEdited: true,
-      titleFromKiro: false,
-    });
-    const changes = vi.mocked(db.conversations.update).mock.calls[0][1];
-    expect(changes).not.toHaveProperty('updatedAt');
+    const { conversationId } = await storedMessage();
+    await patchConversation(conversationId, { titleFromKiro: true });
+    const before = (await conversationService.get(conversationId))!;
+
+    await conversationService.rename(conversationId, 'New name');
+
+    const after = await conversationService.get(conversationId);
+    expect(after).toMatchObject({ title: 'New name', titleEdited: true });
+    expect(after?.titleFromKiro).toBeFalsy();
+    expect(after?.updatedAt).toEqual(before.updatedAt);
   });
 });

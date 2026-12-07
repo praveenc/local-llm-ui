@@ -1,16 +1,14 @@
-import { useLiveQuery } from 'dexie-react-hooks';
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ChatContainer } from '../components/chat';
 import { PreferencesDialog, Sidebar } from '../components/sidebar';
-import { db } from '../db';
 import { useAllModels } from '../hooks/useAllModels';
 import type { UnifiedModel } from '../hooks/useAllModels';
 import { useConversationMutations } from '../hooks/useConversationMutations';
 import { useKiroStatus } from '../hooks/useKiroStatus';
 import { useProviderSelection } from '../hooks/useProviderSelection';
 import { useResolvedVisualMode } from '../hooks/useResolvedVisualMode';
+import { useStoredConversation } from '../hooks/useStorageQuery';
 import { conversationService } from '../services';
 import { setFallbackReplyOpener } from '../services/replyNotices';
 import {
@@ -48,19 +46,25 @@ import {
 } from '../utils/webSearch';
 import { AppLayout } from './AppLayout';
 import { ProviderSetup } from './ProviderSetup';
+import { StorageImport } from './StorageImport';
 
 const toModelRef = (message?: { modelId: string; provider: Provider }): ModelRef | undefined =>
   message ? { id: message.modelId, provider: message.provider } : undefined;
 
 /**
  * Reads the provider choice first (SEC-25): the first-run screen when there is none, else the app
- * with the providers that are on. Nothing fetches a model before the choice is known.
+ * with the providers that are on. Nothing fetches a model before the choice is known. The one-time
+ * chat import from IndexedDB runs between the two (design 0002).
  */
 export default function AppShell() {
   const { data: selection } = useProviderSelection();
   if (!selection) return <div className="min-h-svh bg-background" aria-busy="true" />;
   if (!selection.configured) return <ProviderSetup />;
-  return <AppMain enabledProviders={selection.enabled} />;
+  return (
+    <StorageImport>
+      <AppMain enabledProviders={selection.enabled} />
+    </StorageImport>
+  );
 }
 
 function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }) {
@@ -89,11 +93,7 @@ function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const { updateConversationTitle } = useConversationMutations();
   // Header title; follows renames in the sidebar and in the header
-  const activeTitle = useLiveQuery(
-    async () =>
-      activeConversationId ? (await db.conversations.get(activeConversationId))?.title : undefined,
-    [activeConversationId]
-  );
+  const activeTitle = useStoredConversation(activeConversationId)?.title;
 
   // Load user preferences
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(() => loadPreferences());

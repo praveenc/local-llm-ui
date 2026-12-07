@@ -4,14 +4,15 @@
  * chat after the Kiro check fails (a database error).
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { replyStore } from '../../utils/replyStore';
 import { type ChatModel, useChat } from '../useChat';
+
+withInMemoryStorage();
 
 // The Kiro check (it never rejects) waits until the test ends it
 const check = vi.hoisted(() => ({
@@ -38,8 +39,6 @@ const kiro: ChatModel = { id: 'claude-opus-5.5', name: 'Claude Opus 5.5', provid
 beforeEach(async () => {
   replyStore.clear();
   vi.mocked(notifyReply).mockClear();
-  await db.conversations.clear();
-  await db.messages.clear();
   vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => vi.restoreAllMocks());

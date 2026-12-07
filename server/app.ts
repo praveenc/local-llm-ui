@@ -7,6 +7,7 @@
  * Register a new route after the provider gate.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
 import type { Connect } from 'vite';
 
 import { createAISDKProxy } from './aisdk-proxy.ts';
@@ -26,24 +27,33 @@ import { createPlainProxy } from './plain-proxy.ts';
 import { createProviderSettings } from './provider-settings.ts';
 import { createProvidersProxy } from './providers-proxy.ts';
 import { createApiGuard } from './security.ts';
+import { type Storage, createStorage } from './storage/index.ts';
+import { createStorageRoutes } from './storage/routes.ts';
 
 export interface LocalApi {
   /** A Connect middleware: it answers an `/api` request, or calls `next()` */
   handle(req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void): void;
-  /** Stops the MCP servers and the Kiro agent */
+  /** Stops the MCP servers and the Kiro agent, and closes the database */
   close(): Promise<void>;
 }
 
-/** `home` is for tests. The default is the real home folder of each module. */
-export function createLocalApi(opts: { home?: string } = {}): LocalApi {
+/**
+ * `home` is for tests. The default is the real home folder of each module. `storage` is for tests
+ * too; the default is the database in `home` (design 0002).
+ */
+export function createLocalApi(opts: { home?: string; storage?: Storage } = {}): LocalApi {
   const { home } = opts;
   const kiro = createKiroProxy();
+  const storage = opts.storage ?? createStorage({ home: home ?? homedir() });
+  const storageRoutes = createStorageRoutes(storage);
   const handlers: Connect.NextHandleFunction[] = [
     // Rejects cross-site requests to /api (SEC-13). Keep it first, before every route
     createApiGuard(),
     // The provider choice (GET and POST /api/providers) and the gate of the provider routes: a
     // provider that is off gets a 403 (SEC-25). Before every provider route
     createProvidersProxy(home ? { settings: createProviderSettings({ home }) } : {}),
+    // Chats, messages, files, and saved prompts (SEC-28). Not a provider route
+    storageRoutes,
     // The answers to the ask_user tool of the chat proxies (not Kiro or Mantle) (SEC-26)
     async (req, res, next) => {
       const path = (req.url ?? '').split('?')[0];
@@ -127,6 +137,8 @@ export function createLocalApi(opts: { home?: string } = {}): LocalApi {
     },
     async close() {
       kiro.close();
+      storageRoutes.close();
+      storage.close();
       await closeAllMCPClients();
     },
   };

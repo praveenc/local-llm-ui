@@ -112,7 +112,7 @@ describe('model pick while the model lists load', () => {
   });
 
   it('keeps the model that the user picked when a slow default lookup ends after the pick', async () => {
-    // The lookup of the new chat's default model (a slow IndexedDB read) is still running
+    // The lookup of the new chat's default model (a slow storage read) is still running
     let finishLookup: () => void = () => {};
     vi.spyOn(conversationService, 'getLatestMessageForProvider').mockReturnValue(
       new Promise((resolve) => {
