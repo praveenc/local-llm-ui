@@ -7,6 +7,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.10.0] - 2026-12-06
+
+PR numbers link to GitHub.
+
+Version 1.10.0 gives the model the tool work of earlier replies, and adds a local server that runs without the dev server. The model now sees the tool calls and tool results of earlier replies in the chat, so it can use an earlier web search or tool result. A reply keeps its order of text and tool steps after a reload. `npm start` runs the built app as a local server on `http://localhost:5173`.
+
+**Upgrade notes.**
+
+- Chats, saved prompts, and preferences do not change, and there is no database change. Old chats open as before. Version 1.9.2 can still open the chats that 1.10.0 saves.
+- A chat with tool calls sends more tokens in each request, because the model gets the tool results of the last 2 user turns in full. Older turns send the short results.
+- `npm run build` also builds the server in `dist-server/`. Run `npm start` after it. Do not run `npm start` and `npm run dev` at the same time. Both use port 5173, so the second one stops with a message.
+- Keep the address `http://localhost:5173`. Your chats and API keys belong to this exact address in the browser. Another port or host name shows an empty app.
+- Version 2.0 moves the chats from the browser into a SQLite file under `~/.local-llm-ui/`. It imports them from `http://localhost:5173`, so keep this address until then.
+- No new packages. `npm install` is not necessary.
+
 ### 2026-12
 
 #### Added
@@ -811,7 +826,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.9.2...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.10.0...HEAD
+[1.10.0]: https://github.com/praveenc/local-llm-ui/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/praveenc/local-llm-ui/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/praveenc/local-llm-ui/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/praveenc/local-llm-ui/compare/v1.8.0...v1.9.0
