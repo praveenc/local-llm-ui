@@ -11,6 +11,7 @@ import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { type ToolCallPart, getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
+import { TOOL_ENDED_EARLY } from '../../utils/toolResults';
 import { useChat } from '../useChat';
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
@@ -228,6 +229,17 @@ describe('useChat: a stopped or failed reply (#134)', () => {
     const rows = await stored(a);
     expect(rows[3].endedAs).toBe('stopped');
     expect(rows[3].toolCalls?.[0]).toMatchObject({ toolCallId: 't1', status: 'error' });
+    // The parts close the call with an error result, so the next request can send it
+    expect(rows[3].parts).toEqual([
+      { type: 'tool-call', toolCallId: 't1', toolName: 'web_search', input: { q: 'x' } },
+      {
+        type: 'tool-result',
+        toolCallId: 't1',
+        toolName: 'web_search',
+        output: TOOL_ENDED_EARLY,
+        isError: true,
+      },
+    ]);
     const part = result.current.messages
       .at(-1)!
       .parts.find((p): p is ToolCallPart => p.type === 'tool-call');
@@ -259,6 +271,70 @@ describe('useChat: a stopped or failed reply (#134)', () => {
       ['assistant', 'partial'],
       ['user', 'q3'],
     ]);
+  });
+
+  it('saves the parts of a reply in stream order, and sends its tool steps after a reopen', async () => {
+    const a = await chatWith('q1', 'a1');
+    const output = {
+      results: [{ title: 'T', url: 'https://a.example', content: 'c'.repeat(900) }],
+    };
+    const bodies = mockFetch([
+      {
+        events: [
+          { reasoning: 'Plan' },
+          { content: 'Let me look.' },
+          { toolCall: { id: 't1', name: 'webSearch', args: { query: 'x' } } },
+          { toolResult: { id: 't1', name: 'webSearch', result: output } },
+          { content: 'Found it.' },
+        ],
+      },
+      { events: [{ content: 'ok' }] },
+    ]);
+    const first = renderChat(a);
+    await waitFor(() => expect(first.result.current.messages).toHaveLength(2));
+    await act(async () => {
+      await first.result.current.sendMessage('q2');
+    });
+    const call = {
+      type: 'tool-call',
+      toolCallId: 't1',
+      toolName: 'webSearch',
+      input: { query: 'x' },
+    };
+    const result = { type: 'tool-result', toolCallId: 't1', toolName: 'webSearch', output };
+    const rows = await stored(a);
+    expect(rows[2]).toMatchObject({ parts: [{ type: 'text', text: 'q2' }], partsVersion: 1 });
+    expect(rows[3]).toMatchObject({
+      content: '<think>Plan</think>\nLet me look.Found it.',
+      parts: [
+        { type: 'reasoning', text: 'Plan' },
+        { type: 'text', text: 'Let me look.' },
+        call,
+        result,
+        { type: 'text', text: 'Found it.' },
+      ],
+      partsVersion: 1,
+    });
+    first.unmount();
+    replyStore.dismiss(a);
+
+    const { result: chat } = renderChat(a);
+    await waitFor(() => expect(chat.current.messages).toHaveLength(4));
+    await act(async () => {
+      await chat.current.sendMessage('q3');
+    });
+    // No thinking; the full output, because the reply is in the last 2 turns
+    expect(bodies[1].messages[3]).toEqual({
+      role: 'assistant',
+      content: 'Let me look.Found it.',
+      files: [],
+      parts: [
+        { type: 'text', text: 'Let me look.' },
+        call,
+        result,
+        { type: 'text', text: 'Found it.' },
+      ],
+    });
   });
 
   it('keeps the order when a send follows a stop at once', async () => {

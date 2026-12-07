@@ -60,9 +60,11 @@ import { checkableServers } from '../utils/mcpServers';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes';
 import {
   type StoredPart,
+  type WirePart,
   appendStreamText,
   capToolOutput,
   endOpenToolCalls,
+  toWireParts,
 } from '../utils/messageParts';
 import {
   DEFAULT_MANTLE_REGION,
@@ -1586,14 +1588,30 @@ export function buildChatMessages(
   messages: UIMessage[],
   accepts?: FileAccepts
 ): {
-  chatMessages: Array<{ role: UIMessage['role']; content: string; files: SentFile[] }>;
+  chatMessages: Array<{
+    role: UIMessage['role'];
+    content: string;
+    files: SentFile[];
+    parts?: WirePart[];
+  }>;
   filesNotResent: number;
 } {
-  // Messages with no text and no files are left out, as before
+  // Messages with no text, no files, and no tool calls are left out, as before
   const sent = messages.filter(
-    (m) => getTextContent(m).trim().length > 0 || fileParts(m).length > 0
+    (m) =>
+      getTextContent(m).trim().length > 0 ||
+      fileParts(m).length > 0 ||
+      m.storedParts?.some((p) => p.type === 'tool-call')
   );
   const last = sent.length - 1;
+  // A reply with tool calls sends its text and tool steps in order (D0-4). Its content is then
+  // the text of its parts, which the server checks.
+  const wireParts = toWireParts(sent, { fullTurns: 2 });
+  const textOf = (m: UIMessage, index: number): string => {
+    const parts = wireParts[index];
+    if (!parts) return getTextContent(m);
+    return parts.map((p) => (p.type === 'text' ? p.text : '')).join('');
+  };
   const fileOf = (p: FilePart): SentFile => ({
     name: p.filename || 'file',
     format: formatOf(p) ?? '',
@@ -1612,7 +1630,10 @@ export function buildChatMessages(
 
   // First the parts that always go: every text and the new message's own files
   let room = REQUEST_BUDGET;
-  for (const m of sent) room -= jsonSize({ role: m.role, content: getTextContent(m), files: [] });
+  sent.forEach((m, index) => {
+    const parts = wireParts[index];
+    room -= jsonSize({ role: m.role, content: textOf(m, index), files: [], parts });
+  });
   const newFiles = last >= 0 ? fileParts(sent[last]).filter((p) => p.data !== undefined) : [];
   for (const p of newFiles) room -= jsonSize(fileOf(p)) + 1;
 
@@ -1671,11 +1692,13 @@ export function buildChatMessages(
           filesNotResent += 1;
         }
       }
-      const text = getTextContent(m);
+      const text = textOf(m, index);
+      const parts = wireParts[index];
       return {
         role: m.role,
         content: lines.length > 0 ? `${text}\n\n${lines.join('\n')}` : text,
         files,
+        ...(parts && { parts }),
       };
     })
     .reverse();

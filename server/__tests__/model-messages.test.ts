@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import {
   FILES_ONLY_TEXT,
   FileNotAcceptedError,
+  applyFlattenRule,
   bedrockDocumentName,
   textFileBlock,
   toModelMessages,
@@ -162,5 +163,65 @@ describe('bedrockDocumentName', () => {
     expect(bedrockDocumentName('***.pdf', used)).toBe('document');
     expect(bedrockDocumentName('', used)).toBe('document (2)');
     expect(bedrockDocumentName('a  [b] (c)-d.md', used)).toBe('a [b] (c)-d');
+  });
+});
+
+describe('toModelMessages with assistant parts', () => {
+  const call = (id: string) => ({
+    type: 'tool-call' as const,
+    toolCallId: id,
+    toolName: 'echo',
+    input: {},
+  });
+  const reply: ChatRequestMessage = {
+    role: 'assistant',
+    content: 'Done',
+    parts: [
+      call('a'),
+      call('b'),
+      { type: 'tool-result', toolCallId: 'a', toolName: 'echo', output: 'ok' },
+      { type: 'tool-result', toolCallId: 'b', toolName: 'echo', output: 'no', isError: true },
+      call('c'),
+      { type: 'tool-result', toolCallId: 'c', toolName: 'echo', output: [1], isError: true },
+      { type: 'text', text: 'Done' },
+    ],
+  };
+  const result = (id: string, output: unknown) => ({
+    type: 'tool-result',
+    toolCallId: id,
+    toolName: 'echo',
+    output,
+  });
+
+  it('makes one assistant and one tool message for each step', () => {
+    expect(toModelMessages([reply], 'ollama')).toEqual([
+      { role: 'assistant', content: [call('a'), call('b')] },
+      {
+        role: 'tool',
+        content: [
+          result('a', { type: 'text', value: 'ok' }),
+          result('b', { type: 'error-text', value: 'no' }),
+        ],
+      },
+      { role: 'assistant', content: [call('c')] },
+      { role: 'tool', content: [result('c', { type: 'error-json', value: [1] })] },
+      { role: 'assistant', content: [{ type: 'text', text: 'Done' }] },
+    ]);
+  });
+
+  it('the flatten rule keeps the steps of the tools that the request has', () => {
+    const messages = toModelMessages([reply], 'ollama');
+    expect(applyFlattenRule(messages, new Set(['echo']))).toBe(messages);
+    expect(applyFlattenRule(messages, new Set())).toEqual([
+      {
+        role: 'assistant',
+        content: [
+          { type: 'text', text: '<tool_result name="echo">ok</tool_result>' },
+          { type: 'text', text: '<tool_result name="echo">no</tool_result>' },
+          { type: 'text', text: '<tool_result name="echo">[1]</tool_result>' },
+          { type: 'text', text: 'Done' },
+        ],
+      },
+    ]);
   });
 });

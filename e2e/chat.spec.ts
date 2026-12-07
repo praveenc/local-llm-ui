@@ -29,3 +29,42 @@ test('the inference sliders have names and move with the keyboard', async ({ pag
   await expect(maxTokens).toHaveAttribute('aria-valuenow', String(start + 256));
   await expect(page.getByRole('slider', { name: 'Max Tool Steps' })).toBeVisible();
 });
+
+test('a reply keeps its tool step in place after a reload, and the next request sends it', async ({
+  page,
+  fakeChat,
+}) => {
+  const result = { results: [{ title: 'A result', url: 'https://example.com', content: 'Text' }] };
+  await fakeChat([
+    { content: 'Let me look.' },
+    { toolCall: { id: 'call-1', name: 'webSearch', args: { query: 'news' } } },
+    { toolResult: { id: 'call-1', name: 'webSearch', result } },
+    { content: 'Found it.' },
+  ]);
+  await page.goto('/');
+  await sendMessage(page, 'Look it up');
+  const chat = page.getByRole('main');
+  await expect(chat.getByText('Found it.')).toBeVisible();
+
+  await page.reload();
+  const conversations = page.getByRole('navigation', { name: 'Conversations' });
+  await conversations.getByRole('button', { name: 'Look it up', exact: true }).click();
+
+  // The tool row is between the text before it and the text after it, as in the stream
+  const before = chat.getByText('Let me look.', { exact: true });
+  const toolRow = chat.getByRole('button', { name: /1 search/ });
+  const after = chat.getByText('Found it.', { exact: true });
+  const top = async (locator: typeof before) => (await locator.boundingBox())!.y;
+  await expect(after).toBeVisible();
+  expect(await top(before)).toBeLessThan(await top(toolRow));
+  expect(await top(toolRow)).toBeLessThan(await top(after));
+
+  // The next request holds the reply's tool call and its result
+  const sent = page.waitForRequest('**/api/ollama-aisdk/chat');
+  await sendMessage(page, 'And?');
+  const body = (await sent).postDataJSON() as {
+    messages: Array<{ role: string; parts?: Array<{ type: string }> }>;
+  };
+  const reply = body.messages.find((m) => m.role === 'assistant');
+  expect(reply?.parts?.map((p) => p.type)).toEqual(['text', 'tool-call', 'tool-result', 'text']);
+});
