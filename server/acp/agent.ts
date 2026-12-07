@@ -88,13 +88,17 @@ const DEFAULT_TIMEOUTS: AgentTimeouts = {
 };
 
 function clientVersion(): string {
-  try {
-    const file = new URL('../../package.json', import.meta.url);
-    const version = (JSON.parse(readFileSync(file, 'utf8')) as { version?: unknown }).version;
-    return typeof version === 'string' ? version : '0';
-  } catch {
-    return '0';
+  // ../../ from server/acp/agent.ts; ../ from the server build dist-server/main.js
+  for (const relative of ['../package.json', '../../package.json']) {
+    try {
+      const file = new URL(relative, import.meta.url);
+      const version = (JSON.parse(readFileSync(file, 'utf8')) as { version?: unknown }).version;
+      if (typeof version === 'string') return version;
+    } catch {
+      // Try the next place
+    }
   }
+  return '0';
 }
 
 // --- internal state ---
