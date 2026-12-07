@@ -7,8 +7,8 @@
  *
  * The same middleware is the gate of the provider routes: a request to the route of a provider
  * that is off gets a 403 before any proxy reads it. While the file is not set up, every provider
- * is on. The plugin runs after `apiGuardPlugin` (same-origin guard, SEC-13) and before every
- * provider proxy and `server.proxy`. The browser never sends a path.
+ * is on. In `createLocalApi` (server/app.ts) it runs after the same-origin guard (SEC-13) and
+ * before every provider route. The browser never sends a path.
  */
 import type { Connect } from 'vite';
 

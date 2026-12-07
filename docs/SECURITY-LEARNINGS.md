@@ -149,7 +149,7 @@ env: { ...getSafeEnv(), ...config.env }
 **Rules** (`server/mcp-import.ts`, `server/mcp-import-proxy.ts`, `src/utils/mcpImport.ts`):
 
 - **A fixed list of files.** Eight files, from `importFiles()`: `~/.kiro/settings/mcp.json`, `~/.pi/agent/mcp.json`, `~/.claude.json`, `~/.cursor/mcp.json`, Claude Desktop (`~/.config/Claude/claude_desktop_config.json` on Linux, `~/Library/Application Support/Claude/claude_desktop_config.json` on macOS), `~/.gemini/settings.json`, `~/.config/devin/mcp_config.json`, and `~/.codeium/windsurf/mcp_config.json`. The home folder is `os.homedir()`, never `HOME` or a value from a request. The browser sends no path, no tool name, and no file name. A key names a tool of the list, and the server looks the file up in its own list.
-- **POST only, behind the same-origin guard.** `POST /api/mcp/import/scan` and `POST /api/mcp/import/read`. Another method gets `405` with `Allow: POST`, and another `/api/mcp/*` path gets `404`. `apiGuardPlugin` (SEC-13) runs first, so a cross-site page gets `403` and a body that is not JSON gets `415`. A `GET` would also be a request that a page can send without a preflight, so no route is a `GET`. The route plugin has no `enforce: 'pre'`, and `/api/mcpx` falls through to the next handler. `server/__tests__/api-guard.test.ts` lists both routes.
+- **POST only, behind the same-origin guard.** `POST /api/mcp/import/scan` and `POST /api/mcp/import/read`. Another method gets `405` with `Allow: POST`, and another `/api/mcp/*` path gets `404`. The guard (SEC-13) runs first, so a cross-site page gets `403` and a body that is not JSON gets `415`. A `GET` would also be a request that a page can send without a preflight, so no route is a `GET`. The route is in `createLocalApi` after the guard, and `/api/mcpx` falls through to the next handler. `server/__tests__/api-guard.test.ts` lists both routes.
 - **Small bodies** (`readBodyWithLimit`, SEC-07). `scan`: 1 KB. `read`: 16 KB, with `{ keys }`, 1 to 100 keys, each a string of 1 to 300 characters. A body over the limit gets `413`, and a bad body or bad keys get `400`. A failure gets `500` with "The import failed". The text of an error has no path and no value, and the log lines have counts only.
 - **At most 4 MB per file.** The server checks the size with `stat`, opens the file with `O_NONBLOCK` (a FIFO cannot hang the read), checks `fstat` again, and reads at most the size of the file and one byte more. A file that grew after the check is "too large" over 4 MB, and "could not read" under it, so the app never parses a cut file.
 - **Symlinks to regular files only.** `stat` follows links. A link to a folder, a device, or a FIFO is "could not read".
@@ -179,7 +179,7 @@ env: { ...getSafeEnv(), ...config.env }
 - **One fixed file.** `~/.local-llm-ui/providers.json`, from `os.homedir()`. The browser sends no path. The folder is 0700 and the file is 0600 (`ensurePrivateDir`, as for SEC-21). A write goes to a temp file in the same folder, then a `rename`, one write at a time.
 - **No keys.** The file has `{ "version": 1, "enabled": [...] }` and nothing else. The API keys stay in the browser preferences.
 - **Strict request, loose file.** `POST /api/providers` takes JSON of at most 1 KB with `{ enabled }`. Every entry must be a known provider id, and at least one must be there. Else the answer is `400`. The file reader drops unknown ids. A file that is not a regular file, belongs to another user, is larger than 1 KB, does not parse, has another version, or has no known id counts as "not set up".
-- **Same-origin guard.** The plugin runs after `apiGuardPlugin` (SEC-13) and has no `enforce`. A cross-site page gets `403`, and a body that is not JSON gets `415`. `GET /api/providers` only reads. Another method gets `405` with `Allow: GET, POST`.
+- **Same-origin guard.** It runs after the guard (SEC-13) in `createLocalApi`. A cross-site page gets `403`, and a body that is not JSON gets `415`. `GET /api/providers` only reads. Another method gets `405` with `Allow: GET, POST`.
 - **The gate.** The same middleware runs before every provider proxy and before `server.proxy`. It maps each route prefix to one provider (`routeProvider`) and answers `403` for a provider that is off. `/api/aisdk` serves three providers, so the gate reads the `provider` query parameter, and the Groq and Cerebras chat route refuses a body that names another provider than the query. `/api/bedrock-aisdk/mcp-status` serves the MCP check of the whole app, so the gate lets it through. While the file is not set up, every provider is on.
 - **Logs.** The log names a reason and a provider id or a count. It never shows a path or the file content.
 
@@ -251,7 +251,7 @@ env: { ...getSafeEnv(), ...config.env }
 - Returns `null` and sends `413` JSON (`{"error":"Request body too large"}`) if exceeded.
 - The chat proxies read the body through `readChatRequest()` (SEC-22), which uses the same limit.
 - Small routes have their own smaller limit, for example 1 KB for `POST /api/kiro/logout`, and 1 KB or 4 KB for the other Kiro routes. Before, logout did not read its body at all (`req.resume()`).
-- The plain proxies `/api/ollama` and `/api/lmstudio` (Vite `server.proxy`) pipe the body to the upstream and never read it into memory. `limitStreamedBody(req, res, PLAIN_PROXY_BODY_LIMIT)` runs on http-proxy-3's `start` event with **16 KB**: a declared `Content-Length` over the limit gets 413 before any byte goes upstream; a chunked body is counted, and at the limit the client gets 413 and the request is destroyed with `ECONNRESET`, so http-proxy-3 also destroys its upstream request. The upstream can get at most one socket read (up to 64 KB) past the limit. The app sends these proxies only `GET` requests with no body.
+- The plain proxies `/api/ollama` and `/api/lmstudio` (`server/plain-proxy.ts`) pipe the body to the upstream and never read it into memory. `limitStreamedBody(req, res, PLAIN_PROXY_BODY_LIMIT)` runs before the body is piped, with **16 KB**: a declared `Content-Length` over the limit gets 413 before any byte goes upstream; a chunked body is counted, and at the limit the client gets 413 and the request is destroyed with `ECONNRESET`, so the proxy also destroys its upstream request. The upstream can get at most one socket read (up to 64 KB) past the limit. The app sends these proxies only `GET` requests with no body.
 
 ```typescript
 const body = await readBodyWithLimit(req, res);
@@ -279,7 +279,7 @@ maxOutputTokens: capMaxTokens(request.max_tokens), // Math.min(val ?? 2048, 3276
 - send `mcpServers` to `/api/bedrock-aisdk/mcp-status` or a chat route, and so start an MCP server command on the host, for example `npx -y <package>` (since SEC-23, any program);
 - send requests to Ollama and LM Studio through `/api/ollama` and `/api/lmstudio`.
 
-**After** (`server/security.ts: checkApiRequest()`, `createApiGuard()`, `apiGuardPlugin()`): one middleware checks every HTTP request to `/api` before any proxy:
+**After** (`server/security.ts: checkApiRequest()`, `createApiGuard()`): one middleware checks every HTTP request to `/api` before any route. It is the first step of `createLocalApi()` (`server/app.ts`), the one handler of all `/api` routes:
 
 1. When the request has `Sec-Fetch-Site`, the value must be `same-origin` or `none` (a typed URL). Browsers set this header, and a page cannot change it. `same-site` is rejected too, so another app on a different `localhost` port cannot call the API.
 2. When the request has no `Sec-Fetch-Site` but has `Origin` (older browsers, or a plain-HTTP address that is not `localhost`), the Origin host must equal `Host`. For an `https` Origin, `X-Forwarded-Host` can match too. The tunnel sends `Host: localhost:5173` and its public `https` host in `X-Forwarded-Host`, and it replaces any `X-Forwarded-Host` that the client sends.
@@ -290,18 +290,24 @@ A request that fails rule 1 or 2 gets `403 {"error":"Cross-site request blocked"
 The guard reads the path in two forms: the raw `req.url`, as most proxies match it, and the path after `new URL()`, as the OpenRouter proxy reads it (`/./api/x`, `/a/../api/x`, and `http://host/api/x` all become `/api/x`). Upper case counts too.
 
 ```typescript
-// vite.config.ts
-plugins: [apiGuardPlugin(), tailwindcss(), react(), /* provider proxies */],
+// server/app.ts: createLocalApi()
+const handlers = [createApiGuard(), createProvidersProxy(), /* every route, then the plain proxies */];
+
+// vite.config.ts: the local-api plugin mounts api.handle in the dev and preview servers
+plugins: [{ name: 'local-api', enforce: 'pre', /* ... */ }, tailwindcss(), react()],
 server: { cors: false, /* ... */ },
 preview: { cors: false, /* ... */ },
 ```
 
+The standalone server (`server/main.ts`) mounts the same `api.handle` after the Host check (SEC-27). So the guard runs first in every server by construction.
+
 **Order matters**:
 
-- Vite adds the middlewares of `configureServer` and `configurePreviewServer` in plugin order, sorted by `enforce`, and all of them before `server.proxy` and `preview.proxy`. The guard uses `enforce: 'pre'` and is the first plugin. Do not add another plugin with `enforce: 'pre'` or `order: 'pre'` that serves `/api`.
+- Register every new `/api` route in `server/app.ts`, after the provider gate. Do not add a Vite plugin or a `server.proxy` entry that serves `/api`: the standalone server does not have it, and it can run before the guard.
+- Vite adds the middlewares of `configureServer` and `configurePreviewServer` in plugin order, sorted by `enforce`. The `local-api` plugin uses `enforce: 'pre'`, and it is the only plugin with `enforce: 'pre'`.
 - Vite's own CORS middleware runs before every plugin. It answers preflights from any `localhost` port with `Access-Control-Allow-Origin`. In a browser without `Sec-Fetch-Site`, a page on another port could then add a forged `X-Forwarded-Host`. `server.cors` and `preview.cors` are `false`, so preflights reach the guard and get 403. The app calls only its own origin, so it does not need Vite's CORS.
 
-`server/__tests__/api-guard.test.ts` starts real Vite servers in a child process: a test config with `server.proxy` and `preview.proxy`, and the app's own `vite.config.ts`. It checks that a cross-site post never reaches a proxy, that the guard runs first, and that a preflight from another `localhost` port fails.
+`server/__tests__/api-guard.test.ts` starts real Vite servers in a child process: a test config with `server.proxy` and `preview.proxy`, and the app's own `vite.config.ts`. It checks that a cross-site post never reaches a proxy, that the `local-api` plugin runs first, and that a preflight from another `localhost` port fails. `server/__tests__/app.test.ts` and `server/__tests__/main.test.ts` check the same order in `createLocalApi` and in the standalone server.
 
 **Rules for new routes**:
 
@@ -470,6 +476,23 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 
 **Rule for a new chat proxy**: call `readChatRequest` first, and start nothing (no key use, no MCP server, no SSE header) before it returns a request. `server/__tests__/chat-request.test.ts` tests the rules, and each proxy test posts the same table of bad bodies (`BAD_BODIES` in `server/__tests__/fixtures/chat-proxy-harness.ts`, each with an MCP server in it) and expects `400` with no MCP start.
 
+### SEC-27: The Standalone Server (Host Allowlist, Loopback Only)
+
+**Risk**: `npm start` runs `server/main.ts`, a Node HTTP server with no Vite. The Vite dev and preview servers check the `Host` header before every plugin middleware (`server.allowedHosts` and `preview.allowedHosts`, checked in `node_modules/vite`: they allow `localhost`, `*.localhost`, and any IP address, with any port, and answer 403). The standalone server has no such check of its own. With no check, DNS rebinding works: a page on `evil.example` changes its DNS name to `127.0.0.1`. The page is then same-origin to itself, so `Sec-Fetch-Site` is `same-origin` and the guard (SEC-13) lets it through. Only the `Host` header (`evil.example:5173`) shows the attack.
+
+**Rules** (`server/host-check.ts`, `server/main.ts`):
+
+- **Host allowlist on every request**, not only `/api`: `localhost:<port>`, `127.0.0.1:<port>`, or `[::1]:<port>`, with the listen port, case-insensitive. Any other Host, a Host with no port or another port, and a missing Host get `421 {"error":"Unknown host"}` with `Cache-Control: no-store`. The check runs before the `/api` routes and before the static files. It is stricter than Vite's check (exact names, exact port).
+- **Loopback only.** The server listens on `127.0.0.1` and `::1` (two listeners; it skips `::1` on a computer with no IPv6). It never listens on `0.0.0.0`, and there is no `--host` option. Other computers cannot connect.
+- **No automatic port change.** On `EADDRINUSE` the server stops with exit code 1 and tells you to stop the other server or use `--port N`. The chats (IndexedDB) and the keys (`localStorage`) belong to one exact origin, so a silent move to another port would show an empty app.
+- **One server at a time.** `~/.local-llm-ui/server.lock` (folder 0700, file 0600, created with `O_EXCL`) holds the pid and the port. A second server stops with a message that gives the port and the pid of the first one, and no path. A lock whose process is gone (`process.kill(pid, 0)` gives `ESRCH`) is replaced. The server removes the lock when it stops.
+- **Static files** (`server/static.ts`): GET and HEAD only, the security headers on every reply, and the path is decoded one time and must stay in `dist/` after `path.resolve`. `..` and an encoded `%2e%2e` give 404. No directory listing.
+- Errors give a reason, not a host path: a start error with a Node error code prints only the code.
+
+**Not in v1**: a per-launch token (design D1-8). A browser attack is stopped by SEC-13 and the Host check. A local process already runs as the user. Look at this again when a tool can run programs.
+
+**Tests**: `server/__tests__/host-check.test.ts` (the allowed forms, a wrong port, `evil.example:5173`, a missing Host, `localhost.evil.example`), `server/__tests__/static.test.ts`, `server/__tests__/server-lock.test.ts`, `server/__tests__/main.test.ts` (421 through the real server), and the `standalone` browser project (`e2e/standalone.spec.ts`), which sends a forged Host to the built server.
+
 ---
 
 ## Client-Side Security
@@ -513,7 +536,7 @@ env: { ...getSafeEnv(), ...userEnv }
 // ❌ Any website can read your API
 res.setHeader('Access-Control-Allow-Origin', '*');
 
-// ✅ No CORS header. apiGuardPlugin (SEC-13) rejects cross-site requests and preflights
+// ✅ No CORS header. createApiGuard (SEC-13) rejects cross-site requests and preflights
 ```
 
 ### 3. Always Limit Request Body Size
@@ -569,10 +592,10 @@ All shared utilities live in `server/security.ts`:
 
 | Function | Purpose | Used By |
 |----------|---------|---------|
-| `apiGuardPlugin()` | Vite plugin that rejects cross-site and non-JSON requests to `/api` (SEC-13) | `vite.config.ts`, first plugin, `enforce: 'pre'` |
+| `createApiGuard()` | Middleware that rejects cross-site and non-JSON requests to `/api` (SEC-13) | `createLocalApi()` in `server/app.ts`, the first step |
 | `checkApiRequest(req)` | The rules of the guard; returns `null` or a 403/415 rejection | `createApiGuard()` |
 | `readBodyWithLimit(req, res, maxSize?)` | Read body with a limit in bytes (default 10MB), returns null + 413 on overflow | All routes that read a body |
-| `limitStreamedBody(req, res, maxSize?)` | Limit a body that a proxy pipes upstream; 413 and destroy over the limit (SEC-07) | `/api/ollama`, `/api/lmstudio` (`PLAIN_PROXY_BODY_LIMIT`, 16 KB), in `vite.config.ts` |
+| `limitStreamedBody(req, res, maxSize?)` | Limit a body that a proxy pipes upstream; 413 and destroy over the limit (SEC-07) | `/api/ollama`, `/api/lmstudio` (`PLAIN_PROXY_BODY_LIMIT`, 16 KB), in `server/plain-proxy.ts` |
 | `readChatRequest(req, res, options?)` | Body limit, JSON, and the chat field checks; 400/413 JSON and null on a bad body (SEC-22) | All 7 chat proxies |
 | `startEventStream(res)` | Set the SSE headers, right before the stream loop | All 7 chat proxies |
 | `abortOnClose(res)` | An `AbortSignal` that aborts when the browser closes the response before it ends | All 7 chat proxies |
@@ -638,7 +661,7 @@ Items identified but not yet implemented (long-term):
 | Rate limiting | SEC-06 | Needs middleware pattern redesign for Vite dev server |
 | Error message sanitization | SEC-08 | Partly done: every error text to the browser is capped at 500 characters, also the JSON error before a stream starts and `errorDetail` (see pitfall 7). Not done: a review of each upstream text, which can still hold up to 500 characters of the provider's own message. Lower risk for a local dev server. |
 | sessionStorage for API keys | SEC-04 | Architecture-level UX change (keys cleared on tab close) |
-| CSP/security headers | SEC-12 | Partly done: `vite.config.ts` sends `Content-Security-Policy` (`frame-ancestors`, `object-src`, `base-uri`, `img-src`), `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy` on `server` and `preview`. Not done: `script-src` and `style-src`, because the dev server and the pre-paint script in `index.html` need inline code. |
+| CSP/security headers | SEC-12 | Partly done: `securityHeaders` (`server/static.ts`) has `Content-Security-Policy` (`frame-ancestors`, `object-src`, `base-uri`, `img-src`), `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`. `vite.config.ts` sends them on `server` and `preview`, and the standalone server sends them on every static file. Not done: `script-src` and `style-src`, because the dev server and the pre-paint script in `index.html` need inline code. |
 | Human-in-the-loop for MCP tools | LLM06 | Significant UX/architecture work |
 | MCP tool output sandboxing | LLM01 | Requires framework-level support |
 
@@ -659,6 +682,7 @@ Items identified but not yet implemented (long-term):
 | 2026-11-30 | CORS helper after SEC-13 (SEC-05, #255) | 1 (`setCORSHeaders` and the `OPTIONS` branches had no effect, because the guard rejects cross-site requests first; removed) | 1 of 1 |
 | 2026-12-05 | `ask_user` tool and its answer route (SEC-26) | 0 (new route: same-origin guard, 8 KB body, server-made id, listed choices only, one answer, every question ends) | — |
 | 2026-12-06 | Full project (second audit) | 5 (a request path `//` and a body upload that the browser stopped each made an unhandled rejection that stopped the dev server; a `Host` header with a bad port did the same on the Bedrock and Mantle routes; `mcp-status` sent the `JSON.parse` error text, which quotes the body with MCP env values, and had no small limit; SEC-03 let `0.0.0.0`, `127.0.0.2`, `[::ffff:127.0.0.1]`, and private IPv6 hosts through; a failed `kiro-cli` start sent its host path to the browser) | 5 of 5 |
+| 2026-12-06 | Standalone server (SEC-27) | 0 (new server: Host allowlist on every request, loopback only, no automatic port change, one server at a time, static paths stay in `dist/`) | — |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
@@ -667,6 +691,12 @@ Items identified but not yet implemented (long-term):
 
 ```
 server/
+├── app.ts                  # createLocalApi: the same-origin guard first, then the provider gate, then every /api route (SEC-13)
+├── main.ts                 # Standalone server: loopback only, Host check first, no automatic port change (SEC-27)
+├── host-check.ts           # Standalone server: the Host allowlist, 421 for another Host (SEC-27)
+├── static.ts               # Standalone server: dist/ files, security headers, GET and HEAD, paths stay in dist/ (SEC-27)
+├── server-lock.ts          # Standalone server: ~/.local-llm-ui/server.lock, 0600, O_EXCL, stale lock replaced (SEC-27)
+├── plain-proxy.ts          # /api/ollama and /api/lmstudio to a fixed upstream, 16 KB body limit (SEC-07)
 ├── security.ts             # Shared: same-origin guard, body limits, chat request checks, error cap, token cap
 ├── mcp-manager.ts          # MCP: command shape and argument checks, env allowlist, SSRF, timeout, validation
 ├── mcp-command.ts          # MCP: find the program of a stdio server on PATH (SEC-23)

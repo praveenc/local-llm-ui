@@ -2,7 +2,7 @@
 // preview.proxy to a test upstream. Loaded by api-guard-vite.mjs in a child process.
 import { defineConfig } from 'vite';
 
-import { apiGuardPlugin } from '../../security.ts';
+import { createApiGuard } from '../../security.ts';
 
 const target = process.env.API_GUARD_UPSTREAM;
 const root = process.env.API_GUARD_ROOT;
@@ -17,7 +17,13 @@ export default defineConfig({
   logLevel: 'silent',
   clearScreen: false,
   plugins: [
-    apiGuardPlugin(),
+    // The guard first, as the local-api plugin of vite.config.ts mounts it
+    {
+      name: 'api-guard',
+      enforce: 'pre',
+      configureServer: (server) => void server.middlewares.use(createApiGuard()),
+      configurePreviewServer: (server) => void server.middlewares.use(createApiGuard()),
+    },
     // A plugin route after the guard. It reads the path with new URL(), as the OpenRouter proxy
     // does, so `/./api/plugin` and `http://host/api/plugin` reach it too
     {

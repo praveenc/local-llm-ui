@@ -7,7 +7,7 @@
  *   with their values.
  *
  * Both read files in the home folder and `read` returns secrets, so both are POST with JSON
- * behind the same-origin guard (SEC-13, `apiGuardPlugin` runs first) and take no path from the
+ * behind the same-origin guard (SEC-13, `createApiGuard` runs first) and take no path from the
  * browser. Errors are short JSON with no path and no value.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http';

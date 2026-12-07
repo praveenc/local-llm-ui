@@ -7,7 +7,6 @@
  * SEC-22: Chat request validation, before any side effect
  */
 import type { IncomingMessage, ServerResponse } from 'http';
-import type { Plugin } from 'vite';
 
 import type { MCPServerConfig } from '../src/types/mcp.ts';
 import {
@@ -193,8 +192,8 @@ export function errorForLog(error: unknown): string {
 }
 
 /**
- * Connect middleware for the Vite dev and preview servers. Register it before every proxy and
- * before `server.proxy`: Vite runs middlewares from `configureServer` before its proxy middleware.
+ * Connect middleware. It is the first step of `createLocalApi` (server/app.ts), so it runs before
+ * every route and every proxy, in the Vite servers and in the standalone server.
  */
 export function createApiGuard() {
   return (req: IncomingMessage, res: ServerResponse, next: (err?: unknown) => void): void => {
@@ -216,26 +215,6 @@ export function createApiGuard() {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.end(JSON.stringify({ error: rejection.error }));
-  };
-}
-
-/**
- * The guard as a Vite plugin. It uses `enforce: 'pre'` and is the first plugin in vite.config.ts,
- * so its middleware runs before every other `configureServer` middleware. Vite adds all of those
- * before `server.proxy` and `preview.proxy`, so the guard also covers the plain proxies to Ollama
- * and LM Studio. vite.config.ts turns off Vite's own CORS middleware, which would otherwise answer
- * preflights from other localhost ports before the guard runs.
- */
-export function apiGuardPlugin(): Plugin {
-  return {
-    name: 'api-guard',
-    enforce: 'pre',
-    configureServer(server) {
-      server.middlewares.use(createApiGuard());
-    },
-    configurePreviewServer(server) {
-      server.middlewares.use(createApiGuard());
-    },
   };
 }
 
@@ -280,8 +259,8 @@ export async function readBodyWithLimit(
 
 /**
  * A body limit for a request that a proxy pipes to an upstream (Vite's `server.proxy`), where the
- * body is never read into memory. Register it on http-proxy-3's `start` event, which runs right
- * before `req.pipe(proxyReq)`: a declared Content-Length over the limit, or more bytes than the
+ * body is never read into memory. Call it right before `req.pipe(upstreamRequest)`
+ * (`server/plain-proxy.ts`): a declared Content-Length over the limit, or more bytes than the
  * limit, get a 413 and the request is destroyed. Returns false when it refused the request.
  *
  * The upstream can get at most one read of the socket (up to 64 KB) past the limit: the pipe
@@ -302,8 +281,8 @@ export function limitStreamedBody(
       sendJsonError(res, 413, BODY_TOO_LARGE);
     }
     // The 413 is sent, so the proxy does not destroy its upstream request when the response
-    // closes. http-proxy-3 does destroy it, with no log line, for a client socket that ends with
-    // ECONNRESET, so end the request that way. The no-op listener keeps a server with no other
+    // closes. The plain proxy destroys it when the client request fails, so end the request with
+    // ECONNRESET. The no-op listener keeps a server with no other
     // 'error' listener on the request from stopping.
     req.on('error', () => undefined);
     req.destroy(Object.assign(new Error(BODY_TOO_LARGE), { code: 'ECONNRESET' }));

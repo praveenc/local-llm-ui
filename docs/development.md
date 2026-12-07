@@ -11,7 +11,8 @@ For the project structure and the technologies, see the [README](../README.md#pr
 | Command | Action |
 |---|---|
 | `npm run dev` | Start the development server on port 5173 |
-| `npm run build` | Do a type check and make a production build |
+| `npm run build` | Do a type check and build the app (`dist/`) and the standalone server (`dist-server/`) |
+| `npm start` | Start the built standalone server on port 5173 (`--port N`, `--no-open`; put them after `--`) |
 | `npm run lint` / `npm run lint:fix` | Run ESLint / fix ESLint problems |
 | `npm run format` | Format the code with Prettier |
 | `npm run test` / `npm run test:run` | Run the tests in watch mode / one time |
@@ -24,12 +25,19 @@ Husky runs ESLint and Prettier on the staged files before each commit. The **Che
 
 ## How it works
 
-The React app runs in the browser. Vite middleware in `vite.config.ts` adds server proxies. The proxies keep AWS credentials and SDK calls on the server.
+The React app runs in the browser. The server proxies keep AWS credentials and SDK calls on the server. All `/api` routes are in one handler, `createLocalApi` in `server/app.ts`. Two servers mount it:
+
+- `npm run dev`: the Vite dev server. The `local-api` plugin in `vite.config.ts` mounts the routes. `npm run preview` mounts them too.
+- `npm start`: the standalone server (`server/main.ts`), after `npm run build`. It serves `dist/` and the same routes, with no Vite. It listens only on `127.0.0.1` and `::1`, and it refuses a request with another `Host` (421). Only one runs at a time (`~/.local-llm-ui/server.lock`).
+
+Do not run both at the same time: they use the same port. Keep port 5173, because the browser stores the chats and keys for one address.
+
+To add a route, register it in `server/app.ts` after the provider gate.
 
 | Route | Target |
 |---|---|
-| `/api/ollama`, `/api/ollama-aisdk` | Ollama on `localhost:11434` |
-| `/api/lmstudio`, `/api/lmstudio-sdk`, `/api/lmstudio-aisdk` | LM Studio on `localhost:1234` |
+| `/api/ollama`, `/api/ollama-aisdk` | Ollama on `localhost:11434`. `/api/ollama/*` is a plain proxy (`server/plain-proxy.ts`): 502 when Ollama does not run |
+| `/api/lmstudio`, `/api/lmstudio-sdk`, `/api/lmstudio-aisdk` | LM Studio on `localhost:1234`. `/api/lmstudio/*` is a plain proxy: 502 when LM Studio does not run |
 | `/api/bedrock`, `/api/bedrock-aisdk` | Amazon Bedrock through the AWS SDK. `/api/bedrock-aisdk/mcp-status` also checks the MCP servers for every provider |
 | `/api/mantle` | Bedrock Mantle |
 | `/api/anthropic` | Anthropic |

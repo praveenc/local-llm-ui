@@ -9,9 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 2026-12
 
+#### Added
+
+- Run the app with `npm start` after `npm run build`. It is a local server that does not need the dev server. It keeps the address `http://localhost:5173`, so your chats and keys stay. It listens only on your computer, and it refuses a request for another host name. Options: `--port N` and `--no-open`. Do not run it together with `npm run dev` ([#288])
+
 #### Changed
 
 - A reply keeps its order of text and tool steps after a reload. Before, a reopened chat showed all thinking and tool calls first, then all text. A chat from before this version shows as before ([#287])
+- `npm run preview` now runs the provider proxies too, so chats work there. Before, it served only the static files ([#288])
 
 #### Fixed
 
@@ -669,6 +674,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#288]: https://github.com/praveenc/local-llm-ui/pull/288
 [#287]: https://github.com/praveenc/local-llm-ui/pull/287
 [#285]: https://github.com/praveenc/local-llm-ui/pull/285
 [#283]: https://github.com/praveenc/local-llm-ui/pull/283
