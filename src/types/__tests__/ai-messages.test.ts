@@ -72,6 +72,76 @@ describe('toUIMessage', () => {
   });
 });
 
+describe('toUIMessage with stored parts', () => {
+  const big = 'x'.repeat(9000);
+  const parts: Message['parts'] = [
+    { type: 'text', text: 'Let me look.' },
+    { type: 'tool-call', toolCallId: 'c1', toolName: 'fetch', input: { url: 'u' } },
+    { type: 'tool-result', toolCallId: 'c1', toolName: 'fetch', output: big },
+    { type: 'reasoning', text: 'Now answer' },
+    { type: 'text', text: 'Found it.' },
+  ];
+
+  it('shows the parts in stream order, each tool call with its compact result', () => {
+    const ui = toUIMessage(dbMessage({ content: 'ignored', parts, partsVersion: 1 }));
+    expect(ui.parts).toEqual([
+      { type: 'text', text: 'Let me look.' },
+      {
+        type: 'tool-call',
+        toolCallId: 'c1',
+        toolName: 'fetch',
+        args: { url: 'u' },
+        status: 'complete',
+        result: `${'x'.repeat(8000)}…`,
+      },
+      { type: 'reasoning', reasoning: 'Now answer' },
+      { type: 'text', text: 'Found it.' },
+    ]);
+    // The next request sends the full output
+    expect(ui.storedParts).toBe(parts);
+  });
+
+  it("keeps Kiro's answers from the stored tool calls, and a call that the parts lack", () => {
+    const approvals = [{ requestId: 'r1', title: 'Run', options: [], state: 'allowed' }];
+    const ui = toUIMessage(
+      dbMessage({
+        parts,
+        toolCalls: [
+          { toolCallId: 'c1', toolName: 'fetch', args: {}, status: 'complete', approvals },
+          { toolCallId: 'k9', toolName: 'shell', args: {}, status: 'error', result: 'denied' },
+        ],
+      } as Partial<Message>)
+    );
+    const calls = ui.parts.filter((p) => p.type === 'tool-call');
+    expect(calls.map((c) => c.toolCallId)).toEqual(['c1', 'k9']);
+    expect(calls[0]).toHaveProperty('approvals');
+    expect(ui.parts.at(-1)).toMatchObject({ toolCallId: 'k9', result: 'denied' });
+  });
+
+  it('shows a failed tool call as failed', () => {
+    const failed = toUIMessage(
+      dbMessage({
+        parts: [
+          { type: 'tool-call', toolCallId: 'c1', toolName: 'fetch', input: {} },
+          { type: 'tool-result', toolCallId: 'c1', toolName: 'fetch', output: 'no', isError: true },
+        ],
+      })
+    );
+    expect(failed.parts[0]).toMatchObject({ status: 'error', result: 'no' });
+  });
+
+  it('gives a row with parts that are not valid the order of before', () => {
+    const ui = toUIMessage(
+      dbMessage({ content: '<think>Plan</think>\nAnswer', parts: [{ type: 'x' }] as never })
+    );
+    expect(ui.parts.map((p) => p.type)).toEqual(['reasoning', 'text']);
+    expect(ui.storedParts).toEqual([
+      { type: 'reasoning', text: 'Plan' },
+      { type: 'text', text: 'Answer' },
+    ]);
+  });
+});
+
 describe('toUIMessages files (#102)', () => {
   const attachment = { id: 'a1', name: 'photo.png', format: 'png', sizeBytes: 4, kept: true };
 

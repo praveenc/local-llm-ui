@@ -31,12 +31,7 @@ import { useSavedPromptMenu } from '../../hooks/useSavedPromptMenu';
 import { useSavedPrompts } from '../../hooks/useSavedPrompts';
 import { useSessionOptions } from '../../hooks/useSessionOptions';
 import type { FilePart, ToolCallPart, UIMessage } from '../../types/ai-messages';
-import {
-  base64ToBytes,
-  getReasoningContent,
-  getTextContent,
-  hasReasoning,
-} from '../../types/ai-messages';
+import { base64ToBytes, getTextContent } from '../../types/ai-messages';
 import { openAskUser } from '../../utils/askUser';
 import {
   MAX_FILE_BYTES,
@@ -165,15 +160,35 @@ function findModelSwitches(messages: UIMessage[]): Map<number, string> {
   return switches;
 }
 
+/** A work row (thinking and tool calls in a row) or a block of text, in stream order */
+type Segment =
+  { type: 'work'; reasoning: string; toolCalls: ToolCallPart[] } | { type: 'text'; text: string };
+
 // One array for each parts array, so the memoized WorkRow skips a render on each keystroke
-const toolCallsCache = new WeakMap<object, ToolCallPart[]>();
-const getToolCalls = (message: { parts: Array<{ type: string }> }): ToolCallPart[] => {
-  let calls = toolCallsCache.get(message.parts);
-  if (!calls) {
-    calls = message.parts.filter((p): p is ToolCallPart => p.type === 'tool-call');
-    toolCallsCache.set(message.parts, calls);
+const segmentsCache = new WeakMap<object, Segment[]>();
+const getSegments = (message: UIMessage): Segment[] => {
+  let segments = segmentsCache.get(message.parts);
+  if (segments) return segments;
+  segments = [];
+  for (const part of message.parts) {
+    let last = segments[segments.length - 1];
+    if (part.type === 'text') {
+      if (last?.type === 'text') last.text += `\n${part.text}`;
+      else segments.push({ type: 'text', text: part.text });
+      continue;
+    }
+    if (part.type !== 'reasoning' && part.type !== 'tool-call') continue;
+    if (last?.type !== 'work') {
+      last = { type: 'work', reasoning: '', toolCalls: [] };
+      segments.push(last);
+    }
+    if (part.type === 'tool-call') last.toolCalls.push(part);
+    else last.reasoning = [last.reasoning, part.reasoning].filter(Boolean).join('\n\n');
   }
-  return calls;
+  // A message with no text keeps its empty text block, as before
+  if (!segments.some((s) => s.type === 'text')) segments.push({ type: 'text', text: '' });
+  segmentsCache.set(message.parts, segments);
+  return segments;
 };
 
 /** Shown when files are added to a Kiro chat */
@@ -662,26 +677,33 @@ const ChatContainer = ({
                   <ConversationContent className="p-4 compact:p-3">
                     {messages.map((message, index) => {
                       const isLastMessage = index === messages.length - 1;
-                      const toolCalls = getToolCalls(message);
+                      const segments = getSegments(message);
+                      const lastWork = segments.map((s) => s.type).lastIndexOf('work');
+                      // The thinking time is for the whole reply: the first row with thinking shows it
+                      const timedWork = segments.findIndex((s) => s.type === 'work' && s.reasoning);
 
                       const showAvatar = message.role === 'user' && !!avatarInitials;
                       const content = (
                         <MessageContent>
-                          {(hasReasoning(message) || toolCalls.length > 0) && (
-                            <WorkRow
-                              reasoning={getReasoningContent(message) || undefined}
-                              reasoningMs={message.reasoningMs}
-                              toolCalls={toolCalls}
-                              isRunning={isLastMessage && isLoading}
-                              hasText={getTextContent(message).trim().length > 0}
-                              provider={message.model?.provider}
-                            />
+                          {segments.map((segment, i) =>
+                            segment.type === 'work' ? (
+                              <WorkRow
+                                key={i}
+                                reasoning={segment.reasoning || undefined}
+                                reasoningMs={i === timedWork ? message.reasoningMs : undefined}
+                                toolCalls={segment.toolCalls}
+                                isRunning={isLastMessage && isLoading && i === lastWork}
+                                hasText={getTextContent(message).trim().length > 0}
+                                provider={message.model?.provider}
+                              />
+                            ) : (
+                              <MessageResponse key={i} className="reply-text">
+                                {message.role === 'user'
+                                  ? quoteTagsToMarkdown(segment.text)
+                                  : segment.text}
+                              </MessageResponse>
+                            )
                           )}
-                          <MessageResponse className="reply-text">
-                            {message.role === 'user'
-                              ? quoteTagsToMarkdown(getTextContent(message))
-                              : getTextContent(message)}
-                          </MessageResponse>
                         </MessageContent>
                       );
 

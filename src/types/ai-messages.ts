@@ -13,8 +13,11 @@ import type {
   StoredAttachment,
 } from '../db/types';
 import type { AskUserRequest } from '../utils/askUser';
+import { isRecord } from '../utils/isRecord';
 import { type ToolApproval, readStoredApprovals } from '../utils/kiroPermissions';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes';
+import { type StoredPart, legacyParts, parseStoredParts } from '../utils/messageParts';
+import { type StoredToolCall, toStoredToolCall } from '../utils/toolResults';
 
 /**
  * Text part of a message
@@ -88,6 +91,8 @@ export interface UIMessage {
   filesNotResent?: number;
   /** An assistant reply that the user stopped, or that failed after some output */
   endedAs?: ReplyEnd;
+  /** An assistant reply's stored parts, with the full tool outputs: the next request sends them */
+  storedParts?: StoredPart[];
 }
 
 /** A stored `endedAs` that the app knows */
@@ -102,33 +107,16 @@ export function toUIMessage(
   dbMessage: DbMessage,
   files?: ReadonlyMap<string, StoredAttachment>
 ): UIMessage {
-  const parts: MessagePart[] = [];
-
-  // A stored reply starts with its thinking in <think> tags (useChat). A user's own text keeps any tags
-  const { thinkingContent, mainContent } =
+  // A reply shows its parts in stream order. A row without parts gets the order of before (D0-6).
+  const storedParts =
     dbMessage.role === 'assistant'
-      ? parseThinkingContent(dbMessage.content)
-      : { thinkingContent: null, mainContent: dbMessage.content };
-
-  if (thinkingContent) {
-    parts.push({
-      type: 'reasoning',
-      reasoning: thinkingContent,
-    });
-  }
-
-  // Tool calls go between the thinking and the answer, as while the reply streamed
-  for (const { approvals, ...toolCall } of dbMessage.toolCalls ?? []) {
-    const stored = readStoredApprovals(approvals);
-    parts.push({ type: 'tool-call', ...toolCall, ...(stored && { approvals: stored }) });
-  }
-
-  if (mainContent) {
-    parts.push({
-      type: 'text',
-      text: mainContent,
-    });
-  }
+      ? (parseStoredParts(dbMessage.parts) ?? legacyParts(dbMessage))
+      : undefined;
+  const parts: MessagePart[] = storedParts
+    ? shownParts(storedParts, dbMessage.toolCalls)
+    : dbMessage.content
+      ? [{ type: 'text', text: dbMessage.content }]
+      : [];
 
   // File attachments, with their stored bytes; a file without bytes is marked not kept
   for (const attachment of dbMessage.attachments ?? []) {
@@ -157,7 +145,46 @@ export function toUIMessage(
     ...(dbMessage.role === 'assistant' && isReplyEnd(dbMessage.endedAs)
       ? { endedAs: dbMessage.endedAs }
       : {}),
+    ...(storedParts && { storedParts }),
   };
+}
+
+/**
+ * The parts that the chat shows for a reply's stored parts. A tool call and its result are one
+ * row, with the compact result. Kiro's answers come from `toolCalls`; a stored tool call that the
+ * parts do not have (a Kiro question with no tool call) shows at the end.
+ */
+function shownParts(stored: StoredPart[], toolCalls: StoredToolCall[] = []): MessagePart[] {
+  const calls = new Map(toolCalls.map((call) => [call.toolCallId, call]));
+  const results = new Map(
+    stored.flatMap((p) => (p.type === 'tool-result' ? [[p.toolCallId, p] as const] : []))
+  );
+  const parts: MessagePart[] = [];
+  const pushCall = ({ approvals, ...call }: StoredToolCall) => {
+    const shown = readStoredApprovals(approvals);
+    parts.push({ type: 'tool-call', ...call, ...(shown && { approvals: shown }) });
+  };
+  for (const part of stored) {
+    if (part.type === 'text') parts.push({ type: 'text', text: part.text });
+    if (part.type === 'reasoning') parts.push({ type: 'reasoning', reasoning: part.text });
+    if (part.type !== 'tool-call') continue;
+    const result = results.get(part.toolCallId);
+    const call: ToolCallPart = {
+      type: 'tool-call',
+      toolCallId: part.toolCallId,
+      toolName: part.toolName,
+      args: isRecord(part.input) ? part.input : {},
+      status: result && !result.isError ? 'complete' : 'error',
+      result: result?.output,
+    };
+    pushCall({
+      ...(result?.compact ? call : toStoredToolCall(call)),
+      approvals: calls.get(part.toolCallId)?.approvals,
+    });
+    calls.delete(part.toolCallId);
+  }
+  for (const call of calls.values()) pushCall(call);
+  return parts;
 }
 
 /**
@@ -205,23 +232,6 @@ export function base64Size(text: string): number {
   return Math.max(0, Math.floor((text.length * 3) / 4) - padding);
 }
 
-/** Split the <think> block at the start of a stored reply from its text */
-function parseThinkingContent(content: string): {
-  thinkingContent: string | null;
-  mainContent: string;
-} {
-  const thinkRegex = /^<think>(.*?)<\/think>/s;
-  const match = content.match(thinkRegex);
-
-  if (match) {
-    const thinkingContent = match[1].trim();
-    const mainContent = content.replace(thinkRegex, '').trim();
-    return { thinkingContent, mainContent };
-  }
-
-  return { thinkingContent: null, mainContent: content };
-}
-
 /**
  * Create a new UIMessage from text content
  */
@@ -246,19 +256,4 @@ export function getTextContent(message: UIMessage): string {
     .filter((p): p is TextPart => p.type === 'text')
     .map((p) => p.text)
     .join('\n');
-}
-
-/**
- * Check if message has reasoning content
- */
-export function hasReasoning(message: UIMessage): boolean {
-  return message.parts.some((p) => p.type === 'reasoning');
-}
-
-/**
- * Get reasoning content from message
- */
-export function getReasoningContent(message: UIMessage): string | null {
-  const reasoningPart = message.parts.find((p): p is ReasoningPart => p.type === 'reasoning');
-  return reasoningPart?.reasoning || null;
 }

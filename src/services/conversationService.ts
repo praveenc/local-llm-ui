@@ -289,11 +289,19 @@ export const conversationService = {
           .where('[conversationId+sequence]')
           .between([input.conversationId, Dexie.minKey], [input.conversationId, Dexie.maxKey])
           .last();
+        const attachments = metadata(keep);
         const message: Message = {
           ...input,
           id,
           sequence: (last?.sequence ?? 0) + 1,
-          ...(entries.length > 0 && { attachments: metadata(keep) }),
+          ...(entries.length > 0 && { attachments }),
+          // Parts point at the files by their ids, which are made here
+          ...(input.parts && {
+            parts: [
+              ...input.parts,
+              ...attachments.map((a) => ({ type: 'file' as const, attachmentId: a.id })),
+            ],
+          }),
         };
         await db.messages.add(message);
         if (keep && rows.length > 0) await db.attachments.bulkAdd(rows);
@@ -471,6 +479,13 @@ export const conversationService = {
           conversationId: conversation.id,
           ...(m.attachments && {
             attachments: m.attachments.map((a) => ({ ...a, id: rowIds.get(a.id) ?? a.id })),
+          }),
+          ...(m.parts && {
+            parts: m.parts.map((p) =>
+              p.type === 'file'
+                ? { ...p, attachmentId: rowIds.get(p.attachmentId) ?? p.attachmentId }
+                : p
+            ),
           }),
         }))
       );

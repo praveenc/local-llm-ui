@@ -59,6 +59,12 @@ import { isKiroChatInSync, parseKiroSessionStamp } from '../utils/kiroSessions';
 import { checkableServers } from '../utils/mcpServers';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes';
 import {
+  type StoredPart,
+  appendStreamText,
+  capToolOutput,
+  endOpenToolCalls,
+} from '../utils/messageParts';
+import {
   DEFAULT_MANTLE_REGION,
   PROVIDER_API_KEY_FIELDS,
   loadPreferences,
@@ -466,6 +472,9 @@ export function useChat({
             modelId,
             modelName,
             parameters,
+            // The service adds a `file` part for each file
+            parts: content ? [{ type: 'text', text: content }] : [],
+            partsVersion: 1,
           },
           sentFiles.length > 0 ? sentFiles.map(toNewAttachment) : undefined
         );
@@ -611,6 +620,18 @@ export function useChat({
         const toolCalls = new Map<string, StreamToolCall>();
         // Kiro's open questions: requestId → the tool call that shows it
         const openQuestions = new Map<string, string>();
+        // The reply in stream order, with the full tool outputs (D0-1). It is saved with the
+        // reply, and the next request sends it (buildChatMessages).
+        const replyParts: StoredPart[] = [];
+        assistantMessage.storedParts = replyParts;
+        // A tool call is one part; a later event for the same call updates it
+        const addToolCallPart = (toolCallId: string, toolName: string, input: unknown) => {
+          const known = replyParts.find(
+            (p) => p.type === 'tool-call' && p.toolCallId === toolCallId
+          );
+          if (known?.type === 'tool-call') Object.assign(known, { toolName, input });
+          else replyParts.push({ type: 'tool-call', toolCallId, toolName, input });
+        };
 
         // Helper to build parts array with reasoning, tool calls, and content
         const buildParts = (): MessagePart[] => {
@@ -709,6 +730,7 @@ export function useChat({
               : p
           );
           const partialReasoningMs = fullReasoning && reasoningMs > 0 ? reasoningMs : undefined;
+          endOpenToolCalls(replyParts);
           const saved = await addMessage({
             conversationId: currentConversationId,
             role: 'assistant',
@@ -719,6 +741,8 @@ export function useChat({
             modelName,
             parameters,
             ...(partialToolCalls.length > 0 && { toolCalls: partialToolCalls }),
+            parts: replyParts,
+            partsVersion: 1,
             ...(partialReasoningMs && { reasoningMs: partialReasoningMs }),
             ...(assistantMessage.filesNotResent && {
               filesNotResent: assistantMessage.filesNotResent,
@@ -839,6 +863,7 @@ export function useChat({
             // Handle reasoning content (e.g., MiniMax models)
             if (parsed.reasoning) {
               fullReasoning += parsed.reasoning as string;
+              appendStreamText(replyParts, 'reasoning', parsed.reasoning as string);
               showAssistantMessage();
             }
 
@@ -850,6 +875,7 @@ export function useChat({
                 args: Record<string, unknown>;
               };
               const { id, name, args } = toolCall;
+              addToolCallPart(id, name, args);
               // A question can come before its tool call: keep it
               const { approvals: asked, askUser } = toolCalls.get(id) ?? {};
               toolCalls.set(id, {
@@ -925,6 +951,19 @@ export function useChat({
               if (existing && !error && isWebSearchTool(existing.toolName)) {
                 notifyWebSearch(result);
               }
+              if (
+                existing &&
+                !replyParts.some((p) => p.type === 'tool-result' && p.toolCallId === id)
+              ) {
+                addToolCallPart(id, existing.toolName, existing.args);
+                replyParts.push({
+                  type: 'tool-result',
+                  toolCallId: id,
+                  toolName: existing.toolName,
+                  ...capToolOutput(error ?? result),
+                  ...(error && { isError: true }),
+                });
+              }
               if (existing) {
                 const { askUser: answered, ...rest } = existing;
                 toolCalls.set(
@@ -941,6 +980,7 @@ export function useChat({
             // Handle regular content
             if (parsed.content) {
               fullContent += parsed.content as string;
+              appendStreamText(replyParts, 'text', parsed.content as string);
               showAssistantMessage();
             } else if (parsed.metadata) {
               const metadata = parsed.metadata as { usage?: unknown; latencyMs?: unknown };
@@ -987,6 +1027,7 @@ export function useChat({
         }
 
         // Persist assistant message to DB - include reasoning in <think> tags
+        endOpenToolCalls(replyParts);
         const saved = await addMessage({
           conversationId: currentConversationId,
           role: 'assistant',
@@ -998,6 +1039,8 @@ export function useChat({
           parameters,
           usage: usageData,
           ...(storedToolCalls.length > 0 && { toolCalls: storedToolCalls }),
+          parts: replyParts,
+          partsVersion: 1,
           ...(assistantMessage.reasoningMs && { reasoningMs: assistantMessage.reasoningMs }),
           ...(assistantMessage.filesNotResent && {
             filesNotResent: assistantMessage.filesNotResent,
