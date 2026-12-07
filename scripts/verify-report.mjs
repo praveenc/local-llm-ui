@@ -144,7 +144,13 @@ try {
   git('worktree', 'add', '--detach', baseDir, base);
   // The base uses this checkout's packages: an install would take minutes
   symlinkSync(join(ROOT, 'node_modules'), join(baseDir, 'node_modules'));
-  baseResult = { knip: knipFindings(baseDir), size: bundleSize(baseDir) };
+  let size = null;
+  try {
+    size = bundleSize(baseDir);
+  } catch {
+    // The base imports a package that this branch removed, so it does not build here
+  }
+  baseResult = { knip: knipFindings(baseDir), size };
 } finally {
   if (existsSync(baseDir)) git('worktree', 'remove', '--force', baseDir);
 }
@@ -184,13 +190,21 @@ if (branch.startsWith('refactor/')) {
 
 const bytesDelta = (n) =>
   Math.abs(n) < 1024 ? `${signed(n)} B` : `${signed(Math.round(n / 102.4) / 10)} KB`;
-const entryDelta = head.size.entry - baseResult.size.entry;
-const entryGrew = entryDelta > Math.max(20 * 1024, baseResult.size.entry * 0.02);
-add(
-  'First-load bundle',
-  entryGrew ? 'WARN' : 'PASS',
-  `${kb(head.size.entry)} (${bytesDelta(entryDelta)}), ${kb(head.size.entryGzip)} gzip; all JS and CSS ${kb(head.size.all)} (${bytesDelta(head.size.all - baseResult.size.all)})`
-);
+if (baseResult.size) {
+  const entryDelta = head.size.entry - baseResult.size.entry;
+  const entryGrew = entryDelta > Math.max(20 * 1024, baseResult.size.entry * 0.02);
+  add(
+    'First-load bundle',
+    entryGrew ? 'WARN' : 'PASS',
+    `${kb(head.size.entry)} (${bytesDelta(entryDelta)}), ${kb(head.size.entryGzip)} gzip; all JS and CSS ${kb(head.size.all)} (${bytesDelta(head.size.all - baseResult.size.all)})`
+  );
+} else {
+  add(
+    'First-load bundle',
+    'WARN',
+    `${kb(head.size.entry)}, ${kb(head.size.entryGzip)} gzip; no comparison: the base does not build with the packages of this checkout (a removed package?)`
+  );
+}
 
 add('New dependencies', newDeps.length ? 'WARN' : 'PASS', newDeps.join(', ') || 'none');
 
