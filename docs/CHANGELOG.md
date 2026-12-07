@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.9.2] - 2026-12-06
+
+PR numbers link to GitHub.
+
+Version 1.9.2 closes the rest of the project audit. Phones get a chat list that closes after a pick, and toasts that no longer cover the header buttons. Failed deletes, failed model lists, and database failures now show an error. Typing and streamed replies re-render less, and the product code is about 770 lines smaller.
+
+**Upgrade notes.**
+
+- Chats, saved prompts, and preferences do not change, and there is no database change. Old chats keep their token totals, but the app no longer updates them.
+- A bad Groq or Cerebras API key now shows the provider's error in the model picker. Before, the picker showed a list of old models.
+- The MCP server form refuses a URL that is not http or https. The server already refused these URLs.
+- No new packages. `npm install` is not necessary.
+
 ### 2026-12
 
 #### Fixed
@@ -781,7 +794,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.9.1...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v1.9.2...HEAD
+[1.9.2]: https://github.com/praveenc/local-llm-ui/compare/v1.9.1...v1.9.2
 [1.9.1]: https://github.com/praveenc/local-llm-ui/compare/v1.9.0...v1.9.1
 [1.9.0]: https://github.com/praveenc/local-llm-ui/compare/v1.8.0...v1.9.0
 [1.8.0]: https://github.com/praveenc/local-llm-ui/compare/v1.7.5...v1.8.0
