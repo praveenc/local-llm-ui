@@ -20,6 +20,7 @@ This guide tells you how to use the chat input, the model picker, and the other 
 - [Context window](#context-window)
 - [Usage and cost](#usage-and-cost)
 - [Run more than one chat](#run-more-than-one-chat)
+- [Where the app keeps your chats](#where-the-app-keeps-your-chats)
 
 ## Chat input
 
@@ -163,7 +164,7 @@ You cannot edit a message in a Kiro chat. Kiro keeps its own copy of the chat, s
 
 ## Rate a reply
 
-Under each reply, click the thumbs up or thumbs down icon to rate it. The app stores the rating with the message in your browser, so it stays when you open the chat again. Click the same icon again to remove the rating.
+Under each reply, click the thumbs up or thumbs down icon to rate it. The app stores the rating with the message, so it stays when you open the chat again. Click the same icon again to remove the rating.
 
 ## Documents and images
 
@@ -200,12 +201,12 @@ If you change to a model that cannot read the files in the chat input, the send 
 
 Your message shows its files above the text. An image shows as a thumbnail. Click the thumbnail to open the image full size in a new tab. Each other file shows its name, its type, and its size.
 
-The app keeps the files with the chat in your browser:
+The app keeps the files with the chat on your computer:
 
 - The files stay after a reload.
 - The model gets the files of earlier messages again with each new message, as it gets the earlier text. **Regenerate** and **Send to Fork** also keep the files.
 - When the files are too large to send again in one request, or the selected model cannot read them, the app sends those earlier files as a line with their name. A line under the reply says, for example, **1 earlier file was not sent again**.
-- The app keeps at most 500 MB of data in your browser. When it cannot keep a file, it saves the message without that file, and the file shows **File not kept**.
+- The app keeps at most 500 MB of files. When it cannot keep a file, it saves the message without that file, and the file shows **File not kept**.
 
 ## Context window
 
@@ -265,3 +266,17 @@ If you delete a chat in another tab, a message that you send to it in this tab d
 When you stop a reply, or a reply fails, the app saves the part that came, with the word **Stopped** or **Failed** under it. The reply stays after a reload, the model gets it with your next message, and you can rate it or click **Regenerate**. A reply that failed before any text came is not saved. Click **Retry** to send the message again.
 
 When you stop a reply before any text comes, your question has no reply. The chat then shows "Response stopped" and a **Retry** button under the question. After a reload, a chat that ends with a question shows "No reply" and **Retry**. Click **Retry** to send the question again. The button is not in a Kiro chat, and it is not there when the error message already has its own **Retry**.
+
+## Where the app keeps your chats
+
+The local server keeps your chats, their files, and your saved prompts in `~/.local-llm-ui/data/`:
+
+- `app.db` is the SQLite database with the chats, the messages, and the saved prompts.
+- `files/` has the attached files, in one folder for each chat.
+- `backups/` has a copy of the database from before each database update. The app keeps the 3 newest copies.
+
+Only your user account can read these files. The browser keeps only your API keys and preferences.
+
+Because the chats are on the server, each browser tab and each address of the app (for example `http://localhost:5173` and `http://127.0.0.1:5173`) shows the same chats. A change in one tab shows in the other tabs.
+
+Before version 2.0, the browser kept the chats in IndexedDB. The first start of 2.0 moves them to the server one time. See [Upgrade to 2.0](../README.md#upgrade-to-20).

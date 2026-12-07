@@ -11,6 +11,8 @@ This guide tells you what to do when the app does not work as you expect.
 - [An MCP server shows an error](#an-mcp-server-shows-an-error)
 - [The reply stops before the answer](#the-reply-stops-before-the-answer)
 - [The thinking section does not show](#the-thinking-section-does-not-show)
+- [The chat import failed](#the-chat-import-failed)
+- [npm install cannot build better-sqlite3](#npm-install-cannot-build-better-sqlite3)
 - [Other problems](#other-problems)
 
 ## The model picker shows no models
@@ -48,6 +50,27 @@ When tools are on, the model can use all its tool steps. Increase **Max Tool Ste
 1. Make sure that the model is a reasoning model.
 2. Make sure that the thinking effort is not **Off**.
 3. Remember that OpenAI models do not return their thinking text.
+
+## The chat import failed
+
+On the first start of version 2.0, the app moves your chats from the browser to the server (**Moving your chats**). When the import fails, the screen shows the reason, **Retry**, and **Download a backup**.
+
+The import does not change or delete the chats in the browser, so you lose nothing.
+
+1. Make sure that the server runs. Look at the terminal that runs `npm run dev` or `npm start` for errors.
+2. Click **Retry**. The import does not store a chat two times, so you can retry as often as necessary.
+3. If the import fails again, click **Download a backup**. The browser saves a JSON file with your chats, messages, saved prompts, and files (in base64). Keep this file, and [open an issue](https://github.com/praveenc/local-llm-ui/issues) with the reason from the screen. Do not attach the backup: it has your chats.
+
+## npm install cannot build better-sqlite3
+
+The app keeps the chats with `better-sqlite3`. `npm install` downloads a prebuilt binary for your Node.js version and your computer. When no prebuilt binary exists (for example, for a new major version of Node.js), npm builds it from source, and the build needs Python and a C++ compiler.
+
+1. Use Node.js 22 or another LTS version. The prebuilt binaries are for these versions.
+2. If you changed the Node.js version after the install, run `npm rebuild better-sqlite3`.
+3. If npm must build from source, install the tools, then run `npm install` again:
+   - **macOS:** `xcode-select --install`
+   - **Linux:** Python 3, `make`, and `g++` (for example, `build-essential` on Debian and Ubuntu)
+   - **Windows:** the "Desktop development with C++" workload of Visual Studio Build Tools
 
 ## Other problems
 
