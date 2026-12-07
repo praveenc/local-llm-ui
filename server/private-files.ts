@@ -2,6 +2,7 @@
  * Helpers for the files that the server keeps in the app's own folders (`~/.local-llm-ui/`).
  * A folder is 0700 and belongs to the user (SEC-21, SEC-25).
  */
+import { type Stats, chmodSync, lstatSync, mkdirSync, statSync } from 'fs';
 import { chmod, lstat, mkdir, stat } from 'fs/promises';
 
 /** The `code` of a Node file error (for example `ENOENT`), or undefined */
@@ -44,5 +45,22 @@ export async function ensurePrivateDir(dir: string, owner: number | undefined): 
   // mkdir sets the mode only on a folder that it creates, and a real folder can have a loose mode
   if (before === undefined || (before.isDirectory() && !before.isSymbolicLink())) {
     await chmod(dir, 0o700);
+  }
+}
+
+/** `ensurePrivateDir` for the code that must stay synchronous (the database open, D2-2) */
+export function ensurePrivateDirSync(dir: string, owner: number | undefined): void {
+  let before: Stats | undefined;
+  try {
+    before = lstatSync(dir);
+  } catch (error) {
+    if (errorCode(error) !== 'ENOENT') throw error;
+  }
+  mkdirSync(dir, { recursive: true, mode: 0o700 });
+  const info = statSync(dir);
+  if (!info.isDirectory()) throw new PrivateDirError('not-folder');
+  if (owner !== undefined && info.uid !== owner) throw new PrivateDirError('not-owned');
+  if (before === undefined || (before.isDirectory() && !before.isSymbolicLink())) {
+    chmodSync(dir, 0o700);
   }
 }
