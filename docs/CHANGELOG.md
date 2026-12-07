@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Changed
+
+- A reply keeps its order of text and tool steps after a reload. Before, a reopened chat showed all thinking and tool calls first, then all text. A chat from before this version shows as before ([#287])
+
+#### Fixed
+
+- The model now sees the tool calls and tool results of earlier replies in the chat. Before, it saw only the reply text, so it could not use an earlier web search or tool result. When the request does not have the tool of an earlier step (tools are off, an MCP server is off, or the provider is Bedrock Mantle), that step goes as text. Older chats send the short results that they stored ([#287])
+
 ## [1.9.2] - 2026-12-06
 
 PR numbers link to GitHub.
@@ -659,6 +669,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#287]: https://github.com/praveenc/local-llm-ui/pull/287
 [#285]: https://github.com/praveenc/local-llm-ui/pull/285
 [#283]: https://github.com/praveenc/local-llm-ui/pull/283
 [#281]: https://github.com/praveenc/local-llm-ui/pull/281
