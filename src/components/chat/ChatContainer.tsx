@@ -5,7 +5,6 @@
  * Supports all providers: Ollama, LM Studio, Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq,
  * Cerebras, and Kiro.
  */
-import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowUp,
   BookmarkPlus,
@@ -23,13 +22,13 @@ import { Fragment, memo, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import { cn } from '@/lib/utils';
 
-import { db } from '../../db';
 import type { MessageUsage, Provider } from '../../db/types';
 import type { ProviderModels, UnifiedModel } from '../../hooks/useAllModels';
 import { useChat } from '../../hooks/useChat';
 import { useSavedPromptMenu } from '../../hooks/useSavedPromptMenu';
 import { useSavedPrompts } from '../../hooks/useSavedPrompts';
 import { useSessionOptions } from '../../hooks/useSessionOptions';
+import { useStoredConversation } from '../../hooks/useStorageQuery';
 import type { FilePart, ToolCallPart, UIMessage } from '../../types/ai-messages';
 import { base64ToBytes, getTextContent } from '../../types/ai-messages';
 import { openAskUser } from '../../utils/askUser';
@@ -639,15 +638,11 @@ const ChatContainer = ({
   // The chat's own record says if it is a Kiro chat: a Kiro session, or a Kiro row. A chat whose
   // first question was stopped has no Kiro reply, and the selected model can be another one.
   // Undefined while the record loads, so no Retry shows before the answer is known.
-  const chatIsKiro = useLiveQuery(
-    async () => {
-      if (!externalConversationId) return false;
-      const record = await db.conversations.get(externalConversationId);
-      return Boolean(record?.kiro) || Boolean(record?.providers.includes('kiro'));
-    },
-    [externalConversationId],
-    undefined
-  );
+  const chatRecord = useStoredConversation(externalConversationId ?? null);
+  const chatIsKiro =
+    chatRecord === undefined
+      ? undefined
+      : Boolean(chatRecord?.kiro) || Boolean(chatRecord?.providers.includes('kiro'));
   // One Retry in a turn, and none in a Kiro chat: Kiro keeps its own history (D12)
   const canRetryQuestion =
     endsWithQuestion &&

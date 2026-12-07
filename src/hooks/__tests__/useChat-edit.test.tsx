@@ -3,16 +3,18 @@
  * text goes with the message's files, and a Kiro chat or a send that cannot run changes nothing.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
-import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Provider } from '../../db/types';
 import { conversationService } from '../../services/conversationService';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { bytesToBase64 } from '../../types/ai-messages';
 import { DEFAULT_INSTRUCTIONS, loadPreferences, savePreferences } from '../../utils/preferences';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services', async (importOriginal) => ({
@@ -25,25 +27,6 @@ const BEDROCK = { id: 'anthropic.claude', name: 'Claude', provider: 'bedrock' as
 const PNG = bytesToBase64(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]).buffer);
 
 type SentMessage = { role: string; content: string; files?: Array<{ name: string }> };
-
-// fake-indexeddb clones ArrayBuffers into another realm; keep them in this one (as the files test)
-const nodeClone = globalThis.structuredClone;
-const isObject = (value: unknown) => Object.prototype.toString.call(value) === '[object Object]';
-const sameRealm = (value: unknown): unknown => {
-  if (Object.prototype.toString.call(value) === '[object ArrayBuffer]') {
-    return new Uint8Array(value as ArrayBuffer).slice().buffer;
-  }
-  if (Array.isArray(value)) return value.map(sameRealm);
-  if (isObject(value)) {
-    return Object.fromEntries(Object.entries(value as object).map(([k, v]) => [k, sameRealm(v)]));
-  }
-  return value;
-};
-globalThis.structuredClone = ((value: unknown, options?: StructuredSerializeOptions) =>
-  sameRealm(nodeClone(value, options))) as typeof structuredClone;
-afterAll(() => {
-  globalThis.structuredClone = nodeClone;
-});
 
 const encoder = new TextEncoder();
 const originalFetch = globalThis.fetch;

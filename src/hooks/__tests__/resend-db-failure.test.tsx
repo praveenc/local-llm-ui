@@ -3,14 +3,16 @@
  * submit. A database failure before the send must show in the chat, not get lost.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { conversationService } from '../../services/conversationService';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { replyStore } from '../../utils/replyStore';
 import type { ChatModel } from '../useChat';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));

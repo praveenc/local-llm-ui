@@ -10,17 +10,15 @@
  *   a chat that exists are also stored with it (`kiroPicks`, D27), so a reload keeps them; the
  *   first read of the chat in this tab takes the stored picks that Kiro still lists.
  */
-import { useLiveQuery } from 'dexie-react-hooks';
-
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from 'react';
 
-import { db } from '../db';
 import type { Conversation } from '../db/types';
 import { conversationService } from '../services/conversationService';
 import { kiroService } from '../services/kiro';
 import { PREFERENCES_CHANGED_EVENT, loadPreferences } from '../utils/preferences';
 import type { SessionOptionValues, SessionOptionsSnapshot } from '../utils/sessionOptions';
 import { defaultModeValues, listedValues, withValues } from '../utils/sessionOptions';
+import { useStoredConversation } from './useStorageQuery';
 
 /** The key of the picks made in a chat that has no conversation yet */
 export const NEW_CHAT_KEY = 'new';
@@ -151,7 +149,7 @@ export function clearPendingSessionOptions(chatKey: string, applied?: SessionOpt
     }
     // The tab has not read the stored picks yet (the send used them): read them, then end the
     // ones that the session took
-    void db.conversations
+    void conversationService
       .get(chatKey)
       .then((stored) => {
         loadStoredPicks(chatKey, stored);
@@ -215,16 +213,9 @@ export function useSessionOptions(conversationId: string | null): UseSessionOpti
   const chatKey = conversationId ?? NEW_CHAT_KEY;
   // `{ id, conversation }` once read: "not read yet" differs from "no record", and a result of
   // the chat that was open before is not taken for this one
-  const record = useLiveQuery(
-    async () => ({
-      id: conversationId,
-      conversation: conversationId ? await db.conversations.get(conversationId) : undefined,
-    }),
-    [conversationId],
-    undefined
-  );
-  const readRecord = record !== undefined && record.id === conversationId;
-  const conversation = readRecord ? record.conversation : undefined;
+  const record = useStoredConversation(conversationId);
+  const readRecord = record !== undefined;
+  const conversation = record ?? undefined;
   const kiro = conversation?.kiro;
   const sessionId = kiro?.sessionId;
   const stored = kiro?.options;
@@ -263,7 +254,7 @@ export function useSessionOptions(conversationId: string | null): UseSessionOpti
       };
       // The record is not read yet (a few ms after the chat opens): read it, then pick
       if (chatKey !== NEW_CHAT_KEY && !readRecord) {
-        void db.conversations
+        void conversationService
           .get(chatKey)
           .then(apply)
           .catch((error: unknown) => console.warn('Could not read the chat for a pick:', error));

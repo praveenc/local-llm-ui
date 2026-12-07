@@ -1,14 +1,21 @@
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { db } from '../../db';
+import {
+  countRows,
+  patchConversation,
+  seedRows,
+  withInMemoryStorage,
+} from '../../test/storageHarness';
 import type { KiroSessionOpenResponse } from '../../utils/kiroSessions';
+import { conversationService } from '../conversationService';
 import {
   appendKiroTurns,
   backfillKiroTurns,
   findConversationByKiroSession,
   importKiroSession,
 } from '../kiroImport';
+
+withInMemoryStorage();
 
 const SESSION = 'sess_5f0c1d2e-3a4b-4c5d-8e6f-7a8b9c0d1e2f';
 const FALLBACK = { id: 'auto', name: 'Auto' };
@@ -70,18 +77,12 @@ const OPTIONS: KiroSessionOpenResponse['sessionOptions'] = {
   ],
 };
 
-const messagesOf = (id: string) =>
-  db.messages.where('conversationId').equals(id).sortBy('sequence');
+const messagesOf = (id: string) => conversationService.getMessages(id);
 
 describe('importKiroSession', () => {
-  beforeEach(async () => {
-    await db.conversations.clear();
-    await db.messages.clear();
-  });
-
   it('makes a Kiro conversation with the messages as the chat stores them', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
-    const conversation = await db.conversations.get(id);
+    const conversation = await conversationService.get(id);
     expect(conversation).toMatchObject({
       title: 'Fix the build',
       titleFromKiro: true,
@@ -122,26 +123,21 @@ describe('importKiroSession', () => {
     const first = await importKiroSession(SESSION, session(), FALLBACK);
     const second = await importKiroSession(SESSION, session({ title: 'Other' }), FALLBACK);
     expect(second).toBe(first);
-    expect(await db.conversations.count()).toBe(1);
-    expect(await db.messages.count()).toBe(4);
+    expect((await countRows()).conversations).toBe(1);
+    expect((await countRows()).messages).toBe(4);
   });
 
   it('uses the fallback model when Kiro does not say the model', async () => {
     const id = await importKiroSession(SESSION, session({ model: undefined }), FALLBACK);
-    expect((await db.conversations.get(id))?.models).toEqual(['auto']);
+    expect((await conversationService.get(id))?.models).toEqual(['auto']);
     expect((await messagesOf(id))[0]).toMatchObject({ modelId: 'auto', modelName: 'Auto' });
   });
 });
 
 describe('Kiro session options of an import (K9)', () => {
-  beforeEach(async () => {
-    await db.conversations.clear();
-    await db.messages.clear();
-  });
-
   it('stores the values of the session, not the lists', async () => {
     const id = await importKiroSession(SESSION, session({ sessionOptions: OPTIONS }), FALLBACK);
-    expect((await db.conversations.get(id))?.kiro?.options).toEqual({
+    expect((await conversationService.get(id))?.kiro?.options).toEqual({
       mode: 'agent-b',
       autopilot: 'off',
     });
@@ -152,7 +148,7 @@ describe('Kiro session options of an import (K9)', () => {
     const terminal = structuredClone(OPTIONS)!;
     terminal.options[0].currentValue = 'on';
     await appendKiroTurns(id, session({ messages: [], sessionOptions: terminal }), 2);
-    expect((await db.conversations.get(id))?.kiro?.options).toEqual({
+    expect((await conversationService.get(id))?.kiro?.options).toEqual({
       mode: 'agent-b',
       autopilot: 'on',
     });
@@ -167,7 +163,7 @@ describe('Kiro session options of an import (K9)', () => {
       }),
       2
     );
-    expect((await db.conversations.get(id))?.kiro?.options).toEqual({
+    expect((await conversationService.get(id))?.kiro?.options).toEqual({
       mode: 'agent-a',
       autopilot: 'on',
     });
@@ -176,7 +172,7 @@ describe('Kiro session options of an import (K9)', () => {
   it('keeps the stored values when the open answer has none', async () => {
     const id = await importKiroSession(SESSION, session({ sessionOptions: OPTIONS }), FALLBACK);
     await appendKiroTurns(id, session({ messages: [] }), 2);
-    expect((await db.conversations.get(id))?.kiro?.options).toEqual({
+    expect((await conversationService.get(id))?.kiro?.options).toEqual({
       mode: 'agent-b',
       autopilot: 'off',
     });
@@ -184,11 +180,6 @@ describe('Kiro session options of an import (K9)', () => {
 });
 
 describe('appendKiroTurns', () => {
-  beforeEach(async () => {
-    await db.conversations.clear();
-    await db.messages.clear();
-  });
-
   const later = (over: Partial<KiroSessionOpenResponse> = {}) =>
     session({
       updatedAt: '2026-11-25T12:00:00.000Z',
@@ -206,7 +197,7 @@ describe('appendKiroTurns', () => {
     const messages = await messagesOf(id);
     expect(messages.map((m) => m.content).slice(4)).toEqual(['One more', 'Done.']);
     expect(messages.map((m) => m.sequence)).toEqual([0, 1, 2, 3, 4, 5]);
-    const conversation = await db.conversations.get(id);
+    const conversation = await conversationService.get(id);
     expect(conversation?.messageCount).toBe(6);
     expect(conversation?.updatedAt.toISOString()).toBe('2026-11-25T12:00:00.000Z');
     expect(conversation?.kiro).toEqual({
@@ -220,19 +211,23 @@ describe('appendKiroTurns', () => {
   it('keeps seenMessages when the chat has messages that Kiro has not seen', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
     // A reply of another model, after the import: Kiro has not seen it
-    await db.messages.add({
-      id: 'app-only',
-      conversationId: id,
-      role: 'assistant',
-      content: 'An answer from another model',
-      sequence: 4,
-      createdAt: new Date(),
-      provider: 'anthropic',
-      modelId: 'claude',
-      modelName: 'Claude',
+    await seedRows({
+      messages: [
+        {
+          id: 'app-only',
+          conversationId: id,
+          role: 'assistant',
+          content: 'An answer from another model',
+          sequence: 4,
+          createdAt: new Date(),
+          provider: 'anthropic',
+          modelId: 'claude',
+          modelName: 'Claude',
+        },
+      ],
     });
     await appendKiroTurns(id, later(), 2);
-    const conversation = await db.conversations.get(id);
+    const conversation = await conversationService.get(id);
     expect(conversation?.kiro?.seenMessages).toBe(3);
     expect(conversation?.kiro?.turns).toBe(3);
     expect((await messagesOf(id)).map((m) => m.sequence)).toEqual([0, 1, 2, 3, 4, 5, 6]);
@@ -241,45 +236,40 @@ describe('appendKiroTurns', () => {
   it('adds nothing when Kiro has a shorter history, and keeps the stored turns', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
     expect(await appendKiroTurns(id, later({ turns: 1, messages: [] }), 2)).toBe(0);
-    const conversation = await db.conversations.get(id);
-    expect(await db.messages.count()).toBe(4);
+    const conversation = await conversationService.get(id);
+    expect((await countRows()).messages).toBe(4);
     expect(conversation?.kiro).toMatchObject({ turns: 2, updatedAt: '2026-11-25T12:00:00.000Z' });
   });
 
   it('adds nothing to a chat whose turn count is not known', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
-    await db.conversations.update(id, { kiro: { sessionId: SESSION, seenMessages: 3 } });
+    await patchConversation(id, { kiro: { sessionId: SESSION, seenMessages: 3 } });
     expect(await appendKiroTurns(id, later(), 2)).toBe(0);
-    expect(await db.messages.count()).toBe(4);
+    expect((await countRows()).messages).toBe(4);
   });
 
   it('adds and writes nothing when the stored count moved after the request (two tabs, B5)', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
     // The other tab added the same turn first: the stored count is 3, this answer skipped 2
     expect(await appendKiroTurns(id, later(), 2)).toBe(2);
-    const before = await db.conversations.get(id);
+    const before = await conversationService.get(id);
     expect(await appendKiroTurns(id, later({ updatedAt: '2026-11-25T12:30:00.000Z' }), 2)).toBe(0);
-    expect(await db.messages.count()).toBe(6);
-    expect(await db.conversations.get(id)).toEqual(before);
+    expect((await countRows()).messages).toBe(6);
+    expect(await conversationService.get(id)).toEqual(before);
   });
 });
 
 describe('backfillKiroTurns (D24)', () => {
-  beforeEach(async () => {
-    await db.conversations.clear();
-    await db.messages.clear();
-  });
-
   const counted = session({ updatedAt: '2026-11-25T12:00:00.000Z', messages: [], turns: 7 });
 
   it('stores the count, the time, and the options, and adds no message', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
-    await db.conversations.update(id, { kiro: { sessionId: SESSION, seenMessages: 3 } });
+    await patchConversation(id, { kiro: { sessionId: SESSION, seenMessages: 3 } });
     expect(await backfillKiroTurns(id, SESSION, { ...counted, sessionOptions: OPTIONS })).toBe(
       true
     );
-    expect(await db.messages.count()).toBe(4);
-    expect((await db.conversations.get(id))?.kiro).toEqual({
+    expect((await countRows()).messages).toBe(4);
+    expect((await conversationService.get(id))?.kiro).toEqual({
       sessionId: SESSION,
       seenMessages: 3,
       turns: 7,
@@ -291,10 +281,13 @@ describe('backfillKiroTurns (D24)', () => {
   it('changes nothing when the chat has a count or another session now', async () => {
     const id = await importKiroSession(SESSION, session(), FALLBACK);
     expect(await backfillKiroTurns(id, SESSION, counted)).toBe(false);
-    expect((await db.conversations.get(id))?.kiro?.turns).toBe(2);
+    expect((await conversationService.get(id))?.kiro?.turns).toBe(2);
     const other = 'sess_00000000-0000-4000-8000-000000000009';
-    await db.conversations.update(id, { kiro: { sessionId: other, seenMessages: 0 } });
+    await patchConversation(id, { kiro: { sessionId: other, seenMessages: 0 } });
     expect(await backfillKiroTurns(id, SESSION, counted)).toBe(false);
-    expect((await db.conversations.get(id))?.kiro).toEqual({ sessionId: other, seenMessages: 0 });
+    expect((await conversationService.get(id))?.kiro).toEqual({
+      sessionId: other,
+      seenMessages: 0,
+    });
   });
 });

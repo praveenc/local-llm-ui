@@ -1,18 +1,16 @@
 /**
- * Import of prompt files, with the real database (fake-indexeddb)
+ * Import of prompt files, with the real database (SQLite in memory)
  */
-import 'fake-indexeddb/auto';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
-import { db } from '../../db';
+import { countRows, withInMemoryStorage } from '../../test/storageHarness';
 import { PROMPT_FILE_MAX_BYTES } from '../../utils/promptImport';
 import { promptsService } from '../promptsService';
+import { call } from '../storageClient';
+
+withInMemoryStorage();
 
 const file = (name: string, text: string) => new File([text], name, { type: 'text/plain' });
-
-beforeEach(async () => {
-  await db.savedPrompts.clear();
-});
 
 describe('promptsService.importFiles', () => {
   it('saves each file as a prompt in the imported category, in file order', async () => {
@@ -22,7 +20,7 @@ describe('promptsService.importFiles', () => {
     ]);
     expect(result).toEqual({ imported: ['The first', 'second'], skipped: [] });
 
-    const stored = await db.savedPrompts.orderBy('createdAt').reverse().toArray();
+    const stored = await call('prompts.list', {});
     expect(stored.map(({ name, content, category }) => ({ name, content, category }))).toEqual([
       { name: 'The first', content: 'One', category: 'imported' },
       { name: 'second', content: 'Two', category: 'imported' },
@@ -49,13 +47,13 @@ describe('promptsService.importFiles', () => {
         { fileName: 'new copy.md', reason: 'duplicate' },
       ],
     });
-    expect(await db.savedPrompts.count()).toBe(2);
+    expect((await countRows()).prompts).toBe(2);
   });
 
   it('saves nothing when no file is a prompt', async () => {
     const result = await promptsService.importFiles([file('a.pdf', 'x')]);
     expect(result.imported).toEqual([]);
-    expect(await db.savedPrompts.count()).toBe(0);
+    expect((await countRows()).prompts).toBe(0);
   });
 });
 
@@ -65,6 +63,6 @@ describe('promptsService.savePrompt', () => {
     await expect(
       promptsService.savePrompt({ name: 'Second', content: ' Same text\n', category: 'default' })
     ).rejects.toThrow('This text is already saved as "First"');
-    expect(await db.savedPrompts.count()).toBe(1);
+    expect((await countRows()).prompts).toBe(1);
   });
 });

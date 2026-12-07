@@ -4,16 +4,17 @@
  * another tab, or a delete that does not wait for a dismissed run) gets an orphan message row.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { notifyReply } from '../../services/replyNotices';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 vi.mock('../../services/replyNotices', () => ({ notifyReply: vi.fn(async () => {}) }));
@@ -85,8 +86,8 @@ describe('a chat deleted while its reply streams', () => {
       await send;
     });
 
-    expect(await db.conversations.get(id)).toBeUndefined();
-    const orphans = await db.messages.where('conversationId').equals(id).toArray();
+    expect(await conversationService.get(id)).toBeUndefined();
+    const orphans = await conversationService.getMessages(id);
     expect(orphans.map((m) => `${m.role}: ${m.content}`)).toEqual([]);
     // The reply ends quietly: no error for a chat that is gone
     expect(result.current.status).toBe('idle');

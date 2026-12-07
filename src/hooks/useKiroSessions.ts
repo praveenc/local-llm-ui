@@ -13,11 +13,9 @@
  * one (D24). It runs only while the section is on, so an open never starts Kiro CLI otherwise.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useLiveQuery } from 'dexie-react-hooks';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { db } from '../db';
 import { KiroSignedOutError, kiroService } from '../services/kiro';
 import {
   KIRO_AUTO_MODEL,
@@ -25,6 +23,7 @@ import {
   importKiroSession,
 } from '../services/kiroImport';
 import { syncKiroChatOnOpen } from '../services/kiroSyncs';
+import { call } from '../services/storageClient';
 import {
   DEFAULT_KIRO_SESSION_WINDOW,
   KIRO_SESSIONS_TTL_MS,
@@ -35,6 +34,11 @@ import {
 } from '../utils/kiroSessions';
 import { PREFERENCES_CHANGED_EVENT, loadPreferences } from '../utils/preferences';
 import { KIRO_STATUS_QUERY_KEY, useKiroStatus } from './useKiroStatus';
+import { useStorageQuery } from './useStorageQuery';
+
+const listImported = () => call('kiro.sessionIds', {});
+const toSet = (ids: string[]) => new Set(ids);
+const NO_SESSIONS = new Set<string>();
 
 /** The section's window (Last 7 days, Last 30 days, All): UI state kept in the browser */
 export const KIRO_SESSIONS_WINDOW_STORAGE_KEY = 'local-llm-ui-kiro-sessions-window';
@@ -151,16 +155,10 @@ export function useKiroSessions(
   });
 
   // The Kiro sessions that a conversation already holds do not show in the section
-  const imported = useLiveQuery(
-    async () =>
-      new Set(
-        (await db.conversations.orderBy('kiro.sessionId').uniqueKeys()).filter(
-          (key): key is string => typeof key === 'string'
-        )
-      ),
-    [],
-    new Set<string>()
-  );
+  const imported =
+    useStorageQuery(['storage', 'conversations', null, 'kiro.sessionIds'], listImported, {
+      select: toSet,
+    }) ?? NO_SESSIONS;
 
   const sessions = useMemo(
     () => query.data?.filter((s) => !imported.has(s.sessionId)),

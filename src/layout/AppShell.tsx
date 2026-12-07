@@ -1,16 +1,14 @@
-import { useLiveQuery } from 'dexie-react-hooks';
-
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ChatContainer } from '../components/chat';
 import { PreferencesDialog, Sidebar } from '../components/sidebar';
-import { db } from '../db';
 import { useAllModels } from '../hooks/useAllModels';
 import type { UnifiedModel } from '../hooks/useAllModels';
 import { useConversationMutations } from '../hooks/useConversationMutations';
 import { useKiroStatus } from '../hooks/useKiroStatus';
 import { useProviderSelection } from '../hooks/useProviderSelection';
 import { useResolvedVisualMode } from '../hooks/useResolvedVisualMode';
+import { useStoredConversation } from '../hooks/useStorageQuery';
 import { conversationService } from '../services';
 import { setFallbackReplyOpener } from '../services/replyNotices';
 import {
@@ -89,11 +87,7 @@ function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }
   const [activeConversationId, setActiveConversationId] = useState<string | null>(null);
   const { updateConversationTitle } = useConversationMutations();
   // Header title; follows renames in the sidebar and in the header
-  const activeTitle = useLiveQuery(
-    async () =>
-      activeConversationId ? (await db.conversations.get(activeConversationId))?.title : undefined,
-    [activeConversationId]
-  );
+  const activeTitle = useStoredConversation(activeConversationId)?.title;
 
   // Load user preferences
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(() => loadPreferences());

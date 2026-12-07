@@ -3,9 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Conversation, Message } from '../../db/types';
 import { trackKiroSync } from '../../services/kiroSyncs';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import type { ToolCallPart } from '../../types/ai-messages';
 import type { ChatModel } from '../useChat';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 const SESSION = 'sess_00000000-0000-4000-8000-000000000001';
 

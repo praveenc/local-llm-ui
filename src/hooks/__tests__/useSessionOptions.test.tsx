@@ -1,11 +1,11 @@
 import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import type { Conversation } from '../../db/types';
 import { conversationService } from '../../services/conversationService';
 import { kiroService } from '../../services/kiro';
+import { call } from '../../services/storageClient';
+import { patchConversation, seedRows, withInMemoryStorage } from '../../test/storageHarness';
 import { loadPreferences, savePreferences } from '../../utils/preferences';
 import {
   NEW_CHAT_KEY,
@@ -15,6 +15,8 @@ import {
   pendingSessionOptions,
   useSessionOptions,
 } from '../useSessionOptions';
+
+withInMemoryStorage();
 
 const SESSION = 'sess_00000000-0000-4000-8000-000000000042';
 
@@ -64,7 +66,6 @@ const chat = (kiro: Conversation['kiro']): Conversation => ({
 
 beforeEach(async () => {
   localStorage.clear();
-  await db.conversations.clear();
   await loadLists(lists);
 });
 
@@ -116,13 +117,13 @@ describe('useSessionOptions default agent (D9)', () => {
 
   it('an existing chat keeps its own agent', async () => {
     setDefaultAgent('agent-b');
-    await db.conversations.add(
-      chat({ sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-a' } })
-    );
+    await seedRows({
+      conversations: [chat({ sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-a' } })],
+    });
     const { result } = renderHook(() => useSessionOptions('conv-d9'));
     await waitFor(() => expect(result.current.snapshot?.mode?.currentValue).toBe('agent-a'));
     // An imported chat with no stored agent shows Kiro's own value, not the default
-    await db.conversations.update('conv-d9', { kiro: { sessionId: SESSION, seenMessages: 2 } });
+    await patchConversation('conv-d9', { kiro: { sessionId: SESSION, seenMessages: 2 } });
     await waitFor(() => expect(result.current.snapshot?.mode?.currentValue).toBe('agent-a'));
   });
 
@@ -188,13 +189,19 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
       },
     ],
   };
-  const storedPicks = async () => (await db.conversations.get('conv-d9'))?.kiroPicks;
+  const storedPicks = async () => (await conversationService.get('conv-d9'))?.kiroPicks;
 
   beforeEach(async () => {
     await loadLists(autopilotLists);
-    await db.conversations.add(
-      chat({ sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-a', autopilot: 'on' } })
-    );
+    await seedRows({
+      conversations: [
+        chat({
+          sessionId: SESSION,
+          seenMessages: 2,
+          options: { mode: 'agent-a', autopilot: 'on' },
+        }),
+      ],
+    });
   });
 
   it('stores a pick of an existing chat, and a new hook after a reload shows it', async () => {
@@ -212,7 +219,7 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
   });
 
   it('drops a stored value that Kiro does not list any more', async () => {
-    await db.conversations.update('conv-d9', {
+    await patchConversation('conv-d9', {
       kiroPicks: { mode: 'agent-gone', autopilot: 'off', removed: 'x' },
     });
     const { result } = renderHook(() => useSessionOptions('conv-d9'));
@@ -229,14 +236,14 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
     await waitFor(async () => expect(await storedPicks()).toEqual({ autopilot: 'off' }));
     act(() => clearPendingSessionOptions('conv-d9'));
     await waitFor(async () => expect(await storedPicks()).toBeUndefined());
-    const record = await db.conversations.get('conv-d9');
+    const record = await conversationService.get('conv-d9');
     expect(record && 'kiroPicks' in record).toBe(false);
     // The hook does not take the old record back after the clear
     expect(pendingSessionOptions('conv-d9')).toBeUndefined();
   });
 
   it('a clear before the first read wins over the stored picks', async () => {
-    await db.conversations.update('conv-d9', { kiroPicks: { autopilot: 'off' } });
+    await patchConversation('conv-d9', { kiroPicks: { autopilot: 'off' } });
     clearPendingSessionOptions('conv-d9');
     const { result } = renderHook(() => useSessionOptions('conv-d9'));
     await waitFor(async () => expect(await storedPicks()).toBeUndefined());
@@ -244,15 +251,15 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
   });
 
   it('moves the picks of a new chat to the conversation that the first message makes', async () => {
-    await db.conversations.add({ ...chat(undefined), id: 'conv-new' });
+    await seedRows({ conversations: [{ ...chat(undefined), id: 'conv-new' }] });
     const { result } = renderHook(() => useSessionOptions(null));
     act(() => result.current.pick('autopilot', 'off'));
     // A new chat has no record: nothing is stored yet
-    const all = await db.conversations.toArray();
+    const all = await call('conversations.listActive', {});
     expect(all.filter((c) => c.kiroPicks)).toEqual([]);
     movePendingSessionOptions(NEW_CHAT_KEY, 'conv-new');
     await waitFor(async () =>
-      expect((await db.conversations.get('conv-new'))?.kiroPicks).toEqual({ autopilot: 'off' })
+      expect((await conversationService.get('conv-new'))?.kiroPicks).toEqual({ autopilot: 'off' })
     );
   });
 
@@ -260,16 +267,16 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
     await conversationService.setKiroPicks('conv-d9', { autopilot: 'off' });
     expect(await storedPicks()).toEqual({ autopilot: 'off' });
     await conversationService.delete('conv-d9');
-    expect(await db.conversations.get('conv-d9')).toBeUndefined();
+    expect(await conversationService.get('conv-d9')).toBeUndefined();
     // A late write for the deleted chat makes no record
     await conversationService.setKiroPicks('conv-d9', { autopilot: 'on' });
-    expect(await db.conversations.get('conv-d9')).toBeUndefined();
+    expect(await conversationService.get('conv-d9')).toBeUndefined();
   });
 
   it("sends and drops nothing from storage while Kiro's lists are not known", async () => {
-    await db.conversations.update('conv-d9', { kiroPicks: { autopilot: 'off' } });
+    await patchConversation('conv-d9', { kiroPicks: { autopilot: 'off' } });
     await loadLists(undefined);
-    const record = await db.conversations.get('conv-d9');
+    const record = await conversationService.get('conv-d9');
     expect(pendingSessionOptions('conv-d9', record)).toBeUndefined();
     renderHook(() => useSessionOptions('conv-d9'));
     await new Promise((r) => setTimeout(r, 30));
@@ -282,7 +289,7 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
   });
 
   it('a pick before the stored picks are read starts from them', async () => {
-    await db.conversations.update('conv-d9', { kiroPicks: { autopilot: 'off' } });
+    await patchConversation('conv-d9', { kiroPicks: { autopilot: 'off' } });
     const { result } = renderHook(() => useSessionOptions('conv-d9'));
     // At once: the record is not read yet
     act(() => result.current.pick('mode', 'agent-b'));
@@ -307,7 +314,7 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
   });
 
   it('a snapshot before the tab read the stored picks clears the ones that it shows', async () => {
-    await db.conversations.update('conv-d9', { kiroPicks: { mode: 'agent-b', autopilot: 'off' } });
+    await patchConversation('conv-d9', { kiroPicks: { mode: 'agent-b', autopilot: 'off' } });
     clearPendingSessionOptions('conv-d9', { mode: 'agent-b', autopilot: 'on' });
     await waitFor(async () => expect(await storedPicks()).toEqual({ autopilot: 'off' }));
     expect(pendingSessionOptions('conv-d9')).toEqual({ autopilot: 'off' });
@@ -338,13 +345,13 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
     act(() => result.current.pick('autopilot', 'off'));
     await conversationService.delete('conv-d9');
     await new Promise((r) => setTimeout(r, 50));
-    expect(await db.conversations.get('conv-d9')).toBeUndefined();
+    expect(await conversationService.get('conv-d9')).toBeUndefined();
   });
 
   it('a chat whose record went away is not marked as read, so a later record is read', async () => {
     // The record stores another agent than the lists show, so the snapshot shows when the hook
     // has read the record
-    await db.conversations.update('conv-d9', {
+    await patchConversation('conv-d9', {
       kiro: { sessionId: SESSION, seenMessages: 2, options: { mode: 'agent-b' } },
     });
     const old = renderHook(() => useSessionOptions('conv-d9'));
@@ -352,29 +359,33 @@ describe('picks that are not sent yet survive a reload (D27)', () => {
     // Run the effect of the hook that read the record, before the reset
     await act(async () => {});
     forgetPendingSessionOptions();
-    await db.conversations.delete('conv-d9');
+    await conversationService.delete('conv-d9');
     // The hook has seen that the record is gone
     await waitFor(() => expect(old.result.current.snapshot?.mode?.currentValue).toBe('agent-a'));
     await act(async () => {});
     old.unmount();
-    await db.conversations.add({
-      ...chat({ sessionId: SESSION, seenMessages: 2 }),
-      kiroPicks: { autopilot: 'off' },
+    await seedRows({
+      conversations: [
+        {
+          ...chat({ sessionId: SESSION, seenMessages: 2 }),
+          kiroPicks: { autopilot: 'off' },
+        },
+      ],
     });
     renderHook(() => useSessionOptions('conv-d9'));
     await waitFor(() => expect(pendingSessionOptions('conv-d9')).toEqual({ autopilot: 'off' }));
   });
 
   it('a result of the chat that was open before is not taken for the next one', async () => {
-    await db.conversations.update('conv-d9', { kiroPicks: { autopilot: 'off' } });
-    await db.conversations.add({ ...chat(undefined), id: 'conv-new' });
+    await patchConversation('conv-d9', { kiroPicks: { autopilot: 'off' } });
+    await seedRows({ conversations: [{ ...chat(undefined), id: 'conv-new' }] });
     const { rerender } = renderHook(({ id }) => useSessionOptions(id), {
       initialProps: { id: 'conv-d9' as string | null },
     });
     await waitFor(() => expect(pendingSessionOptions('conv-d9')).toEqual({ autopilot: 'off' }));
     rerender({ id: 'conv-new' });
     await waitFor(async () =>
-      expect((await db.conversations.get('conv-new'))?.id).toBe('conv-new')
+      expect((await conversationService.get('conv-new'))?.id).toBe('conv-new')
     );
     await new Promise((r) => setTimeout(r, 20));
     expect(pendingSessionOptions('conv-new')).toBeUndefined();
@@ -390,15 +401,15 @@ describe('the agent list of a new chat is loaded again on open (D26)', () => {
     fresh.result.current.refreshLists();
     expect(refresh).toHaveBeenCalledTimes(1);
 
-    await db.conversations.add({ ...chat(undefined), id: 'conv-new' });
+    await seedRows({ conversations: [{ ...chat(undefined), id: 'conv-new' }] });
     const noSession = renderHook(() => useSessionOptions('conv-new'));
-    await waitFor(async () => expect(await db.conversations.get('conv-new')).toBeDefined());
+    await waitFor(async () => expect(await conversationService.get('conv-new')).toBeDefined());
     await waitFor(() => {
       noSession.result.current.refreshLists();
       expect(refresh).toHaveBeenCalledTimes(2);
     });
 
-    await db.conversations.add(chat({ sessionId: SESSION, seenMessages: 2 }));
+    await seedRows({ conversations: [chat({ sessionId: SESSION, seenMessages: 2 })] });
     const withSession = renderHook(() => useSessionOptions('conv-d9'));
     // Before and after the record is read
     withSession.result.current.refreshLists();

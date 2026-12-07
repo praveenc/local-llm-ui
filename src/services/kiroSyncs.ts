@@ -5,9 +5,9 @@
  * not write the old count back over them. Before a send, the chat also asks Kiro once whether the
  * session changed since the chat's last sync (the exact check), and adds the new turns first.
  */
-import { db } from '../db';
 import { KIRO_COUNT_ONLY_SKIP } from '../utils/kiroSessions';
 import { replyStore } from '../utils/replyStore';
+import { conversationService } from './conversationService';
 import { kiroService } from './kiro';
 import { appendKiroTurns, backfillKiroTurns } from './kiroImport';
 
@@ -52,7 +52,7 @@ async function syncKiroChat(
   { count = false, onSync }: { count?: boolean; onSync?: () => void } = {}
 ): Promise<void> {
   try {
-    const kiro = (await db.conversations.get(conversationId))?.kiro;
+    const kiro = (await conversationService.get(conversationId))?.kiro;
     if (!kiro) return;
     if (kiro.turns === undefined) {
       if (!count) return;

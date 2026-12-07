@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider, focusManager } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ReactNode } from 'react';
 
-import { db } from '../../db';
+import { conversationService } from '../../services/conversationService';
+import { findConversationByKiroSession } from '../../services/kiroImport';
 import { runningKiroSync } from '../../services/kiroSyncs';
+import { countRows, seedRows, withInMemoryStorage } from '../../test/storageHarness';
 import type { KiroSessionOpenResponse, KiroSessionSummary } from '../../utils/kiroSessions';
 import type { KiroStatus } from '../../utils/kiroStatus';
 import { loadPreferences, savePreferences } from '../../utils/preferences';
@@ -15,6 +16,8 @@ import {
   importNotice,
   useKiroSessions,
 } from '../useKiroSessions';
+
+withInMemoryStorage();
 
 const kiroStatus = vi.hoisted(() => ({ value: { state: 'signed-in' } as KiroStatus }));
 vi.mock('../useKiroStatus', () => ({
@@ -71,8 +74,6 @@ beforeEach(async () => {
   service.listSessions.mockReset().mockResolvedValue([summary(1), summary(2)]);
   service.openSession.mockReset().mockResolvedValue(opened());
   service.checkSession.mockReset();
-  await db.conversations.clear();
-  await db.messages.clear();
 });
 
 afterEach(() => {
@@ -106,18 +107,22 @@ describe('useKiroSessions', () => {
 
   it('hides the sessions that a conversation already holds', async () => {
     show(true);
-    await db.conversations.add({
-      id: 'c2',
-      title: 'Session 2',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-      status: 'active',
-      messageCount: 0,
-      totalInputTokens: 0,
-      totalOutputTokens: 0,
-      providers: ['kiro'],
-      models: [],
-      kiro: { sessionId: id(2), seenMessages: 0 },
+    await seedRows({
+      conversations: [
+        {
+          id: 'c2',
+          title: 'Session 2',
+          createdAt: new Date(),
+          updatedAt: new Date(),
+          status: 'active',
+          messageCount: 0,
+          totalInputTokens: 0,
+          totalOutputTokens: 0,
+          providers: ['kiro'],
+          models: [],
+          kiro: { sessionId: id(2), seenMessages: 0 },
+        },
+      ],
     });
     const { result } = renderHook(() => useKiroSessions(vi.fn()), { wrapper });
     await waitFor(() => expect(result.current.sessions?.map((s) => s.sessionId)).toEqual([id(1)]));
@@ -167,7 +172,7 @@ describe('useKiroSessions', () => {
       await result.current.importSession(id(1));
     });
     expect(service.openSession).toHaveBeenCalledWith(id(1), 0);
-    const conversation = await db.conversations.where('kiro.sessionId').equals(id(1)).first();
+    const conversation = await findConversationByKiroSession(id(1));
     expect(conversation).toMatchObject({ title: 'Session 1', kiro: { turns: 1, seenMessages: 2 } });
     expect(onOpen).toHaveBeenCalledWith(conversation?.id, id(1));
     expect(result.current.rows).toEqual({});
@@ -178,7 +183,7 @@ describe('useKiroSessions', () => {
     });
     expect(service.openSession).toHaveBeenCalledTimes(1);
     expect(onOpen).toHaveBeenLastCalledWith(conversation?.id, id(1));
-    expect(await db.conversations.count()).toBe(1);
+    expect((await countRows()).conversations).toBe(1);
   });
 
   it('shows the error of a failed import on its row and keeps no chat', async () => {
@@ -191,7 +196,7 @@ describe('useKiroSessions', () => {
     });
     expect(result.current.rows[id(1)]).toEqual({ error: 'Kiro could not open this session.' });
     expect(onOpen).not.toHaveBeenCalled();
-    expect(await db.conversations.count()).toBe(0);
+    expect((await countRows()).conversations).toBe(0);
   });
 
   it('says what an import left out', async () => {
@@ -211,7 +216,7 @@ describe('useKiroSessions', () => {
     await act(async () => {
       await result.current.importSession(id(1));
     });
-    const conversation = await db.conversations.where('kiro.sessionId').equals(id(1)).first();
+    const conversation = await findConversationByKiroSession(id(1));
     await waitFor(() => expect(result.current.sessions).toEqual([]));
 
     // The exact check (K11): Kiro's time is newer than the chat's, so the new turns come back
@@ -230,9 +235,9 @@ describe('useKiroSessions', () => {
     const running = runningKiroSync(conversation!.id);
     expect(running).toBeDefined();
     await running;
-    expect(await db.messages.count()).toBe(4);
+    expect((await countRows()).messages).toBe(4);
     expect(service.checkSession).toHaveBeenLastCalledWith(id(1), 1, NOW);
-    expect((await db.conversations.get(conversation!.id))?.kiro).toMatchObject({
+    expect((await conversationService.get(conversation!.id))?.kiro).toMatchObject({
       turns: 2,
       updatedAt: '2026-11-25T13:00:00.000Z',
     });
@@ -246,7 +251,7 @@ describe('useKiroSessions', () => {
     await runningKiroSync(conversation!.id);
     expect(service.checkSession).toHaveBeenLastCalledWith(id(1), 2, '2026-11-25T13:00:00.000Z');
     expect(service.openSession).toHaveBeenCalledTimes(1);
-    expect(await db.messages.count()).toBe(4);
+    expect((await countRows()).messages).toBe(4);
   });
 });
 

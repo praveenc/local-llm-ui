@@ -1,8 +1,11 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { getTextContent } from '../../types/ai-messages';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 const addMessageMock = vi.hoisted(() =>
   vi.fn(async (input: Record<string, unknown>) => ({ ...input, id: 'saved-1' }))

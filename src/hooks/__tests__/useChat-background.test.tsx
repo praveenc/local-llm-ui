@@ -2,11 +2,14 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Message } from '../../db/types';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
 
-// The database of the test: messages per chat. A write makes a new array, as a live query does.
+withInMemoryStorage();
+
+// The database of the test: messages per chat. A write makes a new array, as a storage query does.
 const db = vi.hoisted(() => ({ messages: {} as Record<string, Message[]> }));
 const addMessageMock = vi.hoisted(() => vi.fn());
 const notifyReply = vi.hoisted(() => vi.fn(async () => {}));
@@ -321,7 +324,7 @@ describe('useChat with replies in the background', () => {
 
   it('shows no messages in an empty chat after another chat', () => {
     db.messages.E = [];
-    // A live query has no result in the first render: open A after it
+    // A storage query has no result in its first read: open A after it
     const { result, rerender } = renderChat(null);
     rerender({ conversationId: 'A' });
     expect(result.current.messages).toHaveLength(2);
@@ -333,7 +336,7 @@ describe('useChat with replies in the background', () => {
     const { result, rerender } = renderChat(null);
     rerender({ conversationId: 'A' });
     expect(result.current.messages).toHaveLength(2);
-    // L has no result yet (the live query is loading)
+    // L has no result yet (the storage query is loading)
     rerender({ conversationId: 'L' });
     expect(result.current.messages).toEqual([]);
     db.messages.L = [dbMessage('L', 1, 'user', 'loaded')];

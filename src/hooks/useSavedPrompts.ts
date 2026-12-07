@@ -1,12 +1,11 @@
 /**
- * Hook for listing saved prompts with live query
+ * Hook for listing saved prompts, which follows their writes in all tabs
  */
-import { useLiveQuery } from 'dexie-react-hooks';
-
 import { useMemo } from 'react';
 
-import { db } from '../db';
 import type { SavedPrompt } from '../db';
+import { call } from '../services/storageClient';
+import { useStorageQuery } from './useStorageQuery';
 
 interface UseSavedPromptsResult {
   prompts: SavedPrompt[];
@@ -18,12 +17,11 @@ interface UseSavedPromptsResult {
 // One stable empty list, so a consumer's memo does not re-run on each render while loading
 const NO_PROMPTS: SavedPrompt[] = [];
 
+const listPrompts = () => call('prompts.list', {});
+
 export function useSavedPrompts(): UseSavedPromptsResult {
-  // No default result: `undefined` means that the first read has not returned yet
-  const result = useLiveQuery(
-    async () => db.savedPrompts.orderBy('createdAt').reverse().toArray(),
-    []
-  );
+  // `undefined` means that the first read has not returned yet
+  const result = useStorageQuery(['storage', 'prompts'], listPrompts);
 
   const categories = useMemo(
     () => Array.from(new Set((result ?? NO_PROMPTS).map((p) => p.category))).sort(),

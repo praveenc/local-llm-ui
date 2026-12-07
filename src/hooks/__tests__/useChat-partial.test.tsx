@@ -4,15 +4,16 @@
  * A failure with nothing in it saves nothing.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { type ToolCallPart, getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
 import { TOOL_ENDED_EARLY } from '../../utils/toolResults';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -120,8 +121,6 @@ beforeEach(async () => {
   // These tests check the sent history: no default instructions
   localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ instructions: '' }));
   replyStore.clear();
-  await db.conversations.clear();
-  await db.messages.clear();
   toastMock.success.mockClear();
   toastMock.error.mockClear();
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(
@@ -156,7 +155,7 @@ describe('useChat: a stopped or failed reply (#134)', () => {
     expect(rows[3].usage).toBeUndefined();
     // The shown reply has the stored id and the mark at once
     expect(result.current.messages.at(-1)).toMatchObject({ id: rows[3].id, endedAs: 'stopped' });
-    expect(await db.conversations.get(a)).toMatchObject({ messageCount: 4 });
+    expect(await conversationService.get(a)).toMatchObject({ messageCount: 4 });
 
     rerender({ conversationId: b });
     await waitFor(() => expect(result.current.messages.map(getTextContent)).toEqual(['other']));
@@ -178,7 +177,8 @@ describe('useChat: a stopped or failed reply (#134)', () => {
       await result.current.rateMessage(shown.id, 'helpful');
     });
     expect(toastMock.success).toHaveBeenCalledWith('Feedback saved');
-    expect((await db.messages.get(shown.id))?.feedback).toBe('helpful');
+    const stored = await conversationService.getMessages(a);
+    expect(stored.find((m) => m.id === shown.id)?.feedback).toBe('helpful');
   });
 
   it('saves a failed reply with text as failed, and keeps the error', async () => {
@@ -419,6 +419,6 @@ describe('useChat: a stopped or failed reply (#134)', () => {
       await send;
     });
 
-    expect(await db.messages.where('conversationId').equals(a).count()).toBe(0);
+    expect((await conversationService.getMessages(a)).length).toBe(0);
   });
 });

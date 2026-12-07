@@ -3,14 +3,15 @@
  * previous chat's messages, and a rating of a reply with no row is not reported as saved.
  */
 import { act, renderHook, waitFor } from '@testing-library/react';
-import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
+import { withInMemoryStorage } from '../../test/storageHarness';
 import { getTextContent } from '../../types/ai-messages';
 import { replyStore } from '../../utils/replyStore';
 import { useChat } from '../useChat';
+
+withInMemoryStorage();
 
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 vi.mock('sonner', () => ({ toast: toastMock }));
@@ -59,8 +60,6 @@ const originalFetch = globalThis.fetch;
 
 beforeEach(async () => {
   replyStore.clear();
-  await db.conversations.clear();
-  await db.messages.clear();
   toastMock.success.mockClear();
   toastMock.error.mockClear();
 });
@@ -89,7 +88,7 @@ describe('useChat with the real database', () => {
     await waitFor(() => expect(texts(result.current.messages)).toHaveLength(2));
 
     rerender({ conversationId: empty });
-    // Let the live query of the empty chat return
+    // Let the storage query of the empty chat return
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
@@ -144,8 +143,9 @@ describe('useChat with the real database', () => {
     const shown = result.current.messages.at(-1)!;
     expect(shown.role).toBe('assistant');
     // The stopped reply is saved now (#134); a row that is gone stands for a reply with no row
-    await db.messages.delete(shown.id);
-    expect(await db.messages.get(shown.id)).toBeUndefined();
+    const row = (await conversationService.getMessages(a)).find((m) => m.id === shown.id)!;
+    await conversationService.deleteMessagesFromSequence(a, row.sequence);
+    expect((await conversationService.getMessages(a)).some((m) => m.id === shown.id)).toBe(false);
     await act(async () => {
       await result.current.rateMessage(shown.id, 'helpful');
     });

@@ -227,8 +227,9 @@ export function useChat({
   // Another chat clears the list until its messages load; an empty chat shows no messages. A
   // reply in the store still shows first (`shownMessages`), and the store entry stays as it is.
   // The stored file bytes come with the messages and change on their own (D-C).
-  const [syncedDbMessages, setSyncedDbMessages] = useState(dbMessages);
-  const [syncedDbAttachments, setSyncedDbAttachments] = useState(dbAttachments);
+  // Nothing is synced at mount: cached messages can be there on the first render
+  const [syncedDbMessages, setSyncedDbMessages] = useState<typeof dbMessages>(undefined);
+  const [syncedDbAttachments, setSyncedDbAttachments] = useState<typeof dbAttachments>(undefined);
   const [syncedConversationId, setSyncedConversationId] = useState(activeConversationId);
   if (activeConversationId !== syncedConversationId) {
     setSyncedConversationId(activeConversationId);
