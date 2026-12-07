@@ -27,8 +27,8 @@ export const ALL_PROVIDERS: readonly Provider[] = [
   'openrouter',
 ];
 
-/** The providers that the first-run screen ticks: local, and free per request */
-export const FIRST_RUN_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
+/** The providers that run on this computer and cost nothing per request */
+export const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
 
 export const PROVIDERS_FILE_VERSION = 1;
 /** Limit of the POST body and of the file, in bytes */

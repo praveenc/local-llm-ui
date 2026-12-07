@@ -12,6 +12,8 @@ import { ChatSearchInput } from '../sidebarParts';
 const updateConversationTitle = vi.fn();
 const deleteConversation = vi.hoisted(() => vi.fn<(id: string) => Promise<void>>(async () => {}));
 const onSelectConversation = vi.fn();
+const toast = vi.hoisted(() => ({ error: vi.fn() }));
+vi.mock('sonner', () => ({ toast }));
 
 vi.mock('../../../hooks', () => ({
   useConversations: () => ({
@@ -351,5 +353,20 @@ describe('ConversationList running replies', () => {
     await vi.waitFor(() => expect(deleteConversation).toHaveBeenCalledWith('c1'));
     // The hook shows "Reply ready" only when `end('done')` returns true
     expect(endedAsDone).toBe(false);
+  });
+
+  it('says so and keeps the row when the delete fails', async () => {
+    const user = userEvent.setup();
+    deleteConversation.mockRejectedValueOnce(new Error('disk full'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    renderList('c1');
+    await user.click(screen.getByRole('button', { name: 'Options for Old title' }));
+    await user.click(await screen.findByRole('menuitem', { name: /Delete/ }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await vi.waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not delete the chat'));
+    expect(screen.queryByRole('dialog', { name: 'Delete conversation' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Old title' })).toBeInTheDocument();
+    quiet.mockRestore();
   });
 });

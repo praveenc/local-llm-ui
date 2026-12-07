@@ -1,5 +1,3 @@
-'use client';
-
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 
 import * as React from 'react';

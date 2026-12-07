@@ -39,7 +39,7 @@ const service = vi.hoisted(() => ({
 }));
 
 vi.mock('../index', () => ({
-  useConversation: () => ({ conversation: undefined, messages: undefined, isLoading: false }),
+  useConversation: () => ({ messages: undefined }),
   useConversationMutations: () => mutations,
 }));
 vi.mock('../../services/conversationService', () => ({ conversationService: service }));

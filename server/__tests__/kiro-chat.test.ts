@@ -11,7 +11,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { KIRO_STOP_NOTICES } from '../../src/utils/kiroChat.ts';
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import { createKiroProxy } from '../kiro-proxy.ts';
-import type { KiroProxy } from '../kiro-proxy.ts';
+import type { KiroProxy, KiroProxyOptions } from '../kiro-proxy.ts';
 import { KiroAgent } from '../kiro/agent.ts';
 import type { KiroEnvironment } from '../kiro/binary.ts';
 import { isPromptEcho } from '../kiro/reply-meta.ts';
@@ -74,7 +74,12 @@ interface Setup {
 }
 
 async function setup(
-  opts: { env?: Record<string, string>; busyWaitMs?: number; pingMs?: number } = {}
+  opts: {
+    env?: Record<string, string>;
+    busyWaitMs?: number;
+    pingMs?: number;
+    reader?: KiroProxyOptions['reader'];
+  } = {}
 ): Promise<Setup> {
   counter += 1;
   const dir = path.join(root, `case-${counter}`);
@@ -100,7 +105,7 @@ async function setup(
   });
   const status = { current: SIGNED_IN };
   const proxy: KiroProxy = createKiroProxy({
-    reader: { read: async () => status.current },
+    reader: opts.reader ?? { read: async () => status.current },
     environment,
     agent,
     chatBusyWaitMs: opts.busyWaitMs,
@@ -554,6 +559,18 @@ describe('POST /api/kiro/chat', () => {
     expect((await chat(c, { ...base, prompt: 'x' })).status).toBe(503);
     // Nothing started Kiro
     expect(c.agent.state().running).toBe(false);
+  });
+
+  it('uses the last status while Kiro runs, so a send runs no kiro-cli', async () => {
+    const read = vi.fn(async () => SIGNED_IN);
+    // The reader's cached() gives the last status also after the cache time
+    const c = await setup({ reader: { read, cached: () => SIGNED_IN } });
+    await chat(c, { ...base, prompt: 'one' });
+    expect(read).toHaveBeenCalledTimes(1);
+    expect(c.agent.state().running).toBe(true);
+    const second = await chat(c, { ...base, prompt: 'two' });
+    expect(contentOf(second.events)).toBe('echo: two');
+    expect(read).toHaveBeenCalledTimes(1);
   });
 });
 

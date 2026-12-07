@@ -53,7 +53,6 @@ export interface KiroLogin {
    * (or another one) runs.
    */
   cancel(runId?: string): boolean;
-  isRunning(): boolean;
   /** True while a sign-in runs that did not send its end event yet */
   isBusy(): boolean;
   /** True while `kiro-cli logout` runs */
@@ -429,7 +428,6 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
       return true;
     },
 
-    isRunning: () => active !== undefined,
     isBusy: () => active !== undefined && !active.finished,
     isSigningOut: () => signingOut,
 

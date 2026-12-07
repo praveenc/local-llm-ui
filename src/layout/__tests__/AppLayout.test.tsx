@@ -1,14 +1,14 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AppLayout } from '../AppLayout';
 
 const renderLayout = (extra: Partial<React.ComponentProps<typeof AppLayout>> = {}) =>
   render(
     <AppLayout
+      navigation={() => <div>nav</div>}
       {...extra}
-      navigation={<div>nav</div>}
       visualMode="light"
       theme="light"
       onToggleTheme={vi.fn()}
@@ -28,7 +28,7 @@ describe('AppLayout', () => {
 
     rerender(
       <AppLayout
-        navigation={<div>nav</div>}
+        navigation={() => <div>nav</div>}
         title="Trip plan"
         visualMode="light"
         theme="light"
@@ -53,14 +53,50 @@ describe('AppLayout', () => {
     expect(screen.getByRole('button', { name: 'Open navigation' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close sidebar' })).toBeInTheDocument();
   });
+});
+
+describe('AppLayout on a phone', () => {
+  // A phone: the lg query does not match
+  beforeEach(() => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: false,
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }));
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  const renderPhone = () =>
+    renderLayout({
+      navigation: (closeNavigation) => (
+        <button type="button" onClick={closeNavigation}>
+          Old chat
+        </button>
+      ),
+    });
 
   it('opens a named phone sheet with one close button', async () => {
     const user = userEvent.setup();
-    renderLayout();
+    renderPhone();
     await user.click(screen.getByRole('button', { name: 'Open navigation' }));
 
     const sheet = screen.getByRole('dialog', { name: 'Navigation' });
     expect(within(sheet).getAllByRole('button', { name: 'Close' })).toHaveLength(1);
+  });
+
+  it('mounts no desktop sidebar', () => {
+    renderPhone();
+    expect(screen.queryByRole('button', { name: 'Old chat' })).not.toBeInTheDocument();
+  });
+
+  it('closes the sheet when the navigation picks a chat', async () => {
+    const user = userEvent.setup();
+    renderPhone();
+    await user.click(screen.getByRole('button', { name: 'Open navigation' }));
+    const sheet = screen.getByRole('dialog', { name: 'Navigation' });
+    await user.click(within(sheet).getByRole('button', { name: 'Old chat' }));
+    expect(screen.queryByRole('dialog', { name: 'Navigation' })).not.toBeInTheDocument();
   });
 });
 
@@ -171,7 +207,7 @@ describe('AppLayout rename in the header', () => {
     const user = userEvent.setup();
     const { rerender } = render(
       <AppLayout
-        navigation={<div>nav</div>}
+        navigation={() => <div>nav</div>}
         title="Trip plan"
         onRenameTitle={vi.fn()}
         visualMode="light"
@@ -187,7 +223,7 @@ describe('AppLayout rename in the header', () => {
     await user.click(screen.getByRole('heading', { level: 1 }));
     rerender(
       <AppLayout
-        navigation={<div>nav</div>}
+        navigation={() => <div>nav</div>}
         visualMode="light"
         theme="light"
         onToggleTheme={vi.fn()}

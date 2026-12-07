@@ -11,6 +11,7 @@
  *
  * The collector keeps only the compact turns, never the raw updates. Nothing is logged.
  */
+import { asRecord } from '../../src/utils/isRecord.ts';
 import {
   KIRO_IMPORT_MAX_BYTES,
   KIRO_IMPORT_REASONING_CHARS,
@@ -64,11 +65,6 @@ interface Turn {
   /** The last update was a user chunk */
   inUser: boolean;
 }
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 const kiroMeta = (update: SessionUpdate) => asRecord(asRecord(update._meta)?.kiro);
 

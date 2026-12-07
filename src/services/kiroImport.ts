@@ -111,8 +111,6 @@ export async function importKiroSession(
       updatedAt,
       status: 'active',
       messageCount: messages.length,
-      totalInputTokens: 0,
-      totalOutputTokens: 0,
       providers: ['kiro'],
       models: [model.id],
       // Kiro has seen every imported message: the next prompt sends only the new one

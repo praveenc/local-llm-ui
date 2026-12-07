@@ -2,11 +2,9 @@
  * ChatContainer
  *
  * Main chat container using AI Elements components and useChat hook.
- * Supports all providers: Ollama, LM Studio, Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, and Cerebras.
+ * Supports all providers: Ollama, LM Studio, Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq,
+ * Cerebras, and Kiro.
  */
-
-'use client';
-
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ArrowUp,
@@ -16,7 +14,6 @@ import {
   Pencil,
   RefreshCw,
   Square,
-  StopCircle,
   ThumbsDown,
   ThumbsUp,
 } from 'lucide-react';
@@ -129,7 +126,6 @@ import {
   composerTextareaEmpty,
 } from './composerStyles';
 
-// Helper to extract tool calls from message parts
 /** The reply has thinking or tool calls, so it has a work row */
 const hasWork = (message: UIMessage | undefined) =>
   message?.role === 'assistant' &&
@@ -169,14 +165,21 @@ function findModelSwitches(messages: UIMessage[]): Map<number, string> {
   return switches;
 }
 
+// One array for each parts array, so the memoized WorkRow skips a render on each keystroke
+const toolCallsCache = new WeakMap<object, ToolCallPart[]>();
 const getToolCalls = (message: { parts: Array<{ type: string }> }): ToolCallPart[] => {
-  return message.parts.filter((p): p is ToolCallPart => p.type === 'tool-call');
+  let calls = toolCallsCache.get(message.parts);
+  if (!calls) {
+    calls = message.parts.filter((p): p is ToolCallPart => p.type === 'tool-call');
+    toolCallsCache.set(message.parts, calls);
+  }
+  return calls;
 };
 
 /** Shown when files are added to a Kiro chat */
 const KIRO_NO_FILES = 'Kiro does not take files yet. Send the text without them.';
 
-interface BedrockChatContainerProps {
+interface ChatContainerProps {
   // Model selection via ModelSelector
   providers: ProviderModels[];
   selectedModel: UnifiedModel | null;
@@ -315,7 +318,7 @@ const ChatContainer = ({
   defaultProvider,
   autoSelectNote,
   enabledProviders,
-}: BedrockChatContainerProps) => {
+}: ChatContainerProps) => {
   const [inputValue, setInputValue] = useState('');
   const [fileError, setFileError] = useState<string | null>(null);
   const [activeQuote, setActiveQuote] = useState<QuoteSelection | null>(null);
@@ -547,11 +550,17 @@ const ChatContainer = ({
       setFileError(null);
     }
   }, []);
-  const handleFileError = (err: { code: string; message: string }) => {
-    setFileError(err.message);
+  // Stable callbacks: PromptInput adds its drop listeners again when they change
+  const handleFileError = useCallback((message: string) => {
+    setFileError(message);
     clearTimeout(fileErrorTimerRef.current);
     fileErrorTimerRef.current = setTimeout(() => setFileError(null), 5000);
-  };
+  }, []);
+  const checkFiles = useCallback(
+    (incoming: File[], current: Array<{ filename?: string; mediaType?: string; size?: number }>) =>
+      checkComposerFiles(selectedModel, incoming, current),
+    [selectedModel]
+  );
 
   const handleCopy = async (content: string) => {
     try {
@@ -810,7 +819,7 @@ const ChatContainer = ({
                           {message.role === 'assistant' &&
                             isLastMessage &&
                             wasInterrupted &&
-                            !message.endedAs && <InterruptedIndicator />}
+                            !message.endedAs && <UnansweredTurnRow stopped />}
                         </Fragment>
                       );
                     })}
@@ -907,9 +916,7 @@ const ChatContainer = ({
                 // another type is refused with the reason in words (D-B)
                 accept={acceptList(accepts) || undefined}
                 multiple
-                checkFiles={(incoming, current) =>
-                  checkComposerFiles(selectedModel, incoming, current)
-                }
+                checkFiles={checkFiles}
                 className="@container w-full max-w-3xl mx-auto"
                 inputGroupClassName={composerCard}
               >
@@ -1354,14 +1361,6 @@ const GeneratingIndicator = ({ status }: { status?: string | null }) => (
       <Loader2 className="h-4 w-4 animate-spin" />
       <span className="text-sm">{status || 'Generating response...'}</span>
     </div>
-  </div>
-);
-
-// Indicator shown when response generation was manually stopped
-const InterruptedIndicator = () => (
-  <div className="flex items-center gap-1.5 mt-2 text-muted-foreground">
-    <StopCircle className="h-3.5 w-3.5" />
-    <span className="text-[13px]">Response stopped</span>
   </div>
 );
 

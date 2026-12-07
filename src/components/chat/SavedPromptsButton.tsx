@@ -20,7 +20,7 @@ import {
   CommandSeparator,
 } from '@/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 import type { SavedPrompt } from '../../db';
 import { promptPreview } from '../../utils/promptMenu';
@@ -54,27 +54,25 @@ export function SavedPromptsButton({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <TooltipProvider>
-        <Tooltip>
-          <PopoverTrigger asChild>
-            <TooltipTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={composerIconButton}
-                disabled={disabled}
-                aria-label="Saved prompts"
-              >
-                <BookMarked className="size-4" />
-              </Button>
-            </TooltipTrigger>
-          </PopoverTrigger>
-          <TooltipContent>
-            <p>Saved prompts (or type / in the message box)</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <PopoverTrigger asChild>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={composerIconButton}
+              disabled={disabled}
+              aria-label="Saved prompts"
+            >
+              <BookMarked className="size-4" />
+            </Button>
+          </TooltipTrigger>
+        </PopoverTrigger>
+        <TooltipContent>
+          <p>Saved prompts (or type / in the message box)</p>
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent align="end" className="w-80 p-0">
         {/* The same filter as the "/" menu: every word in the name or the category, not the id */}
         <Command

@@ -13,7 +13,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { fetchMCPServerStatus } from '@/services/mcpStatus';
 import type { MCPServerConfig } from '@/types/mcp';
@@ -109,30 +109,28 @@ export function MCPToolsIndicator({ disabled, toolsSupported = true }: MCPToolsI
 
   if (!hasServers || !toolsSupported) {
     return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="sm"
-              className={cn(composerIconButton, 'cursor-default opacity-50 hover:bg-transparent')}
-              type="button"
-              // Stays focusable so the tooltip can say why it does nothing
-              aria-disabled
-              aria-label="MCP tools"
-            >
-              <Plug2 className="h-4 w-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>
-              {toolsSupported
-                ? 'No MCP servers configured. Add one in Preferences, MCP Servers'
-                : TOOLS_UNSUPPORTED_TEXT}
-            </p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="sm"
+            className={cn(composerIconButton, 'cursor-default opacity-50 hover:bg-transparent')}
+            type="button"
+            // Stays focusable so the tooltip can say why it does nothing
+            aria-disabled
+            aria-label="MCP tools"
+          >
+            <Plug2 className="h-4 w-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>
+            {toolsSupported
+              ? 'No MCP servers configured. Add one in Preferences, MCP Servers'
+              : TOOLS_UNSUPPORTED_TEXT}
+          </p>
+        </TooltipContent>
+      </Tooltip>
     );
   }
 
@@ -142,36 +140,34 @@ export function MCPToolsIndicator({ disabled, toolsSupported = true }: MCPToolsI
         if (open) check();
       }}
     >
-      <TooltipProvider>
-        <Tooltip>
-          <PopoverTrigger asChild>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="sm"
-                className={cn(
-                  totalTools > 0
-                    ? cn(composerChip, 'gap-1 px-2.5 has-[>svg]:px-2.5')
-                    : composerIconButton,
-                  connectedCount > 0 && composerActive
-                )}
-                disabled={disabled || loading}
-                aria-label={`MCP tools: ${totalTools}`}
-              >
-                <Plug2 className="size-4" />
-                {totalTools > 0 && <span className="text-xs tabular-nums">{totalTools}</span>}
-              </Button>
-            </TooltipTrigger>
-          </PopoverTrigger>
-          <TooltipContent>
-            <p>
-              {loading
-                ? 'Checking MCP servers…'
-                : `${connectedCount}/${enabledConfigs.length} MCP servers · ${totalTools} tools`}
-            </p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <PopoverTrigger asChild>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="sm"
+              className={cn(
+                totalTools > 0
+                  ? cn(composerChip, 'gap-1 px-2.5 has-[>svg]:px-2.5')
+                  : composerIconButton,
+                connectedCount > 0 && composerActive
+              )}
+              disabled={disabled || loading}
+              aria-label={`MCP tools: ${totalTools}`}
+            >
+              <Plug2 className="size-4" />
+              {totalTools > 0 && <span className="text-xs tabular-nums">{totalTools}</span>}
+            </Button>
+          </TooltipTrigger>
+        </PopoverTrigger>
+        <TooltipContent>
+          <p>
+            {loading
+              ? 'Checking MCP servers…'
+              : `${connectedCount}/${enabledConfigs.length} MCP servers · ${totalTools} tools`}
+          </p>
+        </TooltipContent>
+      </Tooltip>
 
       <PopoverContent
         className="w-[320px] max-h-[400px] overflow-y-auto p-3 z-[1100]"

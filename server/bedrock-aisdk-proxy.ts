@@ -32,6 +32,7 @@ import {
   isAbortAfterClientLeft,
   readBodyWithLimit,
   readChatRequest,
+  sendJson,
   sendJsonError,
   startEventStream,
 } from './security.ts';
@@ -106,8 +107,7 @@ export async function handleBedrockAISDKRequest(
     } else if (pathname === '/api/bedrock-aisdk/mcp-status') {
       await handleMCPStatus(req, res);
     } else {
-      res.statusCode = 404;
-      res.end(JSON.stringify({ error: 'Not found' }));
+      sendJsonError(res, 404, 'Not found');
     }
   } catch (error) {
     // The browser left and the call stopped: not a proxy error, and no one to answer
@@ -176,8 +176,7 @@ const MCP_STATUS_BODY_LIMIT = 256 * 1024;
  */
 async function handleMCPStatus(req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method !== 'POST') {
-    res.statusCode = 405;
-    res.end(JSON.stringify({ error: 'Method not allowed' }));
+    sendJsonError(res, 405, 'Method not allowed');
     return;
   }
 
@@ -210,8 +209,7 @@ async function handleMCPStatus(req: IncomingMessage, res: ServerResponse): Promi
     closeOthers: closeOthers === true,
   });
 
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ servers }));
+  sendJson(res, 200, { servers });
 }
 
 async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<void> {

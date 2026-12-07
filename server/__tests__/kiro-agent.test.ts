@@ -19,6 +19,7 @@ import path from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { optionIdForKind } from '../acp/permissions.ts';
 import type { SessionUpdate } from '../acp/types.ts';
 import { createKiroProxy } from '../kiro-proxy.ts';
 import {
@@ -32,7 +33,6 @@ import {
   KiroSessionError,
   KiroSignedOutError,
   getKiroAgent,
-  optionIdForKind,
   shutdownKiroAgent,
 } from '../kiro/agent.ts';
 import type { KiroAgentOptions, PermissionEnd, PermissionQuestion } from '../kiro/agent.ts';
@@ -565,8 +565,6 @@ const SIGNAL_SCRIPT = path.join(
 
 const waitGone = (pid: number, timeout = 3000) =>
   vi.waitFor(() => expect(alive(pid)).toBe(false), { timeout, interval: 25 });
-const autopilot = (c: Case, sessionId: string) =>
-  c.agent.configOptions(sessionId)?.find((o) => o.id === 'autopilot')?.currentValue;
 const configSets = async (c: Case) =>
   (await c.log())
     .filter((l) => l.msg.method === 'session/set_config_option')
@@ -937,7 +935,7 @@ describe('KiroAgent review fixes', () => {
 });
 
 describe('KiroAgent API for K5 and K6', () => {
-  it('sessionInfo keeps context, title, and credits, also outside prompts', async () => {
+  it('sessionInfo keeps context and title, also outside prompts', async () => {
     const c = await setup();
     expect(c.agent.sessionInfo('sess_x')).toBeUndefined();
     const { sessionId } = await c.agent.newSession();
@@ -946,7 +944,6 @@ describe('KiroAgent API for K5 and K6', () => {
     expect(c.agent.sessionInfo(sessionId)).toEqual({
       contextPercent: 4.2,
       title: 'Fake title',
-      credits: 0.05,
     });
 
     await c.agent.ensureSession('sess_loaded', c.dir);
@@ -1033,20 +1030,5 @@ describe('KiroAgent API for K5 and K6', () => {
     ).resolves.toMatchObject({ success: true, data: { planName: 'FAKE' } });
     await expect(c.agent.extension('_kiro/other', {})).rejects.toBeInstanceOf(KiroError);
     expect(methods(await c.log())).not.toContain('_kiro/other');
-  });
-
-  it('ensureSession applies only the options that the session lists', async () => {
-    const c = await setup();
-    await c.agent.ensureSession('sess_opts', c.dir, {
-      options: { model: 'claude-fake-1', nope: 'x', autopilot: 'on', mode: 'vibe' },
-    });
-    expect(c.agent.configOptions('sess_opts')?.find((o) => o.id === 'model')?.currentValue).toBe(
-      'claude-fake-1'
-    );
-    // autopilot and mode already have these values: only the model is set
-    expect(autopilot(c, 'sess_opts')).toBe('on');
-    expect((await configSets(c)).map((p) => [p.configId, p.value])).toEqual([
-      ['model', 'claude-fake-1'],
-    ]);
   });
 });

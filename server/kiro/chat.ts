@@ -46,7 +46,6 @@ import type { KiroChatEvent, KiroChatRequest } from '../../src/utils/kiroChat.ts
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import type { PermissionRegistry } from '../acp/permission-registry.ts';
 import type { PromptPermissionHandler } from '../acp/permissions.ts';
-import type { ListSessionsResult } from '../acp/types.ts';
 import { createUpdateMapper } from '../acp/updates.ts';
 import type { AcpStreamEvent } from '../acp/updates.ts';
 import { endStreamWithError, readBodyWithLimit, sendJson } from '../security.ts';
@@ -69,6 +68,7 @@ import { kiroLeaseErrorText } from './lease.ts';
 import type { KiroModelList } from './models.ts';
 import { createKiroReplyMeta, kiroToolName } from './reply-meta.ts';
 import { findKiroSessionCwd } from './session-files.ts';
+import { kiroListedAt, kiroStatusError, listKiroFolder } from './sessions.ts';
 
 const PING_MS = 15_000;
 /** How long a send waits for Kiro's time of the session after the session is ready (K11) */
@@ -88,7 +88,6 @@ export type KiroChatAgent = Pick<
   | 'prompt'
   | 'deleteSession'
   | 'closeSession'
-  | 'isBusy'
   | 'isLive'
   | 'reserve'
   | 'release'
@@ -99,7 +98,7 @@ export type KiroChatAgent = Pick<
 
 export interface KiroChatHandlerOptions {
   agent: KiroChatAgent;
-  statusReader: { read(refresh?: boolean): Promise<KiroStatus> };
+  statusReader: { read(refresh?: boolean): Promise<KiroStatus>; cached?(): KiroStatus | undefined };
   models: Pick<KiroModelList, 'update'>;
   /** The open questions, shared with POST /api/kiro/permission */
   permissions: Pick<PermissionRegistry, 'ask'>;
@@ -129,33 +128,6 @@ type ChatEvent =
   | { sessionUpdatedBefore: string }
   | { sessionUpdatedAt: string }
   | { error: string };
-
-/**
- * The session's `updatedAt` in a session/list result, as an ISO time like the sessions route
- * keeps it (`server/kiro/sessions.ts`), or undefined (K11)
- */
-export function kiroListedAt(result: ListSessionsResult, sessionId: string): string | undefined {
-  const entry = result.sessions.find((s) => s?.sessionId === sessionId);
-  const at = typeof entry?.updatedAt === 'string' ? Date.parse(entry.updatedAt) : NaN;
-  return Number.isNaN(at) ? undefined : new Date(at).toISOString();
-}
-
-/** The value of `promise`, or undefined when it takes longer than `ms` or `signal` aborts */
-function within<T>(
-  promise: Promise<T | undefined>,
-  ms: number,
-  signal: AbortSignal
-): Promise<T | undefined> {
-  let timer: NodeJS.Timeout | undefined;
-  return Promise.race([
-    promise,
-    new Promise<undefined>((resolve) => {
-      timer = setTimeout(() => resolve(undefined), ms);
-      timer.unref();
-    }),
-    aborted(signal).then(() => undefined),
-  ]).finally(() => clearTimeout(timer));
-}
 
 /** The clear text for an error after the stream started */
 function errorText(error: unknown): string {
@@ -193,19 +165,11 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
   const home = () => (options.environment ?? defaultKiroEnvironment()).home;
   const stampWaitMs = options.stampWaitMs ?? STAMP_WAIT_MS;
 
-  /** Kiro's time of the session, from a list of its own folder. Never rejects (K11). */
-  const readStamp = (sessionId: string, cwd: string): Promise<string | undefined> =>
-    Promise.resolve()
-      .then(() => agent.listSessions({ cwd }))
-      .then(
-        (result) => kiroListedAt(result, sessionId),
-        (error: unknown) => {
-          console.warn(
-            `[kiro] could not read the session time: ${error instanceof Error ? error.name : 'unknown error'}`
-          );
-          return undefined;
-        }
-      );
+  /** Kiro's time of the session, from a list of its own folder (K11) */
+  const readStamp = async (sessionId: string, cwd: string, signal: AbortSignal) => {
+    const result = await listKiroFolder(agent, cwd, stampWaitMs, signal);
+    return result && kiroListedAt(result, sessionId);
+  };
 
   /**
    * Opens the chat's session, or a new one. Returns the session, whether it is new, and its
@@ -256,25 +220,15 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
     });
     // The browser left before the listener was attached
     if (res.destroyed) controller.abort();
-    const status = await statusReader.read();
+    // A running Kiro was signed in, and the prompt maps a sign-out error (KiroSignedOutError):
+    // the last status is enough, so no kiro-cli run (about 0.4 s) comes before every message
+    const status =
+      (agent.state().running && statusReader.cached?.()) || (await statusReader.read());
     // The browser left during the status read: send no prompt
     if (controller.signal.aborted) return;
-    if (status.state === 'not-installed') {
-      sendJson(res, 503, { error: 'Kiro CLI is not installed.' });
-      return;
-    }
-    if (status.state === 'unsupported') {
-      sendJson(res, 503, {
-        error: `Kiro CLI ${status.version} is not supported. Install Kiro CLI 3.`,
-      });
-      return;
-    }
-    if (status.state === 'error') {
-      sendJson(res, 503, { error: `Could not check Kiro CLI: ${status.message}` });
-      return;
-    }
-    if (status.state !== 'signed-in') {
-      sendJson(res, 401, { error: 'Sign in to Kiro in Preferences → Providers.' });
+    const failed = kiroStatusError(status);
+    if (failed) {
+      sendJson(res, failed.code, { error: failed.error });
       return;
     }
 
@@ -322,23 +276,21 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
 
       // A reply that runs or is cancelling (Stop, then a quick resend) ends first: no option may
       // change during it
-      if (agent.isBusy(id)) {
-        const idle = await Promise.race([
-          agent.waitForIdle(id, options.busyWaitMs ?? agent.cancelWaitMs),
-          aborted(controller.signal),
-        ]);
-        if (controller.signal.aborted) {
-          stopReason = 'cancelled';
-          return;
-        }
-        if (!idle) {
-          stopReason = 'busy';
-          endStreamWithError(res, BUSY_TEXT);
-          return;
-        }
-        // A cancel that timed out stopped the process: open the session again on the new one
-        if (!agent.isLive(id)) await agent.ensureSession(id, opened.cwd);
+      const idle = await Promise.race([
+        agent.waitForIdle(id, options.busyWaitMs ?? agent.cancelWaitMs),
+        aborted(controller.signal),
+      ]);
+      if (controller.signal.aborted) {
+        stopReason = 'cancelled';
+        return;
       }
+      if (!idle) {
+        stopReason = 'busy';
+        endStreamWithError(res, BUSY_TEXT);
+        return;
+      }
+      // A cancel that timed out stopped the process: open the session again on the new one
+      if (!agent.isLive(id)) await agent.ensureSession(id, opened.cwd);
       if (controller.signal.aborted) {
         stopReason = 'cancelled';
         return;
@@ -347,7 +299,7 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
       // session ended (the app holds the session now), before the options are set (they move it)
       const before = session.created
         ? undefined
-        : await within(readStamp(id, opened.cwd), stampWaitMs, controller.signal);
+        : await readStamp(id, opened.cwd, controller.signal);
       if (controller.signal.aborted) {
         stopReason = 'cancelled';
         return;
@@ -423,7 +375,7 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
       }
       // Kiro's time after the turn: final at the prompt result (K11, probe P1)
       if (stopReason !== 'cancelled') {
-        const after = await within(readStamp(id, opened.cwd), stampWaitMs, controller.signal);
+        const after = await readStamp(id, opened.cwd, controller.signal);
         if (after) send({ sessionUpdatedAt: after });
       }
       const { credits, elapsedMs } = meta;

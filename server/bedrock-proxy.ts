@@ -6,7 +6,7 @@ import {
 } from '@aws-sdk/client-bedrock';
 import type { IncomingMessage, ServerResponse } from 'http';
 
-import { errorForLog } from './security.ts';
+import { capErrorText, errorForLog, sendJson, sendJsonError } from './security.ts';
 
 interface InferenceProfileModel {
   modelArn?: string;
@@ -42,8 +42,7 @@ export async function handleBedrockRequest(
     if (pathname === '/api/bedrock/models') {
       await handleListModels(res);
     } else {
-      res.statusCode = 404;
-      res.end(JSON.stringify({ error: 'Not found' }));
+      sendJsonError(res, 404, 'Not found');
     }
   } catch (error) {
     const err = error as Error;
@@ -68,15 +67,11 @@ export async function handleBedrockRequest(
       console.error('Bedrock proxy error:', errorForLog(error));
     }
 
-    res.statusCode = statusCode;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        error: errorMessage,
-        errorType: err.name,
-        errorDetail: err.message,
-      })
-    );
+    sendJson(res, statusCode, {
+      error: errorMessage,
+      errorType: err.name,
+      errorDetail: capErrorText(err.message ?? ''),
+    });
   }
 }
 
@@ -182,6 +177,5 @@ async function handleListModels(res: ServerResponse): Promise<void> {
 
   console.log(`Bedrock: Returning ${allModels.length} unique models (sorted)`);
 
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ models: allModels }));
+  sendJson(res, 200, { models: allModels });
 }

@@ -1,8 +1,6 @@
-'use client';
-
 import { Menu, Moon, PanelLeftClose, PanelLeftOpen, Pencil, SquarePen, Sun } from 'lucide-react';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { EditableTitleInput, type TitleEditEnd } from '@/components/ui/editable-title-input';
@@ -15,8 +13,19 @@ import type { VisualMode } from '@/utils/preferences';
 import { ProductMark } from './ProductMark';
 import { ThemeMenu } from './ThemeMenu';
 
+// Tailwind's lg breakpoint: the sidebar is an aside from here, a sheet below
+const DESKTOP_QUERY = '(min-width: 1024px)';
+const onDesktopChange = (onChange: () => void) => {
+  const query = window.matchMedia?.(DESKTOP_QUERY);
+  query?.addEventListener('change', onChange);
+  return () => query?.removeEventListener('change', onChange);
+};
+// Without matchMedia (jsdom) the layout is the desktop one
+const isDesktop = () => window.matchMedia?.(DESKTOP_QUERY).matches ?? true;
+
 interface AppLayoutProps {
-  navigation: React.ReactNode;
+  /** The sidebar; it calls closeNavigation after an action that opens a chat or a dialog */
+  navigation: (closeNavigation: () => void) => React.ReactNode;
   children: React.ReactNode;
   /** Title of the open conversation; the header h1 */
   title?: string;
@@ -55,6 +64,9 @@ export function AppLayout({
   onVisualModeChange,
 }: AppLayoutProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
+  // Only one sidebar is mounted, so one conversation list runs its queries
+  const desktop = useSyncExternalStore(onDesktopChange, isDesktop, () => true);
+  const navigationContent = navigation(() => setMobileOpen(false));
   const [renaming, setRenaming] = useState(false);
   const renameButtonRef = useRef<HTMLButtonElement>(null);
   // Set when a key ends the edit, so focus goes back to the pencil. A click elsewhere keeps its focus.
@@ -85,26 +97,28 @@ export function AppLayout({
   return (
     <div className="flex h-screen w-full overflow-hidden bg-background">
       {/* Desktop Sidebar, from 1024 px; narrower screens use the sheet */}
-      <aside
-        className={cn(
-          'hidden lg:flex lg:flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-in-out motion-reduce:transition-none',
-          sidebarOpen ? 'w-72' : 'w-0'
-        )}
-      >
-        {sidebarOpen && (
-          <>
-            {/* Sidebar Header */}
-            <div className="border-b border-sidebar-border px-4 py-3">
-              <SidebarBrand />
-            </div>
-            {/* Sidebar Content */}
-            <div className="flex-1 overflow-y-auto">{navigation}</div>
-          </>
-        )}
-      </aside>
+      {desktop && (
+        <aside
+          className={cn(
+            'flex flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-300 ease-in-out motion-reduce:transition-none',
+            sidebarOpen ? 'w-72' : 'w-0'
+          )}
+        >
+          {sidebarOpen && (
+            <>
+              {/* Sidebar Header */}
+              <div className="border-b border-sidebar-border px-4 py-3">
+                <SidebarBrand />
+              </div>
+              {/* Sidebar Content */}
+              <div className="flex-1 overflow-y-auto">{navigationContent}</div>
+            </>
+          )}
+        </aside>
+      )}
 
       {/* Mobile Sidebar (Sheet) */}
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+      <Sheet open={mobileOpen && !desktop} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-72 p-0 bg-sidebar" aria-describedby={undefined}>
           <SheetTitle className="sr-only">Navigation</SheetTitle>
           {/* Sidebar Header; SheetContent draws the close button */}
@@ -112,7 +126,7 @@ export function AppLayout({
             <SidebarBrand />
           </div>
           {/* Sidebar Content */}
-          <div className="flex-1 overflow-y-auto">{navigation}</div>
+          <div className="flex-1 overflow-y-auto">{navigationContent}</div>
         </SheetContent>
       </Sheet>
 

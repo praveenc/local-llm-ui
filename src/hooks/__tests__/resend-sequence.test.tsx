@@ -8,6 +8,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import 'fake-indexeddb/auto';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { db } from '../../db';
 import { conversationService } from '../../services/conversationService';
 import { importKiroSession } from '../../services/kiroImport';
 import { getTextContent } from '../../types/ai-messages';
@@ -165,7 +166,7 @@ describe('resend deletes from the wrong sequence', () => {
     await act(async () => {
       await result.current.forkAndSend(q4Reply, 'fork question');
     });
-    const forks = (await conversationService.list()).filter((c) => c.id !== id);
+    const forks = (await db.conversations.toArray()).filter((c) => c.id !== id);
     expect(forks).toHaveLength(1);
     expect(await stored(forks[0].id)).toEqual([
       'user: q1',
@@ -198,7 +199,7 @@ describe('resend deletes from the wrong sequence', () => {
     await act(async () => {
       await result.current.forkAndSend(1, 'fork question');
     });
-    const forks = (await conversationService.list()).filter((c) => c.id !== id);
+    const forks = (await db.conversations.toArray()).filter((c) => c.id !== id);
     const turns = ['user: q1', 'assistant: ok', 'user: fork question', 'assistant: ok'];
     expect(await stored(forks[0].id)).toEqual(turns);
     await waitFor(() => expect(result.current.messages).toHaveLength(4));

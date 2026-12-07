@@ -33,6 +33,7 @@ import {
 } from '../types/ai-messages';
 import { ASK_USER_TOOL, parseAskUserRequest } from '../utils/askUser';
 import {
+  PROVIDER_NAMES,
   acceptsKind,
   classifyFile,
   fileAccepts,
@@ -57,7 +58,11 @@ import {
 import { isKiroChatInSync, parseKiroSessionStamp } from '../utils/kiroSessions';
 import { checkableServers } from '../utils/mcpServers';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes';
-import { loadPreferences } from '../utils/preferences';
+import {
+  DEFAULT_MANTLE_REGION,
+  PROVIDER_API_KEY_FIELDS,
+  loadPreferences,
+} from '../utils/preferences';
 import { isRunningStatus, replyStore } from '../utils/replyStore';
 import {
   parseSessionOptionsSnapshot,
@@ -125,7 +130,7 @@ export interface ChatModel {
   accepts?: FileAccepts;
 }
 
-interface UseBedrockChatOptions {
+interface UseChatOptions {
   conversationId: string | null;
   selectedModel: ChatModel | null;
   maxTokens: number;
@@ -138,7 +143,7 @@ interface UseBedrockChatOptions {
   onConversationChange?: (id: string | null) => void;
 }
 
-interface UseBedrockChatReturn {
+interface UseChatReturn {
   messages: UIMessage[];
   status: ChatStatus;
   error: string | null;
@@ -173,7 +178,7 @@ export function useChat({
   enableWebSearch = false,
   enableAskUser = false,
   onConversationChange,
-}: UseBedrockChatOptions): UseBedrockChatReturn {
+}: UseChatOptions): UseChatReturn {
   // The open chat as the database has it. A reply of the open chat shows from the reply store.
   const [messages, setMessages] = useState<UIMessage[]>([]);
   const [internalConversationId, setInternalConversationId] = useState<string | null>(null);
@@ -273,7 +278,12 @@ export function useChat({
       // The caller of a resend or a fork knows if the view still shows the chat
       let onScreen = target ? target.onScreen : false;
       if (!currentConversationId) {
-        const newConversation = await createConversation();
+        // The composer ignores a failed submit: say it here
+        const newConversation = await createConversation().catch((err: unknown) => {
+          console.error('Failed to create the chat:', err);
+          toast.error('Could not create the chat. Try again.');
+        });
+        if (!newConversation) return;
         currentConversationId = newConversation.id;
         // Agent and option picks made before the chat existed go with its first message (K9)
         movePendingSessionOptions(NEW_CHAT_KEY, currentConversationId);
@@ -432,7 +442,7 @@ export function useChat({
         }
       } catch (err) {
         // The chat's Kiro record could not be read: the run ends before the request
-        console.error('Bedrock chat error:', err);
+        console.error('Chat error:', err);
         // A stopped run has already ended: no toast for it
         const wasActive = run.isActive();
         run.end('failed', (err as Error).message || 'Failed to send message');
@@ -532,43 +542,29 @@ export function useChat({
             requestBody.mcpServers = enabledMCPServers;
           }
 
-          // Build provider-specific request
+          // Build provider-specific request. A provider with a key needs its key.
+          const keyField = PROVIDER_API_KEY_FIELDS[provider];
+          const apiKey = keyField ? prefs[keyField] : undefined;
+          if (keyField && !apiKey) {
+            throw new Error(
+              `${PROVIDER_NAMES[provider]} API key is required. Please configure it in preferences.`
+            );
+          }
+          if (apiKey) {
+            headers[provider === 'bedrock-mantle' ? 'X-Mantle-Api-Key' : 'X-Api-Key'] = apiKey;
+          }
           if (provider === 'bedrock-mantle') {
             endpoint = '/api/mantle/chat';
-            const apiKey = prefs.bedrockMantleApiKey;
-            if (!apiKey) {
-              throw new Error(
-                'Bedrock Mantle API key is required. Please configure it in preferences.'
-              );
-            }
-            headers['X-Mantle-Api-Key'] = apiKey;
-            headers['X-Mantle-Region'] = prefs.bedrockMantleRegion || 'us-west-2';
+            headers['X-Mantle-Region'] = prefs.bedrockMantleRegion || DEFAULT_MANTLE_REGION;
           } else if (provider === 'groq' || provider === 'cerebras') {
             // The provider in the query too: the server's provider gate reads it (SEC-25)
             endpoint = `/api/aisdk/chat?provider=${provider}`;
-            const apiKey = provider === 'groq' ? prefs.groqApiKey : prefs.cerebrasApiKey;
-            if (!apiKey) {
-              throw new Error(
-                `${provider === 'groq' ? 'Groq' : 'Cerebras'} API key is required. Please configure it in preferences.`
-              );
-            }
-            headers['X-Api-Key'] = apiKey;
             // Add provider to request body for AI SDK proxy
             requestBody.provider = provider;
           } else if (provider === 'anthropic') {
             endpoint = '/api/anthropic/chat';
-            if (!prefs.anthropicApiKey) {
-              throw new Error('Anthropic API key is required. Please configure it in preferences.');
-            }
-            headers['X-Api-Key'] = prefs.anthropicApiKey;
           } else if (provider === 'openrouter') {
             endpoint = '/api/openrouter/chat';
-            if (!prefs.openrouterApiKey) {
-              throw new Error(
-                'OpenRouter API key is required. Please configure it in preferences.'
-              );
-            }
-            headers['X-Api-Key'] = prefs.openrouterApiKey;
           } else if (provider === 'lmstudio') {
             endpoint = '/api/lmstudio-aisdk/chat';
             // No API key needed for local LM Studio
@@ -597,7 +593,7 @@ export function useChat({
           );
         }
 
-        // Process stream - different formats for Bedrock vs Mantle
+        // Read the stream
         const reader = response.body?.getReader();
         if (!reader) throw new Error('Response body is not readable');
 
@@ -613,7 +609,6 @@ export function useChat({
 
         // Track pending tool calls
         const toolCalls = new Map<string, StreamToolCall>();
-        // Kiro's questions on those tool calls
         // Kiro's open questions: requestId → the tool call that shows it
         const openQuestions = new Map<string, string>();
 
@@ -746,7 +741,7 @@ export function useChat({
           return { hasText: fullContent.trim().length > 0 };
         };
 
-        // Both Bedrock and Mantle now use SSE format: data: {"content": "..."} or data: {"metadata": {...}}
+        // Every chat route sends SSE: data: {"content": "..."} or data: {"metadata": {...}}
         const sseLines = createSseLineReader();
         while (true) {
           const { done, value } = await reader.read();
@@ -1066,7 +1061,7 @@ export function useChat({
           return;
         }
 
-        console.error('Bedrock chat error:', err);
+        console.error('Chat error:', err);
         // Keep whatever streamed before the error, and save it when it has something (#134). A
         // failure with nothing in it saves nothing: the chat shows the error and Retry.
         flushOnAbort?.();
@@ -1153,6 +1148,15 @@ export function useChat({
         if (firstDeleted) {
           await deleteMessagesFromSequence(activeConversationId, firstDeleted.sequence);
         }
+      } catch (err) {
+        // The callers do not wait for the promise: show the failure in the chat (as forkAndSend)
+        console.error('Resend failed:', err);
+        replyStore.fail(
+          activeConversationId,
+          replyStore.get(activeConversationId)?.messages ?? shownMessages,
+          (err as Error).message || 'Failed to send message'
+        );
+        return;
       } finally {
         waitingForStoppedRun.current = false;
       }
@@ -1552,9 +1556,8 @@ export function buildChatMessages(
     format: formatOf(p) ?? '',
     bytes: p.data ?? '',
   });
-  // An earlier file that the request can carry for this model
-  // An earlier file with a hidden or control character in its name (a chat from before the name
-  // check) goes as a line too: the server refuses such a name
+  // An earlier file that the request can carry for this model. A file with a hidden or control
+  // character in its name (a chat from before the name check) goes as a line: the server refuses it
   const readable = (p: FilePart): boolean => {
     const info = classifyFile(p.filename || 'file', p.mediaType || '');
     return (

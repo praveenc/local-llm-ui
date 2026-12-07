@@ -33,11 +33,6 @@
   --border: #e5e5e5;
   --input: #d4d4d4;
   --ring: #0f6e73;
-  --chart-1: #18181b;
-  --chart-2: #52525b;
-  --chart-3: #a1a1aa;
-  --chart-4: #0f766e;
-  --chart-5: #c2410c;
   --sidebar: #f5f5f5;
   --sidebar-foreground: #222222;
   --sidebar-primary: #0f6e73;
@@ -50,19 +45,15 @@
   --status-ok: #2f7a4d;
   --status-warn: #8a6100;
   --font-sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
-  --font-serif: Georgia, serif;
   --font-mono:
     'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
   --radius: 0.5rem;
-  --shadow-2xs: 0px 1px 2px 0px rgb(0 0 0 / 0.04);
   --shadow-xs: 0px 1px 2px 0px rgb(0 0 0 / 0.05);
   --shadow-sm: 0px 1px 2px 0px rgb(0 0 0 / 0.06);
   --shadow: 0px 1px 3px 0px rgb(0 0 0 / 0.08);
   --shadow-md: 0px 4px 8px -2px rgb(0 0 0 / 0.08);
   --shadow-lg: 0px 8px 16px -4px rgb(0 0 0 / 0.08);
   --shadow-xl: 0px 12px 24px -6px rgb(0 0 0 / 0.1);
-  --shadow-2xl: 0px 24px 48px -12px rgb(0 0 0 / 0.18);
-  --tracking-normal: 0em;
   --spacing: 0.25rem;
 }
 
@@ -87,11 +78,6 @@
   --border: #2a2a2a;
   --input: #383838;
   --ring: #5ec4c0;
-  --chart-1: #ededed;
-  --chart-2: #a3a3a3;
-  --chart-3: #737373;
-  --chart-4: #2dd4bf;
-  --chart-5: #fb923c;
   --sidebar: #161616;
   --sidebar-foreground: #e0e0e0;
   --sidebar-primary: #5ec4c0;
@@ -110,18 +96,16 @@
 }
 
 /*
- * Colour accents: one family per palette, its primary. --tint colours small surfaces as a
- * soft fill (active conversation, reasoning chip, model badge); --tint-text is the same hue at a shade that holds 4.5:1 for small text and
- * icons. A palette overrides these only where its primary is too light for text. Headings
- * stay the foreground colour. Status colours (--status-*) go on real status only.
+ * Colour accents: one family per palette, its primary. --tint mixes into the open and hovered
+ * conversation rows (--sidebar-active, --sidebar-hover); --tint-text is the same hue at a shade
+ * that holds 4.5:1 for small text and icons. A palette overrides these only where its primary
+ * is too light for text. Headings stay the foreground colour. Status colours (--status-*) go on real status only.
  */
 :root {
   --tint: var(--primary);
   --tint-text: var(--primary);
   --heading: var(--foreground);
   --status-error: var(--destructive);
-  --tint-soft: color-mix(in srgb, var(--tint) 8%, var(--background));
-  --tint-line: color-mix(in srgb, var(--tint) 35%, var(--border));
   --sidebar-active: color-mix(in srgb, var(--tint) 12%, var(--sidebar));
   --sidebar-hover: color-mix(in srgb, var(--tint) 6%, var(--sidebar));
   /*
@@ -140,8 +124,6 @@
 }
 
 .dark {
-  --tint-soft: color-mix(in srgb, var(--tint) 9%, var(--background));
-  --tint-line: color-mix(in srgb, var(--tint) 40%, var(--border));
   --sidebar-active: color-mix(in srgb, var(--tint) 14%, var(--sidebar));
   --sidebar-hover: color-mix(in srgb, var(--tint) 7%, var(--sidebar));
   --surface-quiet: color-mix(in srgb, var(--foreground) 7%, var(--background));
@@ -174,11 +156,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  --color-chart-1: var(--chart-1);
-  --color-chart-2: var(--chart-2);
-  --color-chart-3: var(--chart-3);
-  --color-chart-4: var(--chart-4);
-  --color-chart-5: var(--chart-5);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -189,9 +166,6 @@
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-active: var(--sidebar-active);
   --color-sidebar-hover: var(--sidebar-hover);
-  --color-tint: var(--tint);
-  --color-tint-soft: var(--tint-soft);
-  --color-tint-line: var(--tint-line);
   --color-tint-text: var(--tint-text);
   --color-surface-quiet: var(--surface-quiet);
   --color-composer: var(--composer);
@@ -200,56 +174,26 @@
   --color-status-error: var(--status-error);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-mono);
-  --font-serif: var(--font-serif);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --shadow-2xs: var(--shadow-2xs);
   --shadow-xs: var(--shadow-xs);
   --shadow-sm: var(--shadow-sm);
   --shadow: var(--shadow);
   --shadow-md: var(--shadow-md);
   --shadow-lg: var(--shadow-lg);
   --shadow-xl: var(--shadow-xl);
-  --shadow-2xl: var(--shadow-2xl);
 }
 
 @layer base {
   * {
-    @apply border-border;
+    /* A solid outline: 3:1 against the page (WCAG 1.4.11); ring/50 was about 2.2:1 */
+    @apply border-border outline-ring;
   }
   body {
     @apply bg-background text-foreground;
     font-family: var(--font-sans);
-  }
-}
-
-/* Animation keyframes */
-@keyframes accordion-down {
-  from {
-    height: 0;
-  }
-  to {
-    height: var(--radix-accordion-content-height);
-  }
-}
-
-@keyframes accordion-up {
-  from {
-    height: var(--radix-accordion-content-height);
-  }
-  to {
-    height: 0;
-  }
-}
-
-@layer base {
-  * {
-    @apply border-border outline-ring/50;
-  }
-  body {
-    @apply bg-background text-foreground;
   }
 }
 

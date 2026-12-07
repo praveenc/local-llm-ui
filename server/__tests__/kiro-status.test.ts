@@ -9,7 +9,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
 import { createKiroProxy } from '../kiro-proxy.ts';
-import { displayPath } from '../kiro/binary.ts';
 import type { KiroEnvironment } from '../kiro/binary.ts';
 import { createKiroStatusReader } from '../kiro/status.ts';
 
@@ -158,12 +157,6 @@ describe('kiro binary lookup', () => {
     }).read();
     expect(status).toEqual({ state: 'not-installed' });
   });
-
-  it('writes only a real home prefix as ~', () => {
-    expect(displayPath('/home/a/bin/x', '/home/a')).toBe('~/bin/x');
-    expect(displayPath('/home/ab/bin/x', '/home/a')).toBe('/home/ab/bin/x');
-    expect(displayPath('/usr/bin/x', '/home/a')).toBe('/usr/bin/x');
-  });
 });
 
 describe('kiro status', () => {
@@ -254,7 +247,11 @@ describe('kiro status cache', () => {
     expect(await runs(s.log)).toHaveLength(2); // --version + whoami
     await reader.read(true);
     expect(await runs(s.log)).toHaveLength(4);
+    expect(reader.cached()).toMatchObject({ state: 'signed-in' });
     time += 31_000;
+    // cached() runs nothing, also after the cache time
+    expect(reader.cached()).toMatchObject({ state: 'signed-in' });
+    expect(await runs(s.log)).toHaveLength(4);
     await reader.read();
     expect(await runs(s.log)).toHaveLength(6);
   });

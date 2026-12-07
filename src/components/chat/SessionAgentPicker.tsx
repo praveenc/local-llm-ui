@@ -11,7 +11,7 @@ import { useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 import { type SessionOption, currentValueName } from '../../utils/sessionOptions';
 import { SessionAgentList } from './SessionAgentList';
@@ -46,31 +46,29 @@ export function SessionAgentPicker({
         if (next) onOpen?.();
       }}
     >
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <PopoverTrigger asChild>
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className={composerChip}
-                disabled={disabled}
-                aria-label={`Agent: ${current}`}
-              >
-                <Bot className="size-3.5" aria-hidden />
-                {/* The word goes when the chat input is narrow, so the toolbar keeps one row */}
-                <span className="hidden sm:inline @max-3xl:hidden">Agent</span>
-                <span className="max-w-24 truncate font-medium text-foreground">{current}</span>
-                <ChevronDown className="size-3 opacity-60" aria-hidden />
-              </Button>
-            </PopoverTrigger>
-          </TooltipTrigger>
-          <TooltipContent>
-            <p>{`Agent: ${current}`}</p>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <PopoverTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={composerChip}
+              disabled={disabled}
+              aria-label={`Agent: ${current}`}
+            >
+              <Bot className="size-3.5" aria-hidden />
+              {/* The word goes when the chat input is narrow, so the toolbar keeps one row */}
+              <span className="hidden sm:inline @max-3xl:hidden">Agent</span>
+              <span className="max-w-24 truncate font-medium text-foreground">{current}</span>
+              <ChevronDown className="size-3 opacity-60" aria-hidden />
+            </Button>
+          </PopoverTrigger>
+        </TooltipTrigger>
+        <TooltipContent>
+          <p>{`Agent: ${current}`}</p>
+        </TooltipContent>
+      </Tooltip>
       <PopoverContent side="top" align="end" className="z-[1100] w-80 max-w-[calc(100vw-2rem)] p-0">
         <SessionAgentList
           values={option.values}

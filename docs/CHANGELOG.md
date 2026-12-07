@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- On a narrow screen, the chat list closes after you pick a chat, start a new chat, or open **Preferences**. Before, the list stayed open over the chat, and the page kept a second, hidden sidebar mounted ([#285])
+- A failed delete of a chat shows **Could not delete the chat**. A failed delete of a saved prompt shows **Could not delete the prompt**. The item stays. Before, a failed chat delete showed nothing, and a failed prompt delete closed the dialog as if it worked ([#285])
+- Screen readers read the **Max Tokens** and **Max Tool Steps** sliders by their labels. Before, the sliders had no name ([#285])
+- The keyboard focus outline uses the solid ring color. Before, it was half transparent and too faint on light themes ([#285])
+- A remote MCP server URL must use http or https. The form shows **Only http and https URLs work** for another scheme. Before, the form accepted the URL, and the server refused it later ([#285])
+- Groq, Cerebras, and OpenRouter show the provider's message when the model list fails, for example a bad API key. Before, Groq and Cerebras showed a stand-in list of old models, and OpenRouter showed only "Cannot connect to OpenRouter" ([#285])
+- Bedrock Mantle keeps the status from the provider. Before, a 400, 404, 429, or 5xx from Mantle became a 500 ([#285])
+- **Regenerate**, **Edit**, and **Retry** show a database failure in the chat. A new chat that the database refuses shows **Could not create the chat. Try again.** Before, these failures showed nothing ([#285])
+- A Kiro send does not run `kiro-cli --version` and `whoami` while Kiro is already running. Before, each send could wait about 0.4 seconds for them ([#285])
+- On a phone, a toast such as **Reply ready** shows below the header. Before, it covered **Open navigation** and **New chat** for a few seconds after each reply ([#285])
+- The plain Ollama and LM Studio proxies no longer take the AI SDK routes. Before, a request to an unknown `/api/ollama-aisdk/` or `/api/lmstudio-aisdk/` path went to the model server with a broken path ([#285])
+
+#### Changed
+
+- Typing and a streamed reply no longer re-render all tool and thinking rows, or attach the file drop listeners again. A write to the chat list no longer re-renders the open chat ([#285])
+- The app no longer writes the token totals and model list of a chat. No view reads them. Old chats can still have the fields ([#285])
+
 ## [1.9.1] - 2026-12-06
 
 PR numbers link to GitHub.
@@ -625,6 +646,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#285]: https://github.com/praveenc/local-llm-ui/pull/285
 [#283]: https://github.com/praveenc/local-llm-ui/pull/283
 [#281]: https://github.com/praveenc/local-llm-ui/pull/281
 [#279]: https://github.com/praveenc/local-llm-ui/pull/279

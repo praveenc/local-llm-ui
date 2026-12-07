@@ -13,9 +13,6 @@ const DEFAULT_CONTEXT_LIMITS: Record<string, number> = {
   // Groq models
   'llama-3.3-70b-versatile': 131072,
   'llama-3.1-8b-instant': 131072,
-  'llama-3.1-70b-versatile': 131072,
-  'mixtral-8x7b-32768': 32768,
-  'gemma2-9b-it': 8192,
   // Cerebras models (free tier limited)
   'llama-3.3-70b': 8192,
   'llama3.1-8b': 8192,

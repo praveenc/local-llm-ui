@@ -2,13 +2,18 @@ import { Toaster as Sonner } from 'sonner';
 
 type ToasterProps = React.ComponentProps<typeof Sonner>;
 
+// Below the 48 px header (h-12) with an 8 px gap: a toast on the header covers its buttons
+const BELOW_HEADER = { top: 56 };
+
 // AppLayout passes the drawn scheme as `theme`, so toasts follow the app, not only the OS
 const Toaster = ({ theme = 'system', ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={theme}
-      // Top center keeps toasts clear of the composer at the bottom and the header buttons
+      // Top center keeps toasts clear of the composer at the bottom
       position="top-center"
+      offset={BELOW_HEADER}
+      mobileOffset={BELOW_HEADER}
       className="toaster group"
       style={
         {

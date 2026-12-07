@@ -1,7 +1,5 @@
-'use client';
-
 import type { FileUIPart, UIMessage } from 'ai';
-import { PaperclipIcon, XIcon } from 'lucide-react';
+import { PaperclipIcon } from 'lucide-react';
 import { Streamdown } from 'streamdown';
 
 import type { ComponentProps, HTMLAttributes } from 'react';
@@ -34,7 +32,7 @@ export type MessageContentProps = HTMLAttributes<HTMLDivElement>;
 export const MessageContent = ({ children, className, ...props }: MessageContentProps) => (
   <div
     className={cn(
-      'is-user:dark flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm',
+      'flex w-fit max-w-full min-w-0 flex-col gap-2 overflow-hidden text-sm',
       'group-[.is-user]:ml-auto group-[.is-user]:rounded-lg group-[.is-user]:bg-surface-quiet group-[.is-user]:px-4 group-[.is-user]:py-3 group-[.is-user]:text-foreground',
       'group-[.is-user]:compact:px-3 group-[.is-user]:compact:py-2',
       'group-[.is-assistant]:text-foreground',
@@ -128,7 +126,6 @@ MessageResponse.displayName = 'MessageResponse';
 export type MessageAttachmentProps = HTMLAttributes<HTMLDivElement> & {
   data: FileUIPart;
   className?: string;
-  onRemove?: () => void;
   /** Size of the file in bytes, shown in words on a file chip */
   size?: number;
   /** The app did not keep the bytes: the tile says "File not kept" */
@@ -155,7 +152,6 @@ function fileTypeText(filename: string, mediaType: string): string {
 export function MessageAttachment({
   data,
   className,
-  onRemove,
   size,
   notKept = false,
   onOpen,
@@ -184,43 +180,26 @@ export function MessageAttachment({
   return (
     <div
       className={cn(
-        'group relative overflow-hidden rounded-lg',
+        'overflow-hidden rounded-lg',
         isImage ? 'size-24' : 'flex max-w-64 items-center gap-2 bg-muted py-2 pr-2 pl-3',
         className
       )}
       {...props}
     >
       {isImage ? (
-        <>
-          {onOpen ? (
-            <button
-              aria-label={`Open ${attachmentLabel}`}
-              className="size-full rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-hidden"
-              onClick={onOpen}
-              title={attachmentLabel}
-              type="button"
-            >
-              {thumbnail}
-            </button>
-          ) : (
-            thumbnail
-          )}
-          {onRemove && (
-            <Button
-              aria-label="Remove attachment"
-              className="absolute top-2 right-2 size-6 rounded-full bg-background p-0 opacity-0 transition-opacity hover:bg-background group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 [&>svg]:size-3"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemove();
-              }}
-              type="button"
-              variant="ghost"
-            >
-              <XIcon />
-              <span className="sr-only">Remove</span>
-            </Button>
-          )}
-        </>
+        onOpen ? (
+          <button
+            aria-label={`Open ${attachmentLabel}`}
+            className="size-full rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset focus-visible:outline-hidden"
+            onClick={onOpen}
+            title={attachmentLabel}
+            type="button"
+          >
+            {thumbnail}
+          </button>
+        ) : (
+          thumbnail
+        )
       ) : (
         <>
           <PaperclipIcon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
@@ -230,21 +209,6 @@ export function MessageAttachment({
             </span>
             <span className="text-xs text-muted-foreground tabular-nums">{details}</span>
           </div>
-          {onRemove && (
-            <Button
-              aria-label="Remove attachment"
-              className="size-6 shrink-0 rounded-full p-0 opacity-0 transition-opacity hover:bg-accent group-hover:opacity-100 focus-visible:opacity-100 pointer-coarse:opacity-100 [&>svg]:size-3"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemove();
-              }}
-              type="button"
-              variant="ghost"
-            >
-              <XIcon />
-              <span className="sr-only">Remove</span>
-            </Button>
-          )}
         </>
       )}
     </div>

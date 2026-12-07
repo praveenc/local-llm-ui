@@ -1,11 +1,11 @@
 import { Check, ChevronDown, ChevronUp, Copy, RotateCcw, X } from 'lucide-react';
-import { toast } from 'sonner';
 
 import { useMemo, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 
+import { useCopyStatus } from '../shared/useCopyStatus';
 import { ChatNotice, ChatNoticeText } from './ChatNotice';
 import { noticeButton } from './chatNoticeStyles';
 
@@ -105,7 +105,7 @@ export function ChatErrorAlert({
   onChangeModel,
   onDismiss,
 }: ChatErrorAlertProps) {
-  const [copyStatus, setCopyStatus] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const { status: copyStatus, copy } = useCopyStatus();
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const parsedError = useMemo(() => parseJsonSafely(error), [error]);
@@ -123,23 +123,12 @@ export function ChatErrorAlert({
 
   const showDetails = rawDetails.trim() !== message.trim();
 
-  const handleCopy = async () => {
-    const text = `${message}${hint ? `\n\nHint: ${hint.text}` : ''}${
-      showDetails ? `\n\nDetails:\n${rawDetails}` : ''
-    }`;
-    try {
-      await navigator.clipboard.writeText(text);
-      setCopyStatus('copied');
-      // sonner is announced by the global Toaster live region
-      toast.success('Copied');
-      setTimeout(() => setCopyStatus('idle'), 1500);
-    } catch (err) {
-      console.error('Failed to copy error:', err);
-      setCopyStatus('failed');
-      toast.error('Copy failed');
-      setTimeout(() => setCopyStatus('idle'), 1500);
-    }
-  };
+  const handleCopy = () =>
+    copy(
+      `${message}${hint ? `\n\nHint: ${hint.text}` : ''}${
+        showDetails ? `\n\nDetails:\n${rawDetails}` : ''
+      }`
+    );
 
   return (
     <ChatNotice title="Request failed" onDismiss={onDismiss} className={className}>

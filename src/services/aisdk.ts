@@ -1,27 +1,14 @@
 /**
  * Model discovery for the AI SDK providers: Groq, Cerebras, and Anthropic. Each lists its models
- * through /api/aisdk/models, with a static list when that fails.
+ * through /api/aisdk/models. Only Anthropic has a static list for when that fails.
  *
  * The chat itself goes through the server proxies (see server/aisdk-proxy.ts and
  * server/anthropic-aisdk-proxy.ts). The browser only lists models here.
  */
+import { PROVIDER_NAMES } from '../utils/attachments';
 import type { ModelInfo } from './types';
 
 type AISDKProvider = 'groq' | 'cerebras' | 'anthropic';
-
-// Static fallback models when remote discovery is unavailable
-const GROQ_MODELS_FALLBACK = [
-  { id: 'llama-3.3-70b-versatile', name: 'Llama 3.3 70B Versatile' },
-  { id: 'llama-3.1-8b-instant', name: 'Llama 3.1 8B Instant' },
-  { id: 'llama-3.1-70b-versatile', name: 'Llama 3.1 70B Versatile' },
-  { id: 'mixtral-8x7b-32768', name: 'Mixtral 8x7B' },
-  { id: 'gemma2-9b-it', name: 'Gemma 2 9B' },
-];
-
-const CEREBRAS_MODELS = [
-  { id: 'llama-3.3-70b', name: 'Llama 3.3 70B' },
-  { id: 'llama3.1-8b', name: 'Llama 3.1 8B' },
-];
 
 // The 4 latest models, used when Anthropic's own list cannot be fetched
 const ANTHROPIC_MODELS_FALLBACK = [
@@ -41,7 +28,6 @@ interface ProviderModelResponse {
     id: string;
     /** Display name, when the provider gives one (Anthropic) */
     name?: string;
-    ownedBy?: string;
   }>;
 }
 
@@ -74,7 +60,6 @@ export class AISDKService {
       modelId: model.id,
       modelName: model.name?.trim() ? model.name : model.id,
       provider: this.provider,
-      ownedBy: model.ownedBy,
     }));
   }
 
@@ -88,29 +73,20 @@ export class AISDKService {
       return [];
     }
 
-    // All three providers list their models at runtime through the proxy
     try {
       return await this.fetchRemoteModels(key);
     } catch (error) {
-      console.warn(`Failed to fetch ${this.provider} models remotely, using fallback:`, error);
+      // A bad key shows in the model picker, not as a list of models that cannot reply
+      if (this.provider !== 'anthropic') {
+        throw new Error(
+          `Cannot connect to ${PROVIDER_NAMES[this.provider]}. Please check your API key.`,
+          { cause: error }
+        );
+      }
+      console.warn('Failed to fetch anthropic models remotely, using fallback:', error);
     }
 
-    let models: Array<{ id: string; name: string }>;
-    switch (this.provider) {
-      case 'groq':
-        models = GROQ_MODELS_FALLBACK;
-        break;
-      case 'cerebras':
-        models = CEREBRAS_MODELS;
-        break;
-      case 'anthropic':
-        models = ANTHROPIC_MODELS_FALLBACK;
-        break;
-      default:
-        models = [];
-    }
-
-    return models.map((model) => ({
+    return ANTHROPIC_MODELS_FALLBACK.map((model) => ({
       modelId: model.id,
       modelName: model.name,
       provider: this.provider,

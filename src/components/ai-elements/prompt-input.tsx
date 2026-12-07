@@ -1,15 +1,5 @@
-'use client';
-
 import type { ChatStatus, FileUIPart } from 'ai';
-import {
-  CornerDownLeftIcon,
-  ImageIcon,
-  Loader2Icon,
-  PaperclipIcon,
-  PlusIcon,
-  SquareIcon,
-  XIcon,
-} from 'lucide-react';
+import { ImageIcon, PaperclipIcon, PlusIcon, XIcon } from 'lucide-react';
 import { nanoid } from 'nanoid';
 
 import {
@@ -32,8 +22,6 @@ import {
   useRef,
   useState,
 } from 'react';
-
-import * as DropdownMenuPrimitive from '@radix-ui/react-dropdown-menu';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -231,24 +219,18 @@ type PromptInputMessage = {
 };
 
 export type PromptInputProps = Omit<HTMLAttributes<HTMLFormElement>, 'onSubmit' | 'onError'> & {
-  accept?: string; // e.g., "image/*" or leave undefined for any
+  /** The types that the file dialog shows; checkFiles is the filter */
+  accept?: string;
   multiple?: boolean;
-  // When true, accepts drops anywhere on document. Default false (opt-in).
-  globalDrop?: boolean;
-  // Render a hidden input with given name and keep it in sync for native form posts. Default false.
-  syncHiddenInput?: boolean;
-  // Minimal constraints
-  maxFiles?: number;
-  maxFileSize?: number; // bytes
   // Classes for the bordered input group (the visible card) inside the form
   inputGroupClassName?: string;
-  onError?: (err: { code: 'max_files' | 'max_file_size' | 'accept'; message: string }) => void;
+  /** The reasons for the files that checkFiles refused, in words */
+  onError?: (message: string) => void;
   /**
-   * The app's own check of added files (pick, drop, or paste). When set, it replaces `accept` and
-   * `maxFileSize` as the filter: it gets the new files and the files already in the input, and
-   * returns the files to add and the reasons for the others, in words.
+   * The app's own check of added files (pick, drop, or paste). It gets the new files and the
+   * files already in the input, and returns the files to add and the reasons for the others.
    */
-  checkFiles?: (
+  checkFiles: (
     incoming: File[],
     current: Array<FileUIPart & { size?: number }>
   ) => { accepted: File[]; errors: string[] };
@@ -262,10 +244,6 @@ export const PromptInput = ({
   className,
   accept,
   multiple,
-  globalDrop,
-  syncHiddenInput,
-  maxFiles,
-  maxFileSize,
   inputGroupClassName,
   onError,
   checkFiles,
@@ -291,111 +269,25 @@ export const PromptInput = ({
     inputRef.current?.click();
   }, []);
 
-  const matchesAccept = useCallback(
-    (f: File) => {
-      if (!accept || accept.trim() === '') {
-        return true;
-      }
-
-      const patterns = accept
-        .split(',')
-        .map((s) => s.trim())
-        .filter(Boolean);
-
-      return patterns.some((pattern) => {
-        // Handle wildcard MIME types like "image/*"
-        if (pattern.endsWith('/*')) {
-          const prefix = pattern.slice(0, -1); // e.g: image/* -> image/
-          return f.type.startsWith(prefix);
-        }
-        // Handle file extensions like ".txt", ".pdf"
-        if (pattern.startsWith('.')) {
-          const ext = pattern.toLowerCase();
-          return f.name.toLowerCase().endsWith(ext);
-        }
-        // Handle exact MIME type match
-        return f.type === pattern;
-      });
-    },
-    [accept]
-  );
-
   const add = useCallback(
     (fileList: File[] | FileList) => {
-      const incoming = Array.from(fileList);
-      if (checkFiles) {
-        const checked = checkFiles(incoming, filesRef.current);
-        if (checked.errors.length) {
-          onError?.({ code: 'accept', message: checked.errors.join(' ') });
-        }
-        if (checked.accepted.length === 0) return;
-        setFiles((prev) =>
-          prev.concat(
-            checked.accepted.map((file) => ({
-              id: nanoid(),
-              type: 'file' as const,
-              url: URL.createObjectURL(file),
-              mediaType: file.type,
-              filename: file.name,
-              size: file.size,
-            }))
-          )
-        );
-        return;
-      }
-      const accepted = incoming.filter((f) => matchesAccept(f));
-      const withinSize = (f: File) => (maxFileSize ? f.size <= maxFileSize : true);
-      const sized = accepted.filter(withinSize);
-
-      // Name every skipped file, even when others in the same batch were added
-      const wrongType = incoming.filter((f) => !accepted.includes(f)).map((f) => f.name);
-      const tooBig = accepted.filter((f) => !withinSize(f)).map((f) => f.name);
-      const skipped: string[] = [];
-      if (wrongType.length) {
-        skipped.push(
-          wrongType.length === 1
-            ? `${wrongType[0]} is not a supported file type.`
-            : `${wrongType.join(', ')} are not supported file types.`
-        );
-      }
-      if (tooBig.length && maxFileSize) {
-        const limit = `${Number((maxFileSize / 1024 / 1024).toFixed(1))} MB`;
-        skipped.push(
-          `${tooBig.join(', ')} ${tooBig.length === 1 ? 'is' : 'are'} over ${limit} and ${tooBig.length === 1 ? 'was' : 'were'} not added.`
-        );
-      }
-      if (skipped.length) {
-        onError?.({
-          code: wrongType.length ? 'accept' : 'max_file_size',
-          message: skipped.join(' '),
-        });
-      }
-      if (sized.length === 0) return;
-
-      setFiles((prev) => {
-        const capacity =
-          typeof maxFiles === 'number' ? Math.max(0, maxFiles - prev.length) : undefined;
-        const capped = typeof capacity === 'number' ? sized.slice(0, capacity) : sized;
-        if (typeof capacity === 'number' && sized.length > capacity) {
-          onError?.({
-            code: 'max_files',
-            message: 'Too many files. Some were not added.',
-          });
-        }
-        const next: (FileUIPart & { id: string })[] = [];
-        for (const file of capped) {
-          next.push({
+      const checked = checkFiles(Array.from(fileList), filesRef.current);
+      if (checked.errors.length) onError?.(checked.errors.join(' '));
+      if (checked.accepted.length === 0) return;
+      setFiles((prev) =>
+        prev.concat(
+          checked.accepted.map((file) => ({
             id: nanoid(),
-            type: 'file',
+            type: 'file' as const,
             url: URL.createObjectURL(file),
             mediaType: file.type,
             filename: file.name,
-          });
-        }
-        return prev.concat(next);
-      });
+            size: file.size,
+          }))
+        )
+      );
     },
-    [matchesAccept, maxFiles, maxFileSize, onError, checkFiles]
+    [onError, checkFiles]
   );
 
   const remove = useCallback(
@@ -423,19 +315,10 @@ export const PromptInput = ({
     []
   );
 
-  // Note: File input cannot be programmatically set for security reasons
-  // The syncHiddenInput prop is no longer functional
-  useEffect(() => {
-    if (syncHiddenInput && inputRef.current && files.length === 0) {
-      inputRef.current.value = '';
-    }
-  }, [files, syncHiddenInput]);
-
-  // Attach drop handlers on nearest form and document (opt-in)
+  // Drop handlers on the form, and on the document so a stray drop does not open the file
   useEffect(() => {
     const form = formRef.current;
     if (!form) return;
-    if (globalDrop) return; // when global drop is on, let the document-level handler own drops
 
     // A file dropped outside the composer must not make the browser open it and lose the draft.
     // It is not attached either, because the user may have dropped it on a dialog or the sidebar.
@@ -466,31 +349,7 @@ export const PromptInput = ({
       document.removeEventListener('dragover', onDocumentDrag);
       document.removeEventListener('drop', onDocumentDrag);
     };
-  }, [add, globalDrop]);
-
-  useEffect(() => {
-    if (!globalDrop) return;
-
-    const onDragOver = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-      }
-    };
-    const onDrop = (e: DragEvent) => {
-      if (e.dataTransfer?.types?.includes('Files')) {
-        e.preventDefault();
-      }
-      if (e.dataTransfer?.files && e.dataTransfer.files.length > 0) {
-        add(e.dataTransfer.files);
-      }
-    };
-    document.addEventListener('dragover', onDragOver);
-    document.addEventListener('drop', onDrop);
-    return () => {
-      document.removeEventListener('dragover', onDragOver);
-      document.removeEventListener('drop', onDrop);
-    };
-  }, [add, globalDrop]);
+  }, [add]);
 
   useEffect(
     () => () => {
@@ -526,7 +385,7 @@ export const PromptInput = ({
 
   const ctx = useMemo<AttachmentsContext>(
     () => ({
-      files: files.map((item) => ({ ...item, id: item.id })),
+      files,
       add,
       remove,
       clear,
@@ -759,40 +618,19 @@ export const PromptInputActionMenuTrigger = ({
 );
 
 export type PromptInputActionMenuContentProps = ComponentProps<typeof DropdownMenuContent>;
+// Above the chat input's layer (z-[1100]), as the other composer popovers
 export const PromptInputActionMenuContent = ({
   className,
   ...props
-}: PromptInputActionMenuContentProps) => {
-  // Capture attachment context BEFORE the portal boundary so child components
-  // (e.g. PromptInputActionAddAttachments) can still access file input refs.
-  // Portals break React context, so we re-provide it inside.
-  const attachments = useContext(LocalAttachmentsContext);
-
-  return (
-    <DropdownMenuPrimitive.Portal>
-      <LocalAttachmentsContext.Provider value={attachments}>
-        <DropdownMenuPrimitive.Content
-          align="start"
-          sideOffset={4}
-          className={cn(
-            'bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 z-[1100] max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md',
-            className
-          )}
-          {...props}
-        />
-      </LocalAttachmentsContext.Provider>
-    </DropdownMenuPrimitive.Portal>
-  );
-};
+}: PromptInputActionMenuContentProps) => (
+  <DropdownMenuContent align="start" className={cn('z-[1100]', className)} {...props} />
+);
 
 export type PromptInputActionMenuItemProps = ComponentProps<typeof DropdownMenuItem>;
 export const PromptInputActionMenuItem = ({
   className,
   ...props
 }: PromptInputActionMenuItemProps) => <DropdownMenuItem className={cn(className)} {...props} />;
-
-// Note: Actions that perform side-effects (like opening a file dialog)
-// are provided in opt-in modules (e.g., prompt-input-attachments).
 
 export type PromptInputSubmitProps = ComponentProps<typeof InputGroupButton> & {
   status?: ChatStatus;
@@ -806,16 +644,6 @@ export const PromptInputSubmit = ({
   children,
   ...props
 }: PromptInputSubmitProps) => {
-  let Icon = <CornerDownLeftIcon className="size-4" />;
-
-  if (status === 'submitted') {
-    Icon = <Loader2Icon className="size-4 animate-spin" />;
-  } else if (status === 'streaming') {
-    Icon = <SquareIcon className="size-4" />;
-  } else if (status === 'error') {
-    Icon = <XIcon className="size-4" />;
-  }
-
   // When streaming, use type="button" to prevent form submission
   // and allow the onClick handler to stop generation
   const buttonType = status === 'streaming' ? 'button' : 'submit';
@@ -829,7 +657,7 @@ export const PromptInputSubmit = ({
       variant={variant}
       {...props}
     >
-      {children ?? Icon}
+      {children}
     </InputGroupButton>
   );
 };

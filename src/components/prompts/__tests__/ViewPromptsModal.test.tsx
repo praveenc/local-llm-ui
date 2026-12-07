@@ -263,6 +263,21 @@ describe('ViewPromptsModal pager', () => {
     expect(screen.getByText('Prompt 09')).toBeInTheDocument();
   });
 
+  it('says so and keeps the prompt when the delete fails', async () => {
+    const user = userEvent.setup();
+    state.prompts = manyPrompts(3);
+    deletePrompt.mockRejectedValue(new Error('disk full'));
+    const quiet = vi.spyOn(console, 'error').mockImplementation(() => {});
+    setup();
+    const row = screen.getByText('Prompt 01').closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Delete prompt' }));
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Could not delete the prompt'));
+    expect(screen.getByText('Prompt 01')).toBeInTheDocument();
+    quiet.mockRestore();
+  });
+
   it('stays on the page before when the list grows again after the clamp', async () => {
     const user = userEvent.setup();
     state.prompts = manyPrompts(11);

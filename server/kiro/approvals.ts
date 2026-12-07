@@ -6,6 +6,7 @@
  * A file write asks twice: the write, then "Review changes" (`_meta.kiro.type: 'turn_approval'`).
  * The review has a made-up tool call id; `_meta.kiro.files[].toolCallId` names the writes.
  */
+import { asRecord } from '../../src/utils/isRecord.ts';
 import type {
   KiroPermissionQuestion,
   KiroPermissionResult,
@@ -16,11 +17,6 @@ const MAX_TEXT = 2000;
 const MAX_ID = 200;
 const MAX_OPTIONS = 10;
 const MAX_RELATED = 50;
-
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  value && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
 
 const text = (value: unknown): string | undefined =>
   typeof value === 'string' && value ? value.slice(0, MAX_TEXT) : undefined;

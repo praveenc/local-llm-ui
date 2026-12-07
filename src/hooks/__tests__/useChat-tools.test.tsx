@@ -5,7 +5,7 @@ import { useChat } from '../useChat';
 import type { ChatModel } from '../useChat';
 
 vi.mock('../index', () => ({
-  useConversation: () => ({ conversation: undefined, messages: undefined, isLoading: false }),
+  useConversation: () => ({ messages: undefined }),
   useConversationMutations: () => ({
     createConversation: vi.fn(async () => ({ id: 'conv-1' })),
     addMessage: vi.fn(async (input: Record<string, unknown>) => ({ ...input, id: 'saved-1' })),

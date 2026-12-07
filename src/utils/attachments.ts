@@ -241,8 +241,7 @@ function readsWords(accepts: FileAccepts): string {
   if (accepts.pdf) words.push('PDFs');
   if (accepts.office) words.push('Office files');
   if (accepts.text) words.push('text files');
-  if (words.length <= 1) return words[0] ?? '';
-  return `${words.slice(0, -1).join(', ')}${words.length > 2 ? ',' : ''} and ${words.at(-1)}`;
+  return listNames(words);
 }
 
 /**

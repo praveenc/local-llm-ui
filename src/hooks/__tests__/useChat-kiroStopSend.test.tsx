@@ -36,7 +36,7 @@ const mutations = vi.hoisted(() => ({
 }));
 
 vi.mock('../index', () => ({
-  useConversation: () => ({ conversation: undefined, messages: undefined, isLoading: false }),
+  useConversation: () => ({ messages: undefined }),
   useConversationMutations: () => mutations,
 }));
 

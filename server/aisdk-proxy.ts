@@ -11,28 +11,24 @@ import { createGroq } from '@ai-sdk/groq';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Connect } from 'vite';
 
-import type { MCPServerConfig } from '../src/types/mcp.ts';
 import { errorMessageOr } from '../src/utils/errorMessage.ts';
 import { buildReasoningParams } from '../src/utils/thinkingEffort.ts';
 import { runChatStream } from './chat-stream.ts';
 import { modelMessagesOr400 } from './model-messages.ts';
-import { capErrorText, readChatRequest, sendJson, sendJsonError } from './security.ts';
-import type { ChatRequestMessage } from './security.ts';
+import {
+  UpstreamError,
+  capErrorText,
+  readChatRequest,
+  sendJson,
+  sendJsonError,
+} from './security.ts';
+import type { ChatRequest } from './security.ts';
 import { WEB_SEARCH_KEY_REQUIRED_ERROR, getWebSearchProviders } from './web-search.ts';
 
 type AISDKProvider = 'groq' | 'cerebras';
 
-interface ChatRequest {
-  provider: AISDKProvider;
-  model: string;
-  messages: ChatRequestMessage[];
-  max_tokens?: number;
-  enableWebSearch?: boolean;
-  mcpServers?: MCPServerConfig[];
-  thinkingEffort?: unknown;
-  /** Most model calls in one reply when tools are on */
-  maxToolSteps?: unknown;
-}
+/** A chat body whose provider is Groq or Cerebras */
+type AISDKChatRequest = ChatRequest & { provider: AISDKProvider };
 
 function createProvider(providerType: AISDKProvider, apiKey: string) {
   switch (providerType) {
@@ -87,16 +83,6 @@ function thrownErrorAnswer(error: unknown, provider: string, apiKey: string) {
     return { status: 504, message: `${provider} did not answer in time` };
   }
   return { status: 500, message: capModelsError(errorMessageOr(error, 'Unknown error'), apiKey) };
-}
-
-/** Thrown when the upstream answers with an error status; the route passes the status on */
-class UpstreamError extends Error {
-  readonly status: number;
-
-  constructor(status: number, message: string) {
-    super(message);
-    this.status = status;
-  }
 }
 
 /** One page of the Anthropic model list, after the shape check */
@@ -264,7 +250,7 @@ export function createAISDKProxy(): Connect.NextHandleFunction {
       sendJsonError(res, 400, 'The provider in the query and the body must match');
       return;
     }
-    const request: ChatRequest = { ...body, provider: body.provider };
+    const request: AISDKChatRequest = { ...body, provider: body.provider };
 
     // Groq and Cerebras read text files only (D-A c); another type is a 400
     const messages = modelMessagesOr400(res, request.messages, request.provider);

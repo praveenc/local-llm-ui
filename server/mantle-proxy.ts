@@ -9,6 +9,7 @@ import type { IncomingMessage, ServerResponse } from 'http';
 import { mantleReasoningEffort } from '../src/utils/thinkingEffort.ts';
 import { refuseFilesOr400 } from './model-messages.ts';
 import {
+  UpstreamError,
   abortOnClose,
   capErrorText,
   capMaxTokens,
@@ -16,6 +17,8 @@ import {
   errorForLog,
   isAbortAfterClientLeft,
   readChatRequest,
+  sendJson,
+  sendJsonError,
   startEventStream,
 } from './security.ts';
 import { openAIUsage } from './usage.ts';
@@ -58,30 +61,22 @@ export async function handleMantleRequest(
   const region = (req.headers['x-mantle-region'] as string) || 'us-west-2';
 
   if (!apiKey) {
-    res.statusCode = 401;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        error: 'Bedrock Mantle API key is required',
-        errorType: 'MissingApiKey',
-        errorDetail:
-          'Please configure your Bedrock Mantle API key in the preferences to use Mantle endpoints.',
-      })
-    );
+    sendJson(res, 401, {
+      error: 'Bedrock Mantle API key is required',
+      errorType: 'MissingApiKey',
+      errorDetail:
+        'Please configure your Bedrock Mantle API key in the preferences to use Mantle endpoints.',
+    });
     return;
   }
 
   if (!isValidRegion(region)) {
-    res.statusCode = 400;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        // The header value is not echoed: it is the caller's text, of any length
-        error: 'Invalid region',
-        errorType: 'InvalidRegion',
-        errorDetail: `Supported regions: ${MANTLE_REGIONS.join(', ')}`,
-      })
-    );
+    sendJson(res, 400, {
+      // The header value is not echoed: it is the caller's text, of any length
+      error: 'Invalid region',
+      errorType: 'InvalidRegion',
+      errorDetail: `Supported regions: ${MANTLE_REGIONS.join(', ')}`,
+    });
     return;
   }
 
@@ -91,8 +86,7 @@ export async function handleMantleRequest(
     } else if (pathname === '/api/mantle/chat') {
       await handleChat(req, res, apiKey, region);
     } else {
-      res.statusCode = 404;
-      res.end(JSON.stringify({ error: 'Not found' }));
+      sendJsonError(res, 404, 'Not found');
     }
   } catch (error) {
     // The browser left and the upstream call stopped: nothing to report
@@ -103,26 +97,21 @@ export async function handleMantleRequest(
     // The chat stream has started, so the status and headers are sent
     if (endStreamWithError(res, err.message || 'The model stream failed.')) return;
 
-    let errorMessage = 'Internal server error';
-    let statusCode = 500;
-
-    if (err.message?.includes('401') || err.message?.includes('Unauthorized')) {
+    // Pass the upstream status on, so a 429 or a 404 does not look like a server fault
+    const statusCode = error instanceof UpstreamError ? error.status : 500;
+    let errorMessage =
+      error instanceof UpstreamError ? capErrorText(err.message) : 'Internal server error';
+    if (statusCode === 401) {
       errorMessage = 'Invalid Bedrock Mantle API key. Please check your API key in preferences.';
-      statusCode = 401;
-    } else if (err.message?.includes('403') || err.message?.includes('Forbidden')) {
+    } else if (statusCode === 403) {
       errorMessage = 'Access denied. Your API key may not have access to this resource.';
-      statusCode = 403;
     }
 
-    res.statusCode = statusCode;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        error: errorMessage,
-        errorType: err.name,
-        errorDetail: capErrorText(err.message ?? ''),
-      })
-    );
+    sendJson(res, statusCode, {
+      error: errorMessage,
+      errorType: err.name,
+      errorDetail: capErrorText(err.message ?? ''),
+    });
   }
 }
 
@@ -144,7 +133,7 @@ async function handleListModels(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`${response.status}: ${errorText}`);
+    throw new UpstreamError(response.status, `${response.status}: ${errorText}`);
   }
 
   const data = (await response.json()) as {
@@ -162,8 +151,7 @@ async function handleListModels(
     })
   );
 
-  res.setHeader('Content-Type', 'application/json');
-  res.end(JSON.stringify({ models }));
+  sendJson(res, 200, { models });
 }
 
 /**
@@ -297,7 +285,7 @@ async function handleChat(
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`${response.status}: ${errorText}`);
+    throw new UpstreamError(response.status, `${response.status}: ${errorText}`);
   }
 
   const reader = response.body?.getReader();

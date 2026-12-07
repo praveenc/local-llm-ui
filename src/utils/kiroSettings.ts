@@ -227,7 +227,7 @@ export function kiroFolderPlaceProblem(
   return system.some((f) => isInsideFolder(realPath, f)) ? KIRO_FOLDER_MESSAGES.system : undefined;
 }
 
-/** A path with the home folder written as `~` */
+/** A path with the home folder written as `~` (only at a folder boundary) */
 export function displayKiroFolder(file: string, home: string): string {
   if (!home) return file;
   const base = home.endsWith('/') ? home.slice(0, -1) : home;

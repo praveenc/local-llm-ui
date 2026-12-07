@@ -61,11 +61,3 @@ export async function resolveKiroBinary(
   }
   return null;
 }
-
-/** The path with the home folder written as `~` (only at a folder boundary) */
-export function displayPath(file: string, home: string): string {
-  if (!home) return file;
-  const base = home.endsWith('/') ? home.slice(0, -1) : home;
-  if (file === base) return '~';
-  return file.startsWith(`${base}/`) ? `~${file.slice(base.length)}` : file;
-}

@@ -16,7 +16,7 @@ import { providerOptions } from '../components/sidebar/providerOptions';
 import { useSaveProviderSelection } from '../hooks/useProviderSelection';
 import { PROVIDER_API_KEY_FIELDS } from '../utils/preferences';
 import type { Provider } from '../utils/preferences';
-import { ALL_PROVIDERS, FIRST_RUN_PROVIDERS, normalizeProviders } from '../utils/providerSelection';
+import { ALL_PROVIDERS, LOCAL_PROVIDERS, normalizeProviders } from '../utils/providerSelection';
 
 /** What a provider needs, in a few words */
 const providerNeed = (provider: Provider, detail?: string): string => {
@@ -27,7 +27,7 @@ const providerNeed = (provider: Provider, detail?: string): string => {
 
 export function ProviderSetup() {
   const save = useSaveProviderSelection();
-  const [selected, setSelected] = useState<Provider[]>([...FIRST_RUN_PROVIDERS]);
+  const [selected, setSelected] = useState<Provider[]>([...LOCAL_PROVIDERS]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 

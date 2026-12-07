@@ -1,33 +1,23 @@
 /**
- * Hook for loading a single conversation with its messages
+ * Hook for loading the messages and stored files of a conversation. It does not read the
+ * conversation row: a write there (the totals of each message) must not render the chat again.
  */
 import Dexie from 'dexie';
 import { useLiveQuery } from 'dexie-react-hooks';
 
 import { db } from '../db';
-import type { Conversation, Message, StoredAttachment } from '../db';
+import type { Message, StoredAttachment } from '../db';
 
 interface UseConversationResult {
-  conversation: Conversation | undefined;
   messages: Message[] | undefined;
   /**
    * The stored bytes of the chat's attached files (D-C). Set when `messages` is set, so a file
    * never shows as not kept while its bytes load.
    */
   attachments: StoredAttachment[] | undefined;
-  isLoading: boolean;
 }
 
 export function useConversation(conversationId: string | null): UseConversationResult {
-  const conversation = useLiveQuery(
-    async () => {
-      if (!conversationId) return undefined;
-      return db.conversations.get(conversationId);
-    },
-    [conversationId],
-    undefined
-  );
-
   // The live query keeps its last result when the id changes, until the new query returns. The
   // result carries its id, so the previous chat's messages never show for the new id.
   const result = useLiveQuery(
@@ -60,13 +50,5 @@ export function useConversation(conversationId: string | null): UseConversationR
   const messages =
     result?.conversationId === conversationId && attachments ? result.messages : undefined;
 
-  const isLoading =
-    conversationId !== null && (conversation === undefined || messages === undefined);
-
-  return {
-    conversation,
-    messages,
-    attachments: messages ? attachments : undefined,
-    isLoading,
-  };
+  return { messages, attachments: messages ? attachments : undefined };
 }

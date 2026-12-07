@@ -27,7 +27,11 @@ import { cn } from '@/lib/utils';
 import type { KiroSignIn } from '../../hooks/useKiroSignIn';
 import { kiroAccountLabel } from '../../utils/kiroStatus';
 import type { KiroStatus } from '../../utils/kiroStatus';
-import { PROVIDER_API_KEY_FIELDS, isProviderConfigured } from '../../utils/preferences';
+import {
+  DEFAULT_MANTLE_REGION,
+  PROVIDER_API_KEY_FIELDS,
+  isProviderConfigured,
+} from '../../utils/preferences';
 import type { KiroSignInPreference } from '../../utils/preferences';
 import type { ApiKeyField, Provider, UserPreferences } from '../../utils/preferences';
 import { ALL_PROVIDERS, effectivePreferredProvider } from '../../utils/providerSelection';
@@ -282,7 +286,7 @@ export function ProviderSettings({
                         <div className="space-y-1.5">
                           <Label htmlFor="provider-mantle-region">Region</Label>
                           <Select
-                            value={preferences.bedrockMantleRegion || 'us-west-2'}
+                            value={preferences.bedrockMantleRegion || DEFAULT_MANTLE_REGION}
                             onValueChange={(v) => onUpdate('bedrockMantleRegion', v)}
                           >
                             <SelectTrigger id="provider-mantle-region">

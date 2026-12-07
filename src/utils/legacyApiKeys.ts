@@ -9,6 +9,7 @@
  * Shared code: no DOM imports. The caller may pass a Storage; with none, it uses localStorage.
  * It never logs a key value.
  */
+import { isRecord } from './isRecord.ts';
 
 /** The same name as `STORAGE_KEY` in preferences.ts */
 const PREFERENCES_KEY = 'local-llm-ui-preferences';
@@ -24,9 +25,6 @@ const LEGACY_API_KEYS = [
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
 const trimmed = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
-
-const isPlainObject = (value: unknown): value is Record<string, unknown> =>
-  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 export function migrateLegacyApiKeys(storage?: StorageLike): void {
   try {
@@ -50,7 +48,7 @@ export function migrateLegacyApiKeys(storage?: StorageLike): void {
         // A save of the defaults would erase this blob, so keep everything as it is
         return;
       }
-      if (!isPlainObject(parsed)) return;
+      if (!isRecord(parsed)) return;
       preferences = parsed;
     }
 
@@ -105,5 +103,5 @@ function readBackMatches(
   } catch {
     return false;
   }
-  return isPlainObject(readBack) && moved.every(({ field, value }) => readBack[field] === value);
+  return isRecord(readBack) && moved.every(({ field, value }) => readBack[field] === value);
 }

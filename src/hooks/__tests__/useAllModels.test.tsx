@@ -392,3 +392,30 @@ describe('useAllModels with OpenRouter free models only', () => {
     expect(openrouterGetModels).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useAllModels with a failed key check', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  it.each([
+    ['openrouter', openrouterGetModels, 'openrouterApiKey', 'OpenRouter'],
+    ['groq', groqGetModels, 'groqApiKey', 'Groq'],
+    ['cerebras', cerebrasGetModels, 'cerebrasApiKey', 'Cerebras'],
+  ] as const)("shows the %s service's own message", async (provider, getModels, field, name) => {
+    localStorage.clear();
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    const message = `Cannot connect to ${name}. Please check your API key.`;
+    getModels.mockReset();
+    getModels.mockRejectedValue(new Error(message));
+    const prefs = { ...loadPreferences(), [field]: 'bad-key' };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { result } = renderHook(() => useAllModels(prefs, [provider]), {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+
+    await waitFor(() => expect(result.current.providers[0]?.status).toBe('error'));
+    expect(result.current.providers[0].error).toBe(message);
+    getModels.mockImplementation(() => never());
+  });
+});

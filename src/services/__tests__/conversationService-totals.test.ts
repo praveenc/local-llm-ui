@@ -30,7 +30,7 @@ beforeEach(async () => {
 });
 
 describe('conversationService totals after a delete', () => {
-  it('recomputes the count, the tokens, the providers, and the models from the rows left', async () => {
+  it('recomputes the count, the providers, and the models from the rows left', async () => {
     const { id } = await conversationService.create();
     await add(id, 1, 'user', 'bedrock', 'model-x');
     await add(id, 2, 'assistant', 'bedrock', 'model-x', { inputTokens: 100, outputTokens: 50 });
@@ -38,18 +38,17 @@ describe('conversationService totals after a delete', () => {
     await add(id, 4, 'assistant', 'anthropic', 'model-y', { inputTokens: 10, outputTokens: 5 });
     expect(await conversationService.get(id)).toMatchObject({
       messageCount: 4,
-      totalInputTokens: 110,
-      totalOutputTokens: 55,
       providers: ['bedrock', 'anthropic'],
       models: ['model-x', 'model-y'],
     });
+
+    // No view reads token totals: they are not written
+    expect(await conversationService.get(id)).not.toHaveProperty('totalInputTokens');
 
     expect(await conversationService.deleteMessagesFromSequence(id, 3)).toBe(2);
 
     expect(await conversationService.get(id)).toMatchObject({
       messageCount: 2,
-      totalInputTokens: 100,
-      totalOutputTokens: 50,
       providers: ['bedrock'],
       models: ['model-x'],
     });
@@ -63,8 +62,6 @@ describe('conversationService totals after a delete', () => {
     const fork = await conversationService.fork(id, 2);
     expect(fork).toMatchObject({
       messageCount: 2,
-      totalInputTokens: 7,
-      totalOutputTokens: 3,
       providers: ['bedrock'],
       models: ['model-x'],
     });

@@ -65,6 +65,9 @@ export interface KiroSignInPreference {
 
 const STORAGE_KEY = 'local-llm-ui-preferences';
 
+/** The Bedrock Mantle Region when the preferences have none */
+export const DEFAULT_MANTLE_REGION = 'us-west-2';
+
 export const DEFAULT_INSTRUCTIONS =
   'Ask clarifying questions before giving detailed answers. No preamble. No em or en dashes in the output.';
 
@@ -74,7 +77,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   colorTheme: 'neutral',
   contentDensity: 'comfortable',
   avatarInitials: '',
-  bedrockMantleRegion: 'us-west-2',
+  bedrockMantleRegion: DEFAULT_MANTLE_REGION,
   mcpImportDismissed: [],
   askUserEnabled: true,
   askUserTimeoutMinutes: 10,

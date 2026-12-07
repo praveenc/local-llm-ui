@@ -10,7 +10,7 @@ const addMessageMock = vi.hoisted(() =>
 
 // The hook loads a conversation and persists messages through these hooks.
 vi.mock('../index', () => ({
-  useConversation: () => ({ conversation: undefined, messages: undefined, isLoading: false }),
+  useConversation: () => ({ messages: undefined }),
   useConversationMutations: () => ({
     createConversation: vi.fn(async () => ({ id: 'conv-1' })),
     addMessage: addMessageMock,
@@ -263,6 +263,44 @@ describe('useChat streaming', () => {
       { headers: Record<string, string> },
     ];
     expect(init.headers['X-Mantle-Region']).toBe('us-west-2');
+    localStorage.clear();
+  });
+
+  it.each([
+    ['groq', 'X-Api-Key', 'Groq'],
+    ['anthropic', 'X-Api-Key', 'Anthropic'],
+    ['bedrock-mantle', 'X-Mantle-Api-Key', 'Bedrock Mantle'],
+  ])('%s: sends the key of the preferences, and needs one', async (provider, header, name) => {
+    localStorage.clear();
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      body: { getReader: () => ({ read: async () => ({ done: true, value: undefined }) }) },
+    }));
+    globalThis.fetch = fetchMock as never;
+    const model = { id: 'm', name: 'm', provider };
+    const { result } = renderHook(() => useChat({ ...options, selectedModel: model as never }));
+
+    await act(async () => {
+      await result.current.sendMessage('hello');
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(result.current.error).toBe(
+      `${name} API key is required. Please configure it in preferences.`
+    );
+
+    const field = { groq: 'groqApiKey', anthropic: 'anthropicApiKey' }[provider];
+    localStorage.setItem(
+      'local-llm-ui-preferences',
+      JSON.stringify({ [field ?? 'bedrockMantleApiKey']: 'pref-key' })
+    );
+    await act(async () => {
+      await result.current.sendMessage('hello');
+    });
+    const [, init] = fetchMock.mock.calls[0] as unknown as [
+      string,
+      { headers: Record<string, string> },
+    ];
+    expect(init.headers[header]).toBe('pref-key');
     localStorage.clear();
   });
 });

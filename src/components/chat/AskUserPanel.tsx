@@ -92,14 +92,7 @@ function RowText({
             : 'border-border bg-background text-muted-foreground'
         )}
       >
-        {checked ? (
-          <Check
-            className="size-3.5 motion-safe:animate-in motion-safe:zoom-in-50"
-            strokeWidth={3}
-          />
-        ) : (
-          n
-        )}
+        {checked ? <Check className="size-3.5" strokeWidth={3} /> : n}
       </span>
       <span className="min-w-0">
         <span className={cn('text-foreground', checked && 'font-medium')}>{label}</span>
@@ -280,7 +273,7 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
       aria-label="Questions from the model"
       // 1 rem narrower than the chat input on each side, with a deep shadow: a layer above the
       // input, not a second input. Full width on a phone.
-      className="mx-auto mb-2 w-full rounded-2xl border bg-card p-3 text-card-foreground shadow-xl shadow-black/10 sm:w-[calc(min(100%,48rem)-2rem)] dark:shadow-black/40 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-2"
+      className="mx-auto mb-2 w-full rounded-2xl border bg-card p-3 text-card-foreground shadow-xl shadow-black/10 sm:w-[calc(min(100%,48rem)-2rem)] dark:shadow-black/40"
       onKeyDown={onKeyDown}
     >
       <div className="mb-3 flex items-center gap-2">

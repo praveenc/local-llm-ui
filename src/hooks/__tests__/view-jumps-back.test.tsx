@@ -135,7 +135,7 @@ describe('open another chat while a new chat is created', () => {
     });
 
     // The new chat has its message, and the open chat stays the chat that the user opened
-    const created = (await conversationService.list()).find((c) => c.id !== other.id)!;
+    const created = (await db.conversations.toArray()).find((c) => c.id !== other.id)!;
     const stored = await conversationService.getMessages(created.id);
     expect(stored[0]).toMatchObject({ role: 'user', content: 'first message of a new chat' });
     expect(replyStore.onScreen()).toBe(other.id);

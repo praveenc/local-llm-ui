@@ -58,12 +58,4 @@ describe('conversationService.rename', () => {
     const changes = vi.mocked(db.conversations.update).mock.calls[0][1];
     expect(changes).not.toHaveProperty('updatedAt');
   });
-
-  it('leaves update() setting updatedAt for status changes', async () => {
-    await conversationService.update('c1', { status: 'archived' });
-    expect(db.conversations.update).toHaveBeenCalledWith(
-      'c1',
-      expect.objectContaining({ status: 'archived', updatedAt: expect.any(Date) })
-    );
-  });
 });

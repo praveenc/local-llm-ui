@@ -166,10 +166,11 @@ export async function runChatStream(
 ): Promise<void> {
   let mcpCleanup: (() => Promise<void>) | undefined;
   try {
-    const startTime = Date.now();
     const chat = await chatTools(request, webSearchProviders, (chunk) => res.write(chunk));
     const tools = chat.tools;
     mcpCleanup = chat.cleanup;
+    // After the tools are ready, as in the Bedrock proxy, so the time does not include the MCP start
+    const startTime = Date.now();
 
     // Cancel streamText when the browser closes the connection
     const abortSignal = abortOnClose(res);

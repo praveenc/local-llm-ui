@@ -7,7 +7,6 @@ import Dexie from 'dexie';
 import { db } from '../db';
 import type {
   Conversation,
-  ConversationStatus,
   CreateMessageInput,
   KiroConversationSession,
   Message,
@@ -27,13 +26,8 @@ const generateId = (): string => {
 /** The totals of a conversation, built from its messages (as `addMessage` adds them up) */
 const totalsOf = (
   messages: Message[]
-): Pick<
-  Conversation,
-  'messageCount' | 'totalInputTokens' | 'totalOutputTokens' | 'providers' | 'models'
-> => ({
+): Pick<Conversation, 'messageCount' | 'providers' | 'models'> => ({
   messageCount: messages.length,
-  totalInputTokens: messages.reduce((n, m) => n + (m.usage?.inputTokens || 0), 0),
-  totalOutputTokens: messages.reduce((n, m) => n + (m.usage?.outputTokens || 0), 0),
   providers: [...new Set(messages.map((m) => m.provider))],
   models: [...new Set(messages.map((m) => m.modelId))],
 });
@@ -91,12 +85,6 @@ async function addToTotals(input: CreateMessageInput): Promise<void> {
     updates.models = [...conversation.models, input.modelId];
   }
 
-  // Aggregate token usage
-  if (input.usage) {
-    updates.totalInputTokens = conversation.totalInputTokens + (input.usage.inputTokens || 0);
-    updates.totalOutputTokens = conversation.totalOutputTokens + (input.usage.outputTokens || 0);
-  }
-
   await db.conversations.update(input.conversationId, updates);
 }
 
@@ -151,8 +139,6 @@ export const conversationService = {
       updatedAt: now,
       status: 'active',
       messageCount: 0,
-      totalInputTokens: 0,
-      totalOutputTokens: 0,
       providers: [],
       models: [],
     };
@@ -166,37 +152,6 @@ export const conversationService = {
    */
   async get(id: string): Promise<Conversation | undefined> {
     return db.conversations.get(id);
-  },
-
-  /**
-   * List conversations with optional filtering
-   */
-  async list(options?: {
-    status?: ConversationStatus;
-    limit?: number;
-    offset?: number;
-  }): Promise<Conversation[]> {
-    const { status = 'active', limit = 50, offset = 0 } = options || {};
-
-    return db.conversations
-      .where('status')
-      .equals(status)
-      .reverse()
-      .sortBy('updatedAt')
-      .then((conversations) => conversations.slice(offset, offset + limit));
-  },
-
-  /**
-   * Update conversation metadata
-   */
-  async update(
-    id: string,
-    updates: Partial<Pick<Conversation, 'title' | 'status'>>
-  ): Promise<void> {
-    await db.conversations.update(id, {
-      ...updates,
-      updatedAt: new Date(),
-    });
   },
 
   /**
@@ -275,16 +230,6 @@ export const conversationService = {
       const automatic = !!firstUser && conversation.title === generateTitle(firstUser.content);
       if (!automatic && conversation.titleFromKiro !== true) return;
       await db.conversations.update(id, { title: cleaned, titleFromKiro: true });
-    });
-  },
-
-  /**
-   * Archive a conversation (soft delete)
-   */
-  async archive(id: string): Promise<void> {
-    await db.conversations.update(id, {
-      status: 'archived',
-      updatedAt: new Date(),
     });
   },
 
@@ -544,19 +489,6 @@ export const conversationService = {
   },
 
   /**
-   * Get conversation with its messages
-   */
-  async getWithMessages(
-    id: string
-  ): Promise<{ conversation: Conversation; messages: Message[] } | undefined> {
-    const conversation = await db.conversations.get(id);
-    if (!conversation) return undefined;
-
-    const messages = await this.getMessages(id);
-    return { conversation, messages };
-  },
-
-  /**
    * Clear all conversations and messages
    */
   async clearAll(): Promise<void> {
@@ -565,39 +497,5 @@ export const conversationService = {
       await db.attachments.clear();
       await db.conversations.clear();
     });
-  },
-
-  /**
-   * Get conversation statistics
-   */
-  async getStats(): Promise<{
-    totalConversations: number;
-    activeConversations: number;
-    totalMessages: number;
-    providerBreakdown: Record<Provider, number>;
-  }> {
-    const [totalConversations, activeConversations, totalMessages, allMessages] = await Promise.all(
-      [
-        db.conversations.count(),
-        db.conversations.where('status').equals('active').count(),
-        db.messages.count(),
-        db.messages.toArray(),
-      ]
-    );
-
-    const providerBreakdown = allMessages.reduce(
-      (acc, msg) => {
-        acc[msg.provider] = (acc[msg.provider] || 0) + 1;
-        return acc;
-      },
-      {} as Record<Provider, number>
-    );
-
-    return {
-      totalConversations,
-      activeConversations,
-      totalMessages,
-      providerBreakdown,
-    };
   },
 };

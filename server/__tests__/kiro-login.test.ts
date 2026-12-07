@@ -306,7 +306,7 @@ describe('kiro login', () => {
     const run = begin(login);
     pids.push(await readPid(s.pidFile));
     await until(() => run.has('code') || undefined);
-    expect(login.isRunning()).toBe(true);
+    expect(login.isBusy()).toBe(true);
     // The code is sent once, though the output also has spinner lines and color codes
     await sleep(200);
     expect(run.events).toEqual([STARTED, { state: 'code', code: CODE, url: GOOD_URL }]);
@@ -317,7 +317,7 @@ describe('kiro login', () => {
     expect(run.events.at(-1)).toEqual({ state: 'done', status: SIGNED_IN });
     expect(run.events).toHaveLength(3);
     expect(s.reader.readFresh).toHaveBeenCalledTimes(1);
-    expect(login.isRunning()).toBe(false);
+    expect(login.isBusy()).toBe(false);
     expect(await readFile(path.join(root, `nocolor-${counter}`), 'utf8')).toBe('1');
   });
 
@@ -422,7 +422,7 @@ describe('kiro login', () => {
     expect(run.events.at(-1)).toEqual({ state: 'error', message: 'Sign-in timed out' });
     await expectGone(pid);
     await expectGone(await readPid(path.join(root, 'gc-timeout')));
-    expect(login.isRunning()).toBe(false);
+    expect(login.isBusy()).toBe(false);
   });
 
   it('cancels once, and the process group is gone', async () => {
@@ -480,9 +480,10 @@ describe('kiro login', () => {
     const events: KiroLoginEvent[] = [];
     const first = login.start({ method: 'builder-id' }, (event) => {
       events.push(event);
-      // The caller asks again in the same moment as the error: the old run still holds its slot
+      // The caller asks again in the same moment as the error: the old run still holds its slot,
+      // but it is not busy any more
       if (event.state === 'error' && !second) {
-        expect(login.isRunning()).toBe(true);
+        expect(login.isBusy()).toBe(false);
         second = begin(login);
       }
     });
@@ -517,7 +518,7 @@ describe('kiro login', () => {
 
     expect(await runs(s.log)).toEqual(['login --license free --use-device-flow']);
     expect(second.events).toEqual([]);
-    expect(login.isRunning()).toBe(false);
+    expect(login.isBusy()).toBe(false);
   }, 10_000);
 
   it('returns at once, with no wait and no new kiro-cli, when the signal is already aborted', async () => {
@@ -550,7 +551,7 @@ describe('kiro login', () => {
     await expectGone(pid);
     await expectGone(await readPid(path.join(root, 'gc-close')));
     expect(run.events).toHaveLength(seen);
-    expect(login.isRunning()).toBe(false);
+    expect(login.isBusy()).toBe(false);
   });
 
   it('sends the code when the URL comes before it', async () => {
@@ -675,7 +676,7 @@ describe('kiro login', () => {
     await until(() => run.has('code') || undefined);
     const started = run.events[0] as { runId: string };
     expect(login.cancel('another-run')).toBe(false);
-    expect(login.isRunning()).toBe(true);
+    expect(login.isBusy()).toBe(true);
     expect(login.cancel(started.runId)).toBe(true);
     await run.finished;
     expect(run.events.at(-1)).toEqual({ state: 'error', message: 'Sign-in cancelled' });
