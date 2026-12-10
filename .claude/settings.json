@@ -1,5 +1,26 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(rtk git status*)",
+      "Bash(rtk git log*)",
+      "Bash(rtk git diff*)",
+      "Bash(rtk git show*)",
+      "Bash(rtk git ls-files*)",
+      "Bash(rtk git branch --show-current)",
+      "Bash(rtk ls*)",
+      "Bash(rtk tree*)",
+      "Bash(rtk read*)",
+      "Bash(rtk grep*)",
+      "Bash(rtk rg*)",
+      "Bash(rtk wc*)",
+      "Bash(rtk diff*)",
+      "Bash(rtk json*)",
+      "Bash(rtk gain*)",
+      "Bash(rtk gh pr view*)",
+      "Bash(rtk gh pr list*)",
+      "Bash(rtk gh run list*)",
+      "Bash(rtk gh run view*)"
+    ],
     "deny": [
       "Read(./package-lock.json)",
       "Read(./.github/images/**)",
@@ -10,7 +31,8 @@
       "Bash(git commit --no-verify)",
       "Bash(git commit --no-verify *)",
       "Bash(git commit * --no-verify)",
-      "Bash(git commit * --no-verify *)"
+      "Bash(git commit * --no-verify *)",
+      "Bash(rtk git commit*--no-verify*)"
     ],
     "ask": [
       "Bash(git commit)",
@@ -18,7 +40,10 @@
       "Bash(gh pr create)",
       "Bash(gh pr create *)",
       "Bash(git push)",
-      "Bash(git push *)"
+      "Bash(git push *)",
+      "Bash(rtk git commit*)",
+      "Bash(rtk git push*)",
+      "Bash(rtk gh pr create*)"
     ]
   }
 }
