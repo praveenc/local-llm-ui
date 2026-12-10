@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-10
+
+PR numbers link to GitHub.
+
+Version 2.1.0 adds Splash, a local inference engine for Apple silicon Macs, as the tenth provider. Splash replies stream with their reasoning, and they can use web search, MCP tools, the thinking effort, images, and PDFs. Splash is local, so the cost of its replies shows **Free**.
+
+**Upgrade notes.**
+
+- Splash needs an Apple silicon Mac, M3 or later. See [Splash](providers.md#splash).
+- If you already have `~/.local-llm-ui/providers.json`, Splash is turned off. Turn it on in **Preferences → Providers**.
+- The browser copy of your chats from version 1.x still stays as it is. Version 2.0.0 said that 2.1 deletes it. A later version deletes it.
+
 ### 2026-12
 
 #### Added
@@ -858,7 +870,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.0.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/praveenc/local-llm-ui/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/praveenc/local-llm-ui/compare/v1.10.0...v2.0.0
 [1.10.0]: https://github.com/praveenc/local-llm-ui/compare/v1.9.2...v1.10.0
 [1.9.2]: https://github.com/praveenc/local-llm-ui/compare/v1.9.1...v1.9.2
