@@ -1,6 +1,6 @@
 # UI and UX guidelines
 
-Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 to #68. The plan, scores, decisions, and contrast tables are in `docs/UIUX-IMPROVEMENTS.md`. Read it before you change the chat UI.
+Rules for UI work in local-llm-ui. They come from the UI/UX review and PRs #63 to #68. The plan, scores, decisions, and contrast tables are in `docs/UIUX-IMPROVEMENTS.md`. The principles in this file are enough for most UI changes. For more, find the headings with `grep -n '^## ' docs/UIUX-IMPROVEMENTS.md` and read only the part that matches your change.
 
 ## How to work
 
