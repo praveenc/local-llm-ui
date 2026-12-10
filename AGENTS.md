@@ -120,13 +120,14 @@ A user who already has `~/.local-llm-ui/providers.json` gets the new provider tu
 
 - Vitest. Put tests in a `__tests__/` folder next to the code.
 - The default environment is jsdom. A server test starts with `// @vitest-environment node`.
-- A server test that touches the home folder injects a temporary home, as `createProviderSettings({ home })` does. A test that starts a real Vite server sets `HOME` to a temporary folder (see `server/__tests__/api-guard.test.ts`). Then the real `~/.local-llm-ui/` cannot change the result.
+- A server test that touches the home folder injects a temporary home. A test that starts a real Vite server sets `HOME` to a temporary folder. Then the real `~/.local-llm-ui/` cannot change the result.
 - A test that reads or writes chats, messages, files, or saved prompts calls `withInMemoryStorage()` from `src/test/storageHarness.ts`, not fake-indexeddb. It gives each test a new SQLite database in memory, with the real op handlers. Seed rows through the services or `seedRows()`. The storage hooks need no `QueryClientProvider`.
-- A component that calls another TanStack Query hook needs a `QueryClientProvider`. Many component tests render without one. Pass the data as a prop, or mock the hook, as `src/components/sidebar/__tests__/PreferencesDialog.test.tsx` does.
-- Test the behavior that a user sees: roles and accessible names (`getByRole('button', { name: 'Retry' })`), not class names.
+- A component that calls a TanStack Query hook needs a `QueryClientProvider`, or gets a prop, or mocks the hook.
+- Test the behavior that a user sees: query by role and accessible name, not by class name.
 - A test for a bug must fail without the fix. Check this one time before you finish.
-- Browser scenarios are in `e2e/` (Playwright). They use the fakes in `e2e/fixtures.ts`, not a real provider. A scenario fails on any page error or `console.error`.
-- The browser scenarios of one run share one server database, and they run in parallel. Give each chat that a scenario makes its own text, so that a locator finds only that chat.
+- Browser scenarios are in `e2e/` (Playwright). They use the fakes in `e2e/fixtures.ts`, not a real provider. A page error or `console.error` fails the scenario.
+- The browser scenarios share one server database and run in parallel. Give each chat its own text.
+- Claude Code loads the full conventions for each test type from `.claude/rules/*-tests.md` and `.claude/rules/e2e.md`.
 
 ## Docs to update
 
