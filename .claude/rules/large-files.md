@@ -5,6 +5,7 @@ paths:
   - server/acp/agent.ts
   - src/components/sidebar/MCPServerSettings.tsx
   - server/storage/repository.ts
+  - server/mcp-manager.ts
 ---
 
 Each of these files has more than 900 lines. Do not read the file whole.
