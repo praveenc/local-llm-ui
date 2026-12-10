@@ -39,6 +39,8 @@ const ROUTE_PROVIDERS: ReadonlyArray<readonly [string, Provider | 'query']> = [
   ['/api/lmstudio', 'lmstudio'],
   ['/api/ollama-aisdk', 'ollama'],
   ['/api/ollama', 'ollama'],
+  ['/api/splash-aisdk', 'splash'],
+  ['/api/splash', 'splash'],
   ['/api/kiro', 'kiro'],
 ];
 

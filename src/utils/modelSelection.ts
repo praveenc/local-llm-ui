@@ -72,7 +72,7 @@ export const pickDefaultModel = (
 };
 
 /**
- * First model of a local provider (Ollama, then LM Studio), for a first run with no saved or
+ * First model of a local provider (Ollama, then LM Studio, then Splash), for a first run with no saved or
  * recent model. Never a paid provider: picking one silently would make the next send cost money.
  */
 export const pickLocalModel = (providers: ProviderModels[]): UnifiedModel | null => {

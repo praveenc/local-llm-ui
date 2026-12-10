@@ -18,6 +18,7 @@ import { isRecord } from './isRecord.ts';
 export const ALL_PROVIDERS: readonly Provider[] = [
   'ollama',
   'lmstudio',
+  'splash',
   'bedrock',
   'kiro',
   'anthropic',
@@ -28,7 +29,7 @@ export const ALL_PROVIDERS: readonly Provider[] = [
 ];
 
 /** The providers that run on this computer and cost nothing per request */
-export const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio'];
+export const LOCAL_PROVIDERS: readonly Provider[] = ['ollama', 'lmstudio', 'splash'];
 
 export const PROVIDERS_FILE_VERSION = 1;
 /** Limit of the POST body and of the file, in bytes */

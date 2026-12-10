@@ -115,6 +115,8 @@ describe('routeProvider', () => {
     ['/api/lmstudio-aisdk/chat', 'lmstudio'],
     ['/api/ollama/api/tags', 'ollama'],
     ['/api/ollama-aisdk/chat', 'ollama'],
+    ['/api/splash/models', 'splash'],
+    ['/api/splash-aisdk/chat', 'splash'],
     ['/api/kiro/status', 'kiro'],
   ])('%s belongs to %s', (url, provider) => {
     expect(route(url)).toEqual({ kind: 'provider', provider });

@@ -10,6 +10,7 @@ import type { MessageUsage } from '../utils/usage.ts';
 
 export type Provider =
   | 'lmstudio'
+  | 'splash'
   | 'ollama'
   | 'bedrock'
   | 'bedrock-mantle'

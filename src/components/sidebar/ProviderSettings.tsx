@@ -207,6 +207,21 @@ export function ProviderSettings({
                   status={<span className="text-xs text-muted-foreground">{option.detail}</span>}
                   toggle={toggle(option)}
                 >
+                  {option.value === 'splash' && (
+                    <div className="space-y-1.5 border-t bg-muted/40 py-3 pl-10 pr-3">
+                      <Label htmlFor="provider-splash-key">Splash API key (optional)</Label>
+                      <SecretInput
+                        id="provider-splash-key"
+                        value={preferences.splashApiKey || ''}
+                        onChange={(e) => onUpdate('splashApiKey', e.target.value.trim())}
+                        placeholder="Only for splash serve --api-key"
+                      />
+                      <p className="text-xs text-muted-foreground">
+                        Leave this empty unless you start Splash with{' '}
+                        <code className="font-mono">--api-key</code>.
+                      </p>
+                    </div>
+                  )}
                   {thinkingRow(option)}
                 </ProviderRow>
                 {option.value === 'bedrock' && kiroRows}

@@ -29,6 +29,8 @@ export interface UserPreferences extends WebSearchPreferences {
   cerebrasApiKey?: string;
   anthropicApiKey?: string;
   openrouterApiKey?: string;
+  /** Splash needs a key only when it starts with `--api-key` */
+  splashApiKey?: string;
   /** The model picker lists only OpenRouter's free models. Absent: all of its models. */
   openrouterFreeOnly?: boolean;
   // Web search keys and provider order: see WebSearchPreferences
@@ -142,6 +144,11 @@ export const PROVIDER_API_KEY_FIELDS: Partial<Record<Provider, ApiKeyField>> = {
   cerebras: 'cerebrasApiKey',
   anthropic: 'anthropicApiKey',
   openrouter: 'openrouterApiKey',
+};
+
+/** Preference field of an optional API key: the provider works without it */
+export const OPTIONAL_PROVIDER_API_KEY_FIELDS: Partial<Record<Provider, 'splashApiKey'>> = {
+  splash: 'splashApiKey',
 };
 
 /**

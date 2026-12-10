@@ -37,6 +37,13 @@ export const NO_KEY_PROVIDERS: ProviderOption[] = [
     mono: true,
     detail: 'localhost:11434',
   },
+  {
+    value: 'splash',
+    label: 'Splash',
+    icon: '/splash_icon.svg',
+    mono: true,
+    detail: 'localhost:8000',
+  },
 ];
 
 /** Shown in Preferences only when kiro-cli is installed, so it is not in NO_KEY_PROVIDERS */

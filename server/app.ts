@@ -27,6 +27,8 @@ import { createPlainProxy } from './plain-proxy.ts';
 import { createProviderSettings } from './provider-settings.ts';
 import { createProvidersProxy } from './providers-proxy.ts';
 import { createApiGuard } from './security.ts';
+import { createSplashAISDKProxy } from './splash-aisdk-proxy.ts';
+import { handleSplashRequest } from './splash.ts';
 import { type Storage, createStorage } from './storage/index.ts';
 import { createStorageRoutes } from './storage/routes.ts';
 
@@ -85,6 +87,12 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
     createAnthropicProxy(),
     createLMStudioAISDKProxy(),
     createOllamaAISDKProxy(),
+    createSplashAISDKProxy(),
+    // Splash model list (GET only)
+    async (req, res, next) => {
+      if (req.url?.startsWith('/api/splash/')) await handleSplashRequest(req, res);
+      else next();
+    },
     createOpenRouterAISDKProxy(),
     // Kiro CLI status, sign-in, sign-out, models, and chat
     kiro,

@@ -58,7 +58,7 @@ We take the security of Local LLM UI seriously. If you believe you have found a 
 
 - **Privacy**: All data stays on your local machine
 - **No Cloud**: No data is sent to external servers
-- **Local AI**: Connects only to local AI providers (Ollama, LM Studio)
+- **Local AI**: Connects only to local AI providers (Ollama, LM Studio, Splash)
 
 ### Network Connections
 

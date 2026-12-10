@@ -580,6 +580,11 @@ export function useChat({
           } else if (provider === 'lmstudio') {
             endpoint = '/api/lmstudio-aisdk/chat';
             // No API key needed for local LM Studio
+          } else if (provider === 'splash') {
+            endpoint = '/api/splash-aisdk/chat';
+            // The key is optional: only a Splash started with --api-key needs it
+            const splashKey = prefs.splashApiKey?.trim();
+            if (splashKey) headers['X-Api-Key'] = splashKey;
           } else if (provider === 'ollama') {
             endpoint = '/api/ollama-aisdk/chat';
             // No API key needed for local Ollama

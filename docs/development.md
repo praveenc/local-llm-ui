@@ -40,6 +40,7 @@ To add a route, register it in `server/app.ts` after the provider gate.
 |---|---|
 | `/api/ollama`, `/api/ollama-aisdk` | Ollama on `localhost:11434`. `/api/ollama/*` is a plain proxy (`server/plain-proxy.ts`): 502 when Ollama does not run |
 | `/api/lmstudio`, `/api/lmstudio-sdk`, `/api/lmstudio-aisdk` | LM Studio on `localhost:1234`. `/api/lmstudio/*` is a plain proxy: 502 when LM Studio does not run |
+| `/api/splash-aisdk/chat`, `/api/splash/models` | Splash on `127.0.0.1`, port `SPLASH_PORT` or `8000`. Not a plain proxy: the models route makes a server-side fetch, because Splash rejects a browser `Origin`. 503 when Splash does not answer |
 | `/api/bedrock`, `/api/bedrock-aisdk` | Amazon Bedrock through the AWS SDK. `/api/bedrock-aisdk/mcp-status` also checks the MCP servers for every provider |
 | `/api/mantle` | Bedrock Mantle |
 | `/api/anthropic` | Anthropic |

@@ -8,6 +8,7 @@ This guide tells you how to connect Local LLM UI to each model provider.
 
 - [Ollama](#ollama)
 - [LM Studio](#lm-studio)
+- [Splash](#splash)
 - [Amazon Bedrock](#amazon-bedrock)
 - [Kiro](#kiro)
 - [Providers with an API key](#providers-with-an-api-key)
@@ -19,6 +20,7 @@ You need at least one provider. Local providers need no API key. Cloud providers
 |---|---|---|
 | [Ollama](https://ollama.com) | Local | Ollama on port `11434` and one model |
 | [LM Studio](https://lmstudio.ai) | Local | The LM Studio server on port `1234` |
+| Splash | Local | Splash on an Apple silicon Mac (M3 or later), serving one model on port `8000` |
 | [Amazon Bedrock](https://aws.amazon.com/bedrock/) | Cloud | AWS credentials on the computer that runs the app |
 | Bedrock Mantle | Cloud | A Bedrock API key and an AWS Region |
 | [Anthropic](https://console.anthropic.com) | Cloud | An API key |
@@ -50,6 +52,30 @@ You need at least one provider. Local providers need no API key. Cloud providers
 4. Optional: In the server settings, turn on **JIT Loading**. LM Studio then loads a model when you select it.
 
 The model picker shows all downloaded LLMs. The app reads them from LM Studio's REST API (`/api/v1/models`). If your LM Studio does not have this API, update LM Studio. Until then, the picker shows only the models that are loaded.
+
+## Splash
+
+Splash is a local inference engine for Apple silicon. It needs an Apple silicon Mac, M3 or later.
+
+1. Install Splash with Homebrew:
+
+   ```bash
+   brew install incoai/tap/splash
+   ```
+
+2. Start Splash with one model:
+
+   ```bash
+   splash serve --model <model>
+   ```
+
+The app connects to Splash at `127.0.0.1`, port `8000`. To use another port, set `SPLASH_PORT` in the shell that runs `npm run dev` or `npm start`. The app reads the port when the server starts. Restart the server after you change it.
+
+Splash serves one model for each server. The model picker shows only that model. To use another model, stop Splash and start it with another `--model`.
+
+**Splash API key** is optional. Fill it in only when Splash runs with `--api-key`. Enter the same key in **Preferences → Providers**. Leave it empty when Splash runs without `--api-key`.
+
+Images and PDFs need a vision model. Text files work with any model. If the model reports thinking efforts, you can set the thinking effort in the chat.
 
 ## Amazon Bedrock
 
@@ -94,7 +120,7 @@ For OpenRouter, you can show only its free models. Anybody with an OpenRouter ke
 
 The app uses only the providers that you turn on. A provider that is off is not in the model picker, the "Connect a model to start" checklist, or the **Default provider** list. The app does not ask it for models, and the server refuses its routes.
 
-**First start.** When you open the app for the first time, it shows **Choose your providers**. Ollama and LM Studio are on. Turn on the providers that you use, then click **Continue**. Turn on at least one provider.
+**First start.** When you open the app for the first time, it shows **Choose your providers**. Ollama, LM Studio, and Splash are on. Turn on the providers that you use, then click **Continue**. Turn on at least one provider.
 
 **Change the choice.** Open **Preferences → Providers**. Each provider has a switch:
 
@@ -103,7 +129,7 @@ The app uses only the providers that you turn on. A provider that is off is not 
 
 The change applies at once. You do not have to reload the page. You cannot turn off the last provider that is on.
 
-**What the app keeps.** When you turn off a provider, the app keeps its API key and your default provider. When you turn the provider on again, they apply again. While your default provider is off, new chats use the first provider that is on (Ollama, LM Studio, Amazon Bedrock, Kiro, then the providers with an API key).
+**What the app keeps.** When you turn off a provider, the app keeps its API key and your default provider. When you turn the provider on again, they apply again. While your default provider is off, new chats use the first provider that is on (Ollama, LM Studio, Splash, Amazon Bedrock, Kiro, then the providers with an API key).
 
 **Where the choice is.** The dev server stores the choice in `~/.local-llm-ui/providers.json`, so it applies in every browser on this computer and stays when you clear the site data. The file has the provider names only, never an API key:
 
@@ -111,6 +137,6 @@ The change applies at once. You do not have to reload the page. You cannot turn 
 { "version": 1, "enabled": ["ollama", "anthropic"] }
 ```
 
-The names are `ollama`, `lmstudio`, `bedrock`, `kiro`, `anthropic`, `bedrock-mantle`, `cerebras`, `groq`, and `openrouter`. To show **Choose your providers** again, stop the dev server, delete the file, and clear the site data of the app. If you edit the file, stop the dev server first: the server reads the file once.
+The names are `ollama`, `lmstudio`, `bedrock`, `kiro`, `anthropic`, `bedrock-mantle`, `cerebras`, `groq`, `openrouter`, and `splash`. To show **Choose your providers** again, stop the dev server, delete the file, and clear the site data of the app. If you edit the file, stop the dev server first: the server reads the file once.
 
 **Upgrade.** If you used an older version of the app in this browser, the app turns on all providers and writes the file. It does not show **Choose your providers**. A provider that a later version adds starts off: turn it on in **Preferences → Providers**.

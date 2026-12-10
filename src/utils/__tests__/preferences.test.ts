@@ -80,3 +80,13 @@ describe('isProviderConfigured', () => {
     );
   });
 });
+
+describe('Splash API key', () => {
+  it('is optional: a provider with no required key stays configured', async () => {
+    const { isProviderConfigured, OPTIONAL_PROVIDER_API_KEY_FIELDS, PROVIDER_API_KEY_FIELDS } =
+      await import('../preferences');
+    expect(OPTIONAL_PROVIDER_API_KEY_FIELDS.splash).toBe('splashApiKey');
+    expect(PROVIDER_API_KEY_FIELDS.splash).toBeUndefined();
+    expect(isProviderConfigured({} as never, 'splash')).toBe(true);
+  });
+});

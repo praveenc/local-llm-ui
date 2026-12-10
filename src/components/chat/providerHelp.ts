@@ -43,6 +43,12 @@ export function getProviderHelp(provider: ProviderModels): ProviderHelp {
         hint: 'Start LM Studio and turn on its local server (localhost:1234) with JIT loading.',
         action: { kind: 'link', label: 'How to start', href: LMSTUDIO_SERVER_DOCS },
       };
+    case 'splash':
+      return {
+        status: 'Not running',
+        hint: 'Start Splash with `splash serve` (port 8000). For another port, set SPLASH_PORT before `npm run dev`.',
+        action: { kind: 'copy', label: 'Copy splash serve', value: 'splash serve' },
+      };
     case 'bedrock':
       return {
         status: 'No access',
