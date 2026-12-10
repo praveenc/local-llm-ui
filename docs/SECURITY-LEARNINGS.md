@@ -512,11 +512,22 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 
 ---
 
+### SEC-29: The Splash Upstream
+
+Splash is a local server. The server reaches it with its own `fetch` and the AI SDK, never with the plain proxy.
+
+- **Fixed host.** The host is `127.0.0.1`. Only `SPLASH_PORT` changes the port. `parseSplashPort` reads it once at server start and takes an integer from 1 to 65535, else 8000. The browser cannot set a host or a port, so the routes are not an SSRF path.
+- **No browser headers.** The server sends no `Origin` or `Host` of the browser. Splash refuses a request with a browser `Origin`.
+- **The key.** The key comes in `X-Api-Key` and goes out as `Authorization: Bearer`. Without a key, the server sends the placeholder `splash`. The server makes the provider for each request and never stores or logs the key.
+- **Fixed error texts.** Errors for 401, 503, and a refused connection are fixed strings. They have no key and no host path. The model list is parsed by `parseSplashModels` (SEC-22), and JSON that is not from Splash gets 502.
+- **No redirect.** The models fetch uses `redirect: 'manual'` and the chat fetch uses `redirect: 'error'`. A redirect could send the key to another host, so a 3xx from the port gets 502.
+- **Bounded model list.** Another program can use the port. The server reads at most 256 KB of `/v1/models`, else 502. `parseSplashModels` refuses a model id over 256 characters or with control characters, and keeps only the efforts that Splash documents.
+
 ## Client-Side Security
 
 ### API Keys in localStorage (Known Limitation)
 
-Five API keys + MCP auth headers are stored in plaintext `localStorage`. This is inherent to the local-first, no-backend-auth architecture.
+Six API keys (one of them optional, Splash) + MCP auth headers are stored in plaintext `localStorage`. This is inherent to the local-first, no-backend-auth architecture.
 
 The keys are in one place only: the preferences object (`local-llm-ui-preferences`). The model list services get the key as an argument of `getModels`. They keep no copy, and no other `localStorage` entry holds a key. `migrateLegacyApiKeys` (`src/utils/legacyApiKeys.ts`, called in `src/main.tsx` before the first render) moves the keys of the older entries (`GROQ_API_KEY`, `CEREBRAS_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`) into the preferences once. The preferences value wins when both differ, the log has the key name and never the value, and it removes an older entry only after a read-back of the preferences matches. A preferences blob that does not parse is never written, and blocked storage removes nothing.
 
@@ -701,6 +712,7 @@ Items identified but not yet implemented (long-term):
 | 2026-12-06 | Full project (second audit) | 5 (a request path `//` and a body upload that the browser stopped each made an unhandled rejection that stopped the dev server; a `Host` header with a bad port did the same on the Bedrock and Mantle routes; `mcp-status` sent the `JSON.parse` error text, which quotes the body with MCP env values, and had no small limit; SEC-03 let `0.0.0.0`, `127.0.0.2`, `[::ffff:127.0.0.1]`, and private IPv6 hosts through; a failed `kiro-cli` start sent its host path to the browser) | 5 of 5 |
 | 2026-12-06 | Standalone server (SEC-27) | 0 (new server: Host allowlist on every request, loopback only, no automatic port change, one server at a time, static paths stay in `dist/`) | — |
 | 2026-12-06 | SQLite storage routes and served files (SEC-28) | 0 (new routes: same-origin guard and Host check, a body limit and a parser for each op, no path from the browser, files as attachments with a sandbox CSP, 0700 folders and 0600 files) | — |
+| 2026-12-10 | Splash routes and upstream (SEC-29) | 0 (new routes: same-origin guard and provider gate, fixed host, port read once, key per request, fixed error texts) | — |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
@@ -734,6 +746,8 @@ server/
 ├── bedrock-proxy.ts        # Legacy Bedrock (uses security.ts)
 ├── lmstudio-aisdk-proxy.ts # LM Studio chat (uses security.ts)
 ├── lmstudio-proxy.ts       # LM Studio model list from its REST API (reads no body)
+├── splash.ts               # Splash: fixed host, port read once, model list route, error texts (SEC-29)
+├── splash-aisdk-proxy.ts   # Splash chat (uses security.ts, SEC-29)
 ├── mantle-proxy.ts         # Bedrock Mantle (uses security.ts)
 ├── openrouter-aisdk-proxy.ts # OpenRouter (uses security.ts)
 ├── chat-stream.ts          # The shared chat stream of the AI SDK proxies: MCP and web search tools, error parts

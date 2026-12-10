@@ -6,7 +6,7 @@ This guide tells you how to let the model search the web, ask you questions, and
 
 ## Web search
 
-The globe button in the chat input lets the model search the web. Web search and MCP tools work with all providers, also the local ones (Ollama and LM Studio), if the model supports tool calls. If Ollama reports that a model cannot use tools, the app sends no tools to it, and the globe and MCP buttons say **This model cannot use tools**.
+The globe button in the chat input lets the model search the web. Web search and MCP tools work with all providers, also the local ones (Ollama, LM Studio, and Splash), if the model supports tool calls. If Ollama reports that a model cannot use tools, the app sends no tools to it, and the globe and MCP buttons say **This model cannot use tools**.
 
 You need an API key for one or more of these providers:
 

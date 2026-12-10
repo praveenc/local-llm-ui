@@ -6,7 +6,7 @@
 [![Vite](https://img.shields.io/badge/Vite-8-646cff.svg)](https://vitejs.dev/)
 [![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 
-Local LLM UI is a chat app for large language models. It runs on your computer and connects to local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Anthropic, Groq, and more), and the Kiro agent from one window.
+Local LLM UI is a chat app for large language models. It runs on your computer and connects to local models (Ollama, LM Studio, Splash), cloud models (Amazon Bedrock, Anthropic, Groq, and more), and the Kiro agent from one window.
 
 ![An empty chat with the chat input in the middle and the conversation list grouped by date in the sidebar.](.github/images/home.png)
 
@@ -22,7 +22,7 @@ Local LLM UI is a chat app for large language models. It runs on your computer a
 
 ## Features
 
-- **One app for many providers:** Chat with local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Turn on only the providers that you use. Find each model in one searchable list. When no model is ready, a checklist of the providers tells you what is missing.
+- **One app for many providers:** Chat with local models (Ollama, LM Studio, Splash), cloud models (Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Turn on only the providers that you use. Find each model in one searchable list. When no model is ready, a checklist of the providers tells you what is missing.
 - **Kiro agent:** Chat with Kiro through the Kiro CLI on your computer. Pick the agent and the options for each chat, choose the folder for new Kiro chats, and continue the Kiro sessions that you started in the terminal.
 - **Streaming answers:** See replies as they stream, and see what the model did before it answered (thinking, web searches, tool calls). Set the thinking effort from Off to XHigh.
 - **Usage and cost:** See the tokens, time, and cost of each reply (or the Kiro credits), and how full the context window is.
@@ -125,7 +125,7 @@ The browser keeps chats for each address. If you used more than one address (for
 
 | What it covers | Guide |
 |---|---|
-| Set up Ollama, LM Studio, Amazon Bedrock, and the providers with an API key. | [Connect a provider](docs/providers.md) |
+| Set up Ollama, LM Studio, Splash, Amazon Bedrock, and the providers with an API key. | [Connect a provider](docs/providers.md) |
 | Sign in to Kiro, choose the agent, the options, and the folder, answer Kiro's questions, and open Kiro sessions. | [Kiro](docs/kiro.md) |
 | Use the chat input, model picker, thinking effort, inference settings, attachments, context window, usage and cost, and more than one chat at a time. | [Chat](docs/chat.md) |
 | Turn on web search, let the model ask you questions, set the max tool steps, and add or import MCP servers. | [Tools](docs/tools.md) |

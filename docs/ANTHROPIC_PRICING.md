@@ -34,7 +34,7 @@ The table also keeps Claude Sonnet 3.7, Haiku 3.5, Opus 3, and Haiku 3 at their 
 - **Amazon Bedrock.** A global inference profile (`global.anthropic.…`) uses the prices above. A regional profile (for example `us.anthropic.…`) or a model ID without a profile costs 10% more for Claude 4.5 and later. The app treats the Bedrock price as equal to the Claude API price. For the official Bedrock prices, see [aws.amazon.com/bedrock/pricing](https://aws.amazon.com/bedrock/pricing/).
 - **OpenRouter.** Claude models on OpenRouter use the prices above. OpenRouter can add its own fees.
 - **Other cloud models** use the price from the tokenlens catalog, when it has one. Cache tokens are then billed at the input price.
-- **Local models** (Ollama and LM Studio) cost nothing. The app shows "Free".
+- **Local models** (Ollama, LM Studio, and Splash) cost nothing. The app shows "Free".
 - **No price.** A model that has no price shows "No price data", not $0.00.
 
 ## What the app does not include

@@ -181,6 +181,7 @@ Each provider reads these files:
 | Anthropic | Yes | Yes | No | Yes |
 | OpenRouter | Models that read images | Yes | No | Yes |
 | Ollama, LM Studio | Models that read images | No | No | Yes |
+| Splash | Models that read images | Models that read images | No | Yes |
 | Groq, Cerebras | No | No | No | Yes |
 | Bedrock Mantle, Kiro | No | No | No | No |
 
@@ -234,7 +235,7 @@ The context popover shows the totals of the whole chat. A chat can have replies 
 The totals come from the replies that the app saves, so they are the same after a reload.
 
 - With tools on, one reply can have several model calls. The tokens and the cost include all of them.
-- Local models (Ollama and LM Studio) are free. When all the replies that count tokens come from local models, the popover shows **Free**.
+- Local models (Ollama, LM Studio, and Splash) are free. When all the replies that count tokens come from local models, the popover shows **Free**.
 - Kiro counts credits, not tokens. Under a Kiro reply the app shows the credits and the time, for example `0.05 credits · 2.9 s`. The context popover shows the credits of the chat and the credits of your Kiro account.
 - If the app has no price for a model, it shows no cost under the reply. If no reply in the chat has a price, the popover shows **No price data**. If some replies have no price, the popover shows the sum of the other replies and, for example, **2 replies have no price data**. If the other replies are all from local models, the popover shows **No price data**, not $0.00.
 - Claude prices come from the Anthropic pricing page. For the prices and how the app applies them, see [docs/ANTHROPIC_PRICING.md](ANTHROPIC_PRICING.md). The cost is an estimate. Your provider's bill is the real cost.

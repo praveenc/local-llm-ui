@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Added
+
+- **Splash** is the tenth provider. Splash is a local inference engine for Apple silicon Macs (M3 or later). Start it with `splash serve --model <model>`. The app connects to port `8000`. Set `SPLASH_PORT` to use another port. If Splash runs with `--api-key`, enter the **Splash API key** in **Preferences → Providers**. Splash is a local provider, so the cost of its replies shows **Free**, as for Ollama and LM Studio. On the first start, **Choose your providers** turns it on with Ollama and LM Studio. If you already have `~/.local-llm-ui/providers.json`, Splash is turned off. Turn it on in **Preferences → Providers**. ([#293])
+
 ## [2.0.0] - 2026-12-06
 
 PR numbers link to GitHub.
@@ -713,6 +719,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#293]: https://github.com/praveenc/local-llm-ui/pull/293
 [#290]: https://github.com/praveenc/local-llm-ui/pull/290
 [#288]: https://github.com/praveenc/local-llm-ui/pull/288
 [#287]: https://github.com/praveenc/local-llm-ui/pull/287
