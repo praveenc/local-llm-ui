@@ -10,12 +10,14 @@
 import { test as base, expect } from '@playwright/test';
 
 export const FAKE_MODEL = 'e2e-model:1b';
+export const SPLASH_MODEL = 'splash-e2e-model';
 
 type ChatEvent = Record<string, unknown>;
 
 interface Fixtures {
   pageGuard: void;
   fakeChat: (events: ChatEvent[]) => Promise<void>;
+  fakeSplashChat: (events: ChatEvent[]) => Promise<void>;
 }
 
 export const test = base.extend<Fixtures>({
@@ -29,6 +31,13 @@ export const test = base.extend<Fixtures>({
       await page.route('**/api/ollama/api/tags', (route) =>
         route.fulfill({ json: { models: [{ name: FAKE_MODEL, capabilities: ['completion'] }] } })
       );
+      await page.route('**/api/splash/models', (route) =>
+        route.fulfill({
+          json: {
+            models: [{ id: SPLASH_MODEL, vision: false, reasoningEfforts: ['low', 'high'] }],
+          },
+        })
+      );
       await use();
       expect(errors, 'The page threw or logged an error').toEqual([]);
     },
@@ -39,6 +48,15 @@ export const test = base.extend<Fixtures>({
     await use(async (events) => {
       const body = [...events.map((e) => `data: ${JSON.stringify(e)}\n\n`), 'data: [DONE]\n\n'];
       await page.route('**/api/ollama-aisdk/chat', (route) =>
+        route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: body.join('') })
+      );
+    });
+  },
+
+  fakeSplashChat: async ({ page }, use) => {
+    await use(async (events) => {
+      const body = [...events.map((e) => `data: ${JSON.stringify(e)}\n\n`), 'data: [DONE]\n\n'];
+      await page.route('**/api/splash-aisdk/chat', (route) =>
         route.fulfill({ headers: { 'Content-Type': 'text/event-stream' }, body: body.join('') })
       );
     });
