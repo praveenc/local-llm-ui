@@ -14,6 +14,7 @@ import {
   lmstudioService,
   mantleService,
   ollamaService,
+  splashService,
 } from '../services';
 import { anthropicService, cerebrasService, groqService } from '../services/aisdk';
 import type { MantleModelOptions } from '../services/mantle';
@@ -24,6 +25,7 @@ import type { FileAccepts } from '../utils/attachments';
 import { isOpenRouterFreeModel } from '../utils/openrouterModels';
 import {
   DEFAULT_MANTLE_REGION,
+  OPTIONAL_PROVIDER_API_KEY_FIELDS,
   PROVIDER_API_KEY_FIELDS,
   isProviderConfigured,
 } from '../utils/preferences';
@@ -43,6 +45,8 @@ export interface UnifiedModel {
   supportsTools?: boolean;
   /** Kiro: description, credit rate, and effort levels */
   kiro?: KiroModelMeta;
+  /** The context size that the provider reports (Splash) */
+  contextWindow?: number;
   /** The file types that the model reads (D-A c) */
   accepts?: FileAccepts;
 }
@@ -80,6 +84,7 @@ function hasConfiguredValue(value?: string): boolean {
 /** Providers whose services return a message that the user can act on */
 const PROVIDERS_WITH_OWN_ERRORS: ReadonlySet<Provider> = new Set([
   'lmstudio',
+  'splash',
   'bedrock',
   'bedrock-mantle',
   'groq',
@@ -111,6 +116,8 @@ function shouldLogProviderError(provider: Provider, err: unknown): boolean {
 
   if (provider === 'kiro') return !message.includes('sign in to kiro');
 
+  if (provider === 'splash') return !message.includes('cannot connect to splash');
+
   return true;
 }
 
@@ -123,6 +130,7 @@ const PICKER_ORDER: readonly Provider[] = [
   'anthropic',
   'openrouter',
   'lmstudio',
+  'splash',
   'ollama',
   // Kiro answers with no models when Kiro CLI is missing, so its group stays hidden
   'kiro',
@@ -139,7 +147,7 @@ function getProvidersToFetch(
 }
 
 type KeyedProvider = 'bedrock-mantle' | 'groq' | 'cerebras' | 'anthropic' | 'openrouter';
-type LocalProvider = Exclude<Provider, KeyedProvider | 'kiro'>;
+type LocalProvider = Exclude<Provider, KeyedProvider | 'kiro' | 'splash'>;
 
 // Functions, not module-level objects: importing the hooks barrel must not read the services,
 // so tests that mock '../services' with only some exports still load
@@ -166,7 +174,7 @@ const keyedServices = () =>
 
 /** The key of the provider from the preferences; undefined for a provider with no key */
 const apiKeyOf = (provider: Provider, preferences: UserPreferences): string | undefined => {
-  const field = PROVIDER_API_KEY_FIELDS[provider];
+  const field = PROVIDER_API_KEY_FIELDS[provider] ?? OPTIONAL_PROVIDER_API_KEY_FIELDS[provider];
   return field && preferences[field];
 };
 
@@ -186,6 +194,7 @@ function modelListOptions(
 
 function getRawModels(provider: Provider, preferences: UserPreferences, refresh: boolean) {
   if (provider === 'kiro') return kiroService.getModels(refresh);
+  if (provider === 'splash') return splashService.getModels(apiKeyOf(provider, preferences));
   if (isKeyedProvider(provider)) {
     return keyedServices()[provider].getModels(modelListOptions(provider, preferences));
   }
@@ -225,6 +234,7 @@ async function fetchProviderModels(
       }),
       ...(model.supportsTools !== undefined && { supportsTools: model.supportsTools }),
       ...(model.kiro && { kiro: model.kiro }),
+      ...(model.contextWindow && { contextWindow: model.contextWindow }),
       accepts: fileAccepts(provider, { vision: model.vision }),
     }));
     return { provider, providerName: PROVIDER_NAMES[provider], models, status: 'success' };
@@ -282,7 +292,8 @@ export function useAllModels(
   // provider whose key changed is touched:
   // - replaced key: reset the query. This stops a fetch with the old key and loads again.
   // - added key: refetch, and keep a fetch that runs. A fresh list from an earlier key does not stay.
-  // - removed key: nothing to do. The provider has no query until it gets a key again.
+  // - removed key: nothing to do, as the provider has no query until it gets a key again.
+  //   Exception: an optional key (Splash). Its query stays, so it is reset.
   const apiKeys = ALL_PROVIDERS.map((provider) => apiKeyOf(provider, preferences) ?? '').join(
     '\u0000'
   );
@@ -295,7 +306,10 @@ export function useAllModels(
     const before = previous.split('\u0000');
     const after = apiKeys.split('\u0000');
     ALL_PROVIDERS.forEach((provider, index) => {
-      if (before[index] === after[index] || !hasConfiguredValue(after[index])) return;
+      // An optional key (Splash) also acts when removed: the provider keeps its query
+      const optional = OPTIONAL_PROVIDER_API_KEY_FIELDS[provider] !== undefined;
+      if (before[index] === after[index]) return;
+      if (!optional && !hasConfiguredValue(after[index])) return;
       const queryKey = [...ALL_MODELS_QUERY_KEY, provider];
       if (hasConfiguredValue(before[index])) {
         void queryClient.resetQueries({ queryKey, type: 'active' });

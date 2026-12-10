@@ -447,7 +447,11 @@ const ChatContainer = ({
   // Get context limits for current model. Kiro reports a percentage instead.
   const contextLimits =
     selectedModel && !isKiro
-      ? getModelContextLimits(selectedModel.id, selectedModel.provider)
+      ? {
+          ...getModelContextLimits(selectedModel.id, selectedModel.provider),
+          // The size that the provider reports (Splash) beats the table
+          ...(selectedModel.contextWindow && { contextWindow: selectedModel.contextWindow }),
+        }
       : null;
   // The totals show for any chat with replies, also with another model or no model selected
   const showContext = chatUsage.totals.replies > 0;

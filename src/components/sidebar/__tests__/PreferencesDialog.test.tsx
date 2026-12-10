@@ -1313,6 +1313,13 @@ describe('PreferencesDialog provider switches (SEC-25)', () => {
     expect(screen.getByRole('radio', { name: /LM Studio/ })).toBeInTheDocument();
   });
 
+  it('shows an optional Splash API key field when Splash is on', () => {
+    providerChoice.enabled = ['ollama', 'splash'];
+    renderDialog({});
+    expect(screen.getByLabelText('Splash API key (optional)')).toBeInTheDocument();
+    expect(screen.getByRole('radio', { name: /Splash/ })).toBeEnabled();
+  });
+
   it('does not let you turn off the last provider', () => {
     providerChoice.enabled = ['ollama'];
     renderDialog({});

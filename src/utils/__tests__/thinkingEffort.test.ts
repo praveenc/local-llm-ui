@@ -64,6 +64,17 @@ describe('supportsThinkingEffort', () => {
     expect(supportsThinkingEffort('groq', 'llama-3.3-70b-versatile')).toBe(false);
   });
 
+  it('uses the capability that Splash reports for each model', () => {
+    expect(supportsThinkingEffort('splash', 'm', true)).toBe(true);
+    expect(supportsThinkingEffort('splash', 'm')).toBe(false);
+  });
+
+  it('sends a Splash effort, with max as xhigh and off as none', () => {
+    expect(buildReasoningParams('splash', 'm', 'max')).toEqual({ reasoning: 'xhigh' });
+    expect(buildReasoningParams('splash', 'm', 'off')).toEqual({ reasoning: 'none' });
+    expect(buildReasoningParams('splash', 'm', 'default')).toEqual({});
+  });
+
   it('uses the capability that Ollama reports for each model', () => {
     expect(supportsThinkingEffort('ollama', 'qwen3:8b', true)).toBe(true);
     expect(supportsThinkingEffort('ollama', 'qwen3:8b', false)).toBe(false);

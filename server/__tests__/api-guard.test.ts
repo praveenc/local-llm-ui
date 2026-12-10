@@ -458,6 +458,7 @@ describe('the guard on real Vite servers', () => {
         '/api/bedrock-aisdk/mcp-status',
         '/api/lmstudio-aisdk/chat',
         '/api/ollama-aisdk/chat',
+        '/api/splash-aisdk/chat',
         '/api/openrouter/chat',
         '/api/ask-user/answer',
         '/api/providers',

@@ -20,7 +20,13 @@ const groqGetModels = vi.hoisted(() =>
     Promise.resolve([{ modelId: 'llama-3.3', modelName: 'llama-3.3' }])
   )
 );
+const splashGetModels = vi.hoisted(() =>
+  vi.fn<(apiKey?: string) => Promise<unknown[]>>(() =>
+    Promise.resolve([{ modelId: 'sp', modelName: 'sp' }])
+  )
+);
 vi.mock('../../services', () => ({
+  splashService: { getModels: splashGetModels },
   kiroService: { getModels: never, getStatus: never },
   bedrockService: { getModels: never },
   lmstudioService: { getModels: never },
@@ -54,6 +60,30 @@ function setup(initial: Partial<ReturnType<typeof loadPreferences>> = {}, client
     rendered.rerender({ prefs: { ...loadPreferences(), ...keys } });
   return { ...rendered, client, status, change };
 }
+
+describe('the optional Splash key', () => {
+  it('loads the Splash list with no key, and again when a key is added or removed', async () => {
+    localStorage.clear();
+    splashGetModels.mockClear();
+    const client = appClient();
+    const { result, rerender } = renderHook(({ prefs }) => useAllModels(prefs), {
+      initialProps: { prefs: loadPreferences() },
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    });
+    const status = () => result.current.providers.find((p) => p.provider === 'splash')?.status;
+    await waitFor(() => expect(status()).toBe('success'));
+    expect(splashGetModels).toHaveBeenLastCalledWith(undefined);
+
+    rerender({ prefs: { ...loadPreferences(), splashApiKey: 'k1' } });
+    await waitFor(() => expect(splashGetModels).toHaveBeenLastCalledWith('k1'));
+
+    rerender({ prefs: loadPreferences() });
+    await waitFor(() => expect(splashGetModels).toHaveBeenCalledTimes(3));
+    expect(splashGetModels).toHaveBeenLastCalledWith(undefined);
+  });
+});
 
 describe('a new API key refetches the providers that do not use it', () => {
   it('keeps the loaded Ollama list, with no new request, when a Groq key is added', async () => {

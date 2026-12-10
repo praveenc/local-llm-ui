@@ -175,6 +175,7 @@ describe('pricing', () => {
   it('is free for local models and unknown for models without a price', () => {
     expect(priceFor('ollama', 'llama3.2:latest').kind).toBe('free');
     expect(replyCost(priceFor('ollama', 'llama3.2:latest'), million)).toBe(0);
+    expect(priceFor('splash', 'thinkingmachines/Inkling-2-Mini').kind).toBe('free');
     expect(priceFor('bedrock-mantle', 'nvidia.nemotron-nano-9b-v2').kind).toBe('unknown');
     expect(replyCost(priceFor('openrouter', 'some/new-model'), million)).toBeUndefined();
   });

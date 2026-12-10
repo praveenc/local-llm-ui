@@ -61,6 +61,7 @@ export const THINKING_EFFORT_PROVIDERS: readonly Provider[] = [
   'openrouter',
   'groq',
   'ollama',
+  'splash',
   'kiro',
 ];
 
@@ -141,6 +142,7 @@ export function supportsThinkingEffort(
     case 'bedrock-mantle':
       return mantleThinkingStyle(modelId) !== undefined;
     case 'ollama':
+    case 'splash':
     case 'kiro':
       return reported === true;
     case 'openrouter':
@@ -164,7 +166,8 @@ export function buildReasoningParams(
   effort: unknown
 ): { reasoning?: ReasoningLevel } {
   if (!isThinkingEffort(effort) || effort === 'default') return {};
-  if (!supportsThinkingEffort(provider, modelId)) return {};
+  // Splash lists its efforts per model, which the server cannot see: the chat sends one only for a model that has them
+  if (provider !== 'splash' && !supportsThinkingEffort(provider, modelId)) return {};
   const level = withoutMax(effort);
   return { reasoning: level === 'off' ? 'none' : level };
 }

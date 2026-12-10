@@ -12,6 +12,7 @@ export const PROVIDER_LOGO_MAP: Record<string, string> = {
   cerebras: 'cerebras',
   lmstudio: 'lmstudio',
   ollama: 'llama',
+  splash: '/splash_icon.svg',
   anthropic: 'anthropic',
   kiro: '/kiro-color.svg',
 };

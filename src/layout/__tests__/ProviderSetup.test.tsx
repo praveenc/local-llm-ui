@@ -33,19 +33,24 @@ describe('ProviderSetup (first run)', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
 
-  it('lists the 9 providers with Ollama and LM Studio on', () => {
+  it('lists the 10 providers with the local ones on', () => {
     renderSetup();
-    expect(screen.getAllByRole('switch')).toHaveLength(9);
+    expect(screen.getAllByRole('switch')).toHaveLength(10);
     const on = screen
       .getAllByRole('switch')
       .filter((s) => s.getAttribute('aria-checked') === 'true')
       .map((s) => s.id);
-    expect(on).toEqual(['setup-provider-ollama', 'setup-provider-lmstudio']);
+    expect(on).toEqual([
+      'setup-provider-ollama',
+      'setup-provider-lmstudio',
+      'setup-provider-splash',
+    ]);
   });
 
   it('saves the choice and puts it in the cache', async () => {
     const client = renderSetup();
     fireEvent.click(screen.getByRole('switch', { name: /LM Studio/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Splash/ }));
     fireEvent.click(screen.getByRole('switch', { name: /Anthropic/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await waitFor(() =>
@@ -61,6 +66,7 @@ describe('ProviderSetup (first run)', () => {
     renderSetup();
     fireEvent.click(screen.getByRole('switch', { name: /Ollama/ }));
     fireEvent.click(screen.getByRole('switch', { name: /LM Studio/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Splash/ }));
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
     expect(screen.getByRole('status')).toHaveTextContent('Turn on at least one provider.');
   });

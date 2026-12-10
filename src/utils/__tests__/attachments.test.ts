@@ -67,6 +67,8 @@ describe('fileAccepts', () => {
     ['anthropic', {}, { images: true, pdf: true, office: false, text: true }],
     ['openrouter', {}, { images: false, pdf: true, office: false, text: true }],
     ['openrouter', { vision: true }, { images: true, pdf: true, office: false, text: true }],
+    ['splash', { vision: true }, { images: true, pdf: true, office: false, text: true }],
+    ['splash', {}, { images: false, pdf: false, office: false, text: true }],
     ['ollama', {}, { images: false, pdf: false, office: false, text: true }],
     ['ollama', { vision: true }, { images: true, pdf: false, office: false, text: true }],
     ['lmstudio', { vision: true }, { images: true, pdf: false, office: false, text: true }],
