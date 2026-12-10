@@ -5,13 +5,14 @@ Instructions for coding agents (Claude Code, Kiro, Codex, Cursor, Copilot, and o
 - Claude Code reads it through `CLAUDE.md`, which has one line: `@AGENTS.md`.
 - Kiro and the other tools read this file directly.
 - Rules for one tool or one scope go in that tool's own place, not here. For example, `.kiro/steering/ui-ux-guidelines.md` has the UI rules.
+- Claude Code also loads the path-scoped rules in `.claude/rules/` and the permissions in `.claude/settings.json`.
 - Personal rules (your git setup, your AWS profile) go in `CLAUDE.local.md` (Git ignores it) or in your user-level agent config. Do not put them here.
 
 Keep this file short. It loads into every agent session. Put long explanations in `docs/` and link to them.
 
 ## Project
 
-Local LLM UI is a React chat app for 9 model providers: Ollama, LM Studio, Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras, and Kiro (Kiro CLI 3 over the Agent Client Protocol). Stack: TypeScript (strict), React 19, Vite 8, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, Dexie (IndexedDB), the AI SDK, and Vitest.
+Local LLM UI is a React chat app for 9 model providers: Ollama, LM Studio, Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras, and Kiro (Kiro CLI 3 over the Agent Client Protocol). Stack: TypeScript (strict), React 19, Vite 8, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, SQLite (`better-sqlite3`) through the local server (`server/storage/`), the AI SDK, and Vitest.
 
 How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that you change before you change it.
 
@@ -36,13 +37,13 @@ make fix                        # Prettier + ESLint fixes
 make build                      # type check + production build
 make check VERBOSE=1            # full output, to debug a failure
 make build TAIL_LINES=5         # less output
-npm test -- path/to/file.test.ts  # one test file
+npx vitest run path/to/file.test.ts  # one test file (npm test watches)
 npm run dev                     # the app, for a manual check
 ```
 
 ## Before you say that a change is done
 
-1. Run `make verify`. It must pass. If a step fails, give its name and its output. Do not hide a failure, and do not skip a test to make the run pass. See [docs/verification.md](docs/verification.md).
+1. Run `make verify`. It must pass. If a step fails, give its name and its output. Do not hide a failure, and do not skip a test to make the run pass. If a step fails, fix it and rerun only that step (`make check`, `make e2e`, or `npx vitest run <file>`). Run `make verify` one more time at the end. See [docs/verification.md](docs/verification.md).
 2. Add or update tests for the behavior that you changed. A feature that a user can see also gets a browser scenario in `e2e/`.
 3. Read the diff report. Remove the new unused code that it lists. Give the reason for each WARN in the pull request. A refactor must not grow the product code.
 4. Put the report table in the pull request **Tests** section.
@@ -71,7 +72,7 @@ npm run dev                     # the app, for a manual check
 
 ### Security
 
-The app runs on the user's computer with the user's rights. Read [docs/SECURITY-LEARNINGS.md](docs/SECURITY-LEARNINGS.md) before you change a route, the MCP code, or a file on disk.
+The app runs on the user's computer with the user's rights. Before you change a route, the MCP code, or a file on disk, read the part of [docs/SECURITY-LEARNINGS.md](docs/SECURITY-LEARNINGS.md) for your area. Find the headings with `grep -n '^## ' docs/SECURITY-LEARNINGS.md`. Then read only the section for MCP, the server proxy, or the client.
 
 - Keep API keys only in the preferences (`local-llm-ui-preferences` in `localStorage`). Do not add another place that stores a key: not a file, not a service, not a log.
 - Every `/api` route goes behind the same-origin guard (SEC-13). The `local-api` plugin is the only `enforce: 'pre'` plugin. `createApiGuard` runs first inside `createLocalApi`. Keep `server.cors` off.
@@ -100,7 +101,11 @@ Change all of these, or the new provider is only partly there:
 - `src/hooks/useChat.ts` (the chat route) and `src/utils/attachments.ts` (`PROVIDER_TABLE`, the files that it reads).
 - `src/utils/preferences.ts` (`PROVIDER_API_KEY_FIELDS`), if it needs a key. `src/utils/thinkingEffort.ts` (`THINKING_EFFORT_PROVIDERS`), if it takes a thinking effort.
 - `server/providers-proxy.ts` (`ROUTE_PROVIDERS`), so that the provider gate covers its routes. Its routes in `server/app.ts`.
+- `src/components/chat/provider-logos.ts` (`PROVIDER_LOGO_MAP`) and `src/components/chat/providerHelp.ts` (the hint when the provider is not available). `src/components/ai-elements/model-selector.tsx` (the `provider` union of `ModelSelectorLogoProps`), if the logo name is new.
+- `src/utils/modelContext.ts` (the context-window fallback), if the provider does not report a context size.
 - `docs/providers.md`, `docs/ARCHITECTURE.md`, and the README.
+
+`git grep -il <closest existing provider>` gives the full list. Use LM Studio for a local provider and Groq for a keyed provider.
 
 A user who already has `~/.local-llm-ui/providers.json` gets the new provider turned off. Say this in the changelog.
 
