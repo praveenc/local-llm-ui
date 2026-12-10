@@ -21,7 +21,7 @@ For the project structure and the technologies, see the [README](../README.md#pr
 | `make verify` | Run all checks, the build, the browser scenarios, and the diff report. See [Verification](verification.md) |
 | `make fix` | Format the code and fix lint problems |
 
-Husky runs ESLint and Prettier on the staged files before each commit. The **Check** workflow (`.github/workflows/check.yml`) runs ESLint, the Prettier check, all tests, and the build on each pull request and on `main`. Its **verify** job runs the browser scenarios and the diff report. A pull request with a failed check must not merge. For the contribution rules, see [CONTRIBUTING.md](../CONTRIBUTING.md).
+Husky runs ESLint and Prettier on the staged files before each commit. The **Check** workflow (`.github/workflows/check.yml`) runs on each pull request and on `main`. Its jobs run in parallel: **lint** (ESLint and the Prettier check, with a cache of the files that passed), **test** (all tests, in 2 shards), **build**, and **verify** (the browser scenarios and the diff report). To change the number of shards, change the `shard` list and the `--shard` value together. A pull request with a failed check must not merge. For the contribution rules, see [CONTRIBUTING.md](../CONTRIBUTING.md).
 
 ## How it works
 

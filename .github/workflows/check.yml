@@ -1,5 +1,8 @@
 # Runs the same checks as `make verify` on each pull request and on main (docs/verification.md).
-# - check: lint, formatting, unit tests, and the build.
+# The jobs run in parallel, so the run takes as long as the slowest job, not the sum of all steps.
+# - lint: ESLint and the Prettier check. Both keep a cache of the files that passed.
+# - test: the unit tests, in 2 shards.
+# - build: the type check and the production build.
 # - verify: the browser scenarios, and the diff report against the base branch. New unused
 #   code fails the report; its warnings go to the job summary for the reviewer.
 name: Check
@@ -17,7 +20,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  lint:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,9 +30,45 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm run test:run
+      # After npm ci, because npm ci deletes node_modules. A new config or lockfile starts a new
+      # cache. The run's own key saves a new entry, so the next run starts from the latest one.
+      - uses: actions/cache@v4
+        with:
+          path: node_modules/.cache
+          key: lint-${{ hashFiles('package-lock.json', 'eslint.config.js', '.prettierrc*') }}-${{ github.sha }}
+          restore-keys: lint-${{ hashFiles('package-lock.json', 'eslint.config.js', '.prettierrc*') }}-
+      # Content strategy: a checkout gives each file a new time, so the default (time) finds no hits
+      - run: npm run lint -- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/
+      - run: npm run format:check -- --cache --cache-strategy content
+
+  test:
+    name: test (${{ matrix.shard }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      # A failure in one shard does not stop the other, so the run shows all the failed tests
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run test:run -- --shard=${{ matrix.shard }}/2
+
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - run: npm run build
 
   verify:
