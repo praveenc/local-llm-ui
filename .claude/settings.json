@@ -1,0 +1,24 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./package-lock.json)",
+      "Read(./.github/images/**)",
+      "Read(./dist/**)",
+      "Read(./dist-server/**)",
+      "Read(./test-results/**)",
+      "Read(./playwright-report/**)",
+      "Bash(git commit --no-verify)",
+      "Bash(git commit --no-verify *)",
+      "Bash(git commit * --no-verify)",
+      "Bash(git commit * --no-verify *)"
+    ],
+    "ask": [
+      "Bash(git commit)",
+      "Bash(git commit *)",
+      "Bash(gh pr create)",
+      "Bash(gh pr create *)",
+      "Bash(git push)",
+      "Bash(git push *)"
+    ]
+  }
+}

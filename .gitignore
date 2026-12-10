@@ -226,8 +226,10 @@ samconfig.toml
 # bv (beads viewer) local config and caches
 .bv/
 
-# Local files of coding agents. The project keeps AGENTS.md, CLAUDE.md, and .kiro/steering/ in Git
-.claude/
+# Local files of coding agents. The project keeps AGENTS.md, CLAUDE.md, .kiro/steering/, .claude/settings.json, and .claude/rules/ in Git
+.claude/*
+!.claude/settings.json
+!.claude/rules/
 .pi/
 .agents/
 # Personal agent instructions (see AGENTS.md)
