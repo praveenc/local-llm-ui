@@ -8,6 +8,8 @@
 
 Local LLM UI is a chat app for large language models. It runs on your computer and connects to local models (Ollama, LM Studio, Splash), cloud models (Amazon Bedrock, Anthropic, Groq, and more), and the Kiro agent from one window.
 
+Website: [praveenc.github.io/local-llm-ui](https://praveenc.github.io/local-llm-ui/)
+
 ![An empty chat with the chat input in the middle and the conversation list grouped by date in the sidebar.](.github/images/home.png)
 
 ## Contents
