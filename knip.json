@@ -1,5 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["server/__tests__/fixtures/*.{ts,mjs}", "scripts/*.mjs", "server/main.ts"],
+  "entry": [
+    "server/__tests__/fixtures/*.{ts,mjs}",
+    "scripts/*.mjs",
+    "server/main.ts",
+    "site/main.js"
+  ],
   "ignore": ["src/components/ui/**"]
 }

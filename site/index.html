@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Local LLM UI</title>
+<meta name="description" content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there.">
+<link rel="canonical" href="https://praveenc.github.io/local-llm-ui/">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#faf4ed">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#191724">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Local LLM UI">
+<meta property="og:title" content="Local LLM UI: your computer is the boundary">
+<meta property="og:description" content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there.">
+<meta property="og:url" content="https://praveenc.github.io/local-llm-ui/">
+<meta property="og:image" content="https://praveenc.github.io/local-llm-ui/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Local LLM UI. Your computer is the boundary.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Local LLM UI: your computer is the boundary">
+<meta name="twitter:description" content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there.">
+<meta name="twitter:image" content="https://praveenc.github.io/local-llm-ui/og.png">
+<meta name="twitter:image:alt" content="Local LLM UI. Your computer is the boundary.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Cg fill='none' stroke='%23fafafa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12l5 4-5 4'/%3E%3Cpath d='M17 21h6'/%3E%3C/g%3E%3C/svg%3E">
+<style>
+/* VOICE   reassuring and exact: where your data goes, and where it does not
+   IDEA    a site map of one computer, drawn like a floor plan with a dashed boundary
+   PICTURE the boundary diagram: pick a model and the path of the message lights up
+   COLOUR  Rosé Pine: dawn #faf4ed, ink #464261, pine #286983, rose #d7827e, gold #ea9d34; night #191724 with rose #ebbcba and foam #9ccfd8
+   TYPE    Inter 600 titles, Inter 400 text with bold run-ins, JetBrains Mono for paths; LAYOUT title over a wide diagram, two-column features */
+@font-face{font-family:"Inter Variable";src:url(fonts/inter-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"JetBrains Mono Variable";src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#faf4ed,#191724);--ink:light-dark(#464261,#e0def4);--card:light-dark(#fffaf3,#1f1d2e);--muted:light-dark(#635f7f,#9a96b4);--line:light-dark(#dfdad9,#2e2b42);--input:light-dark(#cecacd,#403d52);--tint:light-dark(#286983,#ebbcba);--on-tint:light-dark(#faf4ed,#191724);--soft:light-dark(#f2e9e1,#26233a);--rose:light-dark(#a85a71,#eb6f92);--foam:light-dark(#286983,#9ccfd8);--sans:"Inter Variable",Inter,ui-sans-serif,system-ui,sans-serif;--mono:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
+a{color:var(--tint)}a:focus-visible,button:focus-visible{outline:3px solid var(--tint);outline-offset:3px;border-radius:6px}
+code,pre{font-family:var(--mono);font-variant-ligatures:none}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+<script src="main.js" defer></script>
+</head>
+<body>
+
+<style>
+.top{display:flex;align-items:center;justify-content:space-between;height:68px}
+.brand{display:flex;gap:10px;align-items:center;min-height:44px;font-weight:600;color:var(--ink);text-decoration:none;white-space:nowrap}
+.mark{width:28px;height:28px;border-radius:7px;background:var(--ink);display:grid;place-items:center}.mark svg{width:16px;stroke:var(--bg)}
+.nav{display:flex;gap:2px}.nav a{color:var(--muted);text-decoration:none;font-size:14px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px}.nav a:hover{color:var(--ink);background:var(--soft)}
+@media(max-width:480px){.nav a:first-child{display:none}}
+</style>
+<header class="wrap top">
+  <a class="brand" href="#"><span class="mark"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5"/></svg></span>Local LLM UI</a>
+  <nav class="nav"><a href="#ask">Questions</a><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/praveenc/local-llm-ui">GitHub</a></nav>
+</header>
+
+<style>
+.hero{padding-block:clamp(32px,6vw,80px) 0}
+.hero h1{font-size:clamp(40px,6.4vw,84px);line-height:1;font-weight:600;letter-spacing:-.01em;margin:0;max-width:14ch;text-wrap:balance}
+.intro{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:end;gap:20px 48px;margin-top:24px}
+.intro p{margin:0;font-size:19px;color:var(--muted);max-width:50ch;text-wrap:pretty}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{display:inline-flex;align-items:center;height:48px;padding:0 22px;border-radius:12px;font:600 15px var(--sans);text-decoration:none;background:var(--tint);color:var(--on-tint)}
+.btn.ghost{background:var(--soft);color:var(--ink)}
+</style>
+<section class="wrap hero">
+  <h1>Your computer is the boundary.</h1>
+  <div class="intro">
+    <p>Local LLM UI is an open-source chat app for local and cloud models. The app, its server, and your chats stay on your machine. A message leaves it only when you pick a cloud model or Kiro, or turn on web search or a remote tool.</p>
+    <div class="btns"><a class="btn" href="#install">Install</a><a class="btn ghost" href="https://github.com/praveenc/local-llm-ui">View on GitHub</a></div>
+  </div>
+</section>
+
+<style>
+.map{margin-top:clamp(36px,5vw,60px);display:grid;grid-template-columns:minmax(0,2.2fr) minmax(0,1fr);gap:0;align-items:stretch}
+.box{border:2px dashed color-mix(in srgb,var(--ink) 45%,var(--bg));border-radius:22px;padding:clamp(18px,2.6vw,32px);position:relative;background:var(--card)}
+.box>.tag,.out>.tag{font-size:14px;font-weight:600;margin:0 0 18px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.box>.tag span,.out>.tag span{font-weight:400;color:var(--muted)}
+.inner{display:grid;grid-template-columns:minmax(0,1fr) 36px minmax(0,1fr) 40px minmax(0,1.25fr);grid-template-rows:auto auto;gap:16px 0;align-items:center}
+.inner>#n-browser{grid-row:1/3;grid-column:1}.inner>#w1{grid-row:1/3;grid-column:2}.inner>#n-server{grid-row:1/3;grid-column:3}.inner>#br{grid-row:1/3;grid-column:4;align-self:stretch}
+.n{border:1.5px solid var(--line);border-radius:14px;padding:16px 18px;background:var(--bg);transition:border-color .3s,box-shadow .3s}
+.n b{display:block;font-size:18px;font-weight:600;margin-bottom:4px}.n small{display:block;color:var(--muted);font-size:14px;line-height:1.5}
+.n code{font-size:12.5px;overflow-wrap:anywhere}
+.n.lit,.br.lit i{border-color:var(--tint)}.n.lit{box-shadow:0 0 0 4px color-mix(in srgb,var(--tint) 18%,transparent)}
+.wire{height:2px;background:var(--line);position:relative;transition:background .3s}.wire.lit{background:var(--tint)}
+.br{position:relative}.br i{position:absolute;left:16px;right:0;top:25%;bottom:25%;border:2px solid var(--line);border-right:0;border-radius:10px 0 0 10px;transition:border-color .3s}
+.br::before{content:"";position:absolute;left:0;width:16px;top:calc(50% - 1px);height:2px;background:var(--line);transition:background .3s}.br.lit::before{background:var(--tint)}
+.mods{padding:14px}.mods b{font-size:15px;margin-bottom:10px}
+.models{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.models button,.cloud button{all:unset;box-sizing:border-box;cursor:pointer;border:1.5px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card);font-size:15px;font-weight:500;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:8px;transition:border-color .3s,box-shadow .3s}
+.models button:hover,.cloud button:hover{border-color:var(--muted)}
+.models button:focus-visible,.cloud button:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+.models button[aria-pressed=true],.cloud button[aria-pressed=true]{border-color:var(--tint);box-shadow:0 0 0 4px color-mix(in srgb,var(--tint) 18%,transparent)}
+.models button[aria-pressed=true]::after,.cloud button[aria-pressed=true]::after{content:"Picked";font-size:12px;font-weight:500;color:var(--tint)}
+.out{padding:clamp(18px,2.6vw,32px) 0 clamp(18px,2.6vw,32px) clamp(18px,2.6vw,32px);position:relative}
+.out::before{content:"";position:absolute;left:0;top:calc(50% + 10px);width:clamp(18px,2.6vw,32px);height:2px;background:var(--line);transition:background .3s}
+.out.lit::before{background:var(--tint)}
+.cloud{display:grid;gap:8px}
+@media(min-width:1101px){.map{grid-template-columns:minmax(0,3fr) minmax(0,1fr)}}
+.status{margin:14px 0 0;font-size:14px;color:var(--muted);min-height:3em}
+.status b{color:var(--ink);font-weight:600}
+@media(max-width:1100px){.map{grid-template-columns:minmax(0,1fr)}.out{padding:28px 0 0}.out::before{left:50%;top:0;width:2px;height:28px}.cloud{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.inner{grid-template-columns:minmax(0,1fr);grid-template-rows:none;gap:0}.inner>*{grid-row:auto!important;grid-column:auto!important}.inner .wire{width:2px;height:20px;margin:0 auto}.inner .wire::after{display:none}.br{height:20px}.br i{display:none}.br::before{left:calc(50% - 1px);width:2px;top:0;height:100%}.inner>.n+.n{margin-top:12px}}
+</style>
+<section class="wrap" aria-label="Where a message goes">
+  <div class="map">
+    <div class="box">
+      <p class="tag">Your computer <span>Pick a model to see the path</span></p>
+      <div class="inner">
+        <div class="n" id="n-browser"><b>Your browser</b><small><code>localhost:5173</code>. Your API keys and preferences stay here.</small></div>
+        <div class="wire" id="w1"></div>
+        <div class="n" id="n-server"><b>Local server</b><small>Listens only on <code>127.0.0.1</code> and <code>::1</code>. Runs the provider proxies.</small></div>
+        <div class="br" id="br"><i></i></div>
+        <div class="n mods" id="n-mods"><b>Local models and agent</b><div class="models" id="local">
+          <button type="button" data-k="local" data-n="Ollama" aria-pressed="false">Ollama</button>
+          <button type="button" data-k="local" data-n="LM Studio" aria-pressed="false">LM Studio</button>
+          <button type="button" data-k="local" data-n="Splash" aria-pressed="false">Splash</button>
+          <button type="button" data-k="agent" data-n="Kiro CLI" aria-pressed="false">Kiro CLI</button>
+        </div></div>
+        <div class="n" id="n-db"><b>Your chats</b><small>Saved in SQLite in <code>~/.local-llm-ui/data/</code>. They stay after you clear the browser data.</small></div>
+      </div>
+      <p class="status" id="status" aria-live="polite">Pick a model. The path of a message lights up.</p>
+    </div>
+    <div class="out" id="out">
+      <p class="tag">The internet <span>Only if you choose</span></p>
+      <div class="cloud" id="cloud">
+        <button type="button" data-k="cloud" data-n="OpenRouter" aria-pressed="false">OpenRouter</button>
+        <button type="button" data-k="cloud" data-n="Amazon Bedrock" aria-pressed="false">Amazon Bedrock</button>
+        <button type="button" data-k="cloud" data-n="Anthropic" aria-pressed="false">Anthropic</button>
+        <button type="button" data-k="cloud" data-n="Cerebras" aria-pressed="false">Cerebras</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+.askg{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.3fr);gap:40px clamp(32px,5vw,72px);align-items:start;margin-top:0}
+.askg .lede{color:var(--muted);font-size:18px;margin:16px 0 0;max-width:46ch;text-wrap:pretty}
+.facts{list-style:none;padding:0;margin:28px 0 0;display:grid;gap:12px;font-size:16px;color:var(--muted)}
+.facts li{padding-left:22px;position:relative;text-wrap:pretty}.facts li::before{content:"";position:absolute;left:2px;top:.6em;width:8px;height:8px;border-radius:50%;background:var(--tint)}
+.facts b{color:var(--ink);font-weight:600}
+.facts kbd,.qp kbd{font:500 12px var(--sans);border:1px solid var(--input);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--card);color:var(--ink);white-space:nowrap}
+.demo{display:flex;flex-direction:column;gap:10px}
+.qp{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 18px 14px;box-shadow:0 18px 40px -24px light-dark(rgb(87 82 121/.35),rgb(0 0 0/.6))}
+.qh{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.qi{width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center;flex:none}.qi svg{width:18px;stroke:var(--tint)}
+.tab{all:unset;cursor:pointer;font-size:15px;padding:5px 14px;border-radius:999px;color:var(--muted);display:inline-flex;gap:6px;align-items:center;min-height:32px;box-sizing:border-box;position:relative}.tab::before{content:"";position:absolute;inset:-6px 0}
+.tab[aria-selected=true]{border:1.5px solid var(--tint);background:color-mix(in srgb,var(--tint) 10%,var(--card));color:var(--ink);font-weight:500}
+.tab:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+.tab .ck{display:none;color:var(--tint)}.tab.done .ck{display:inline}
+.qm{margin-left:auto;display:flex;gap:16px;font-size:14px;color:var(--muted);font-variant-numeric:tabular-nums}
+.qm .tm{display:inline-flex;gap:5px;align-items:center}.qm svg{width:15px;stroke:currentColor}
+.qm .tm.warn{color:var(--rose)}
+.qq{font-size:17px;font-weight:600;margin:14px 4px 10px}
+.opts{display:grid;gap:4px}
+.opt{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:30px minmax(0,1fr);gap:2px 14px;align-items:start;padding:11px 14px;border-radius:14px;border:2px solid transparent;min-height:44px}
+.opt:hover{background:var(--soft)}
+.opt:focus-visible{outline:3px solid var(--tint);outline-offset:1px}
+.opt .no,.oth .no{width:26px;height:26px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-size:13px;color:var(--muted);margin-top:1px}
+.opt b{font-weight:500;font-size:16px}.opt small{grid-column:2;color:var(--muted);font-size:14.5px;line-height:1.45}
+.opt[aria-checked=true]{border-color:var(--tint);background:color-mix(in srgb,var(--tint) 9%,var(--card))}
+.opt[aria-checked=true] .no{background:var(--tint);border-color:var(--tint);color:transparent;position:relative}
+.opt[aria-checked=true] .no::after{content:"";position:absolute;left:8px;top:5px;width:6px;height:11px;border:solid var(--on-tint);border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+.oth{display:grid;grid-template-columns:30px auto minmax(0,1fr);gap:14px;align-items:center;padding:8px 14px}
+.oth input{font:16px var(--sans);color:var(--ink);background:var(--card);border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;min-height:44px;width:100%}
+.oth input:focus{outline:none;border-color:var(--tint)}.oth input:focus-visible{outline:3px solid var(--tint);outline-offset:1px}
+.oth.on .no{background:var(--tint);border-color:var(--tint);color:var(--on-tint)}
+.qf{display:flex;align-items:center;gap:10px;border-top:1px solid var(--line);margin-top:8px;padding-top:12px;flex-wrap:wrap}
+.keys{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+.qf .sp{margin-left:auto;display:flex;gap:8px}
+.back,.next{all:unset;cursor:pointer;box-sizing:border-box;height:44px;border-radius:999px;font-weight:600;font-size:15px;display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.back{width:44px;border:1.5px solid var(--line);color:var(--ink)}.back[hidden]{display:none}
+.next{padding:0 22px;background:var(--tint);color:var(--on-tint)}
+.back:focus-visible,.next:focus-visible{outline:3px solid var(--tint);outline-offset:2px}
+.comp{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:14px 16px 12px}
+.comp p{margin:0 0 18px;color:var(--muted);font-size:16px}
+.cbar{display:flex;align-items:center;gap:12px;font-size:14px;color:var(--muted);flex-wrap:wrap}
+.cbar .stop{margin-left:auto;width:36px;height:36px;border-radius:50%;background:var(--tint);display:grid;place-items:center}.cbar .stop i{width:11px;height:11px;border-radius:2px;background:var(--on-tint)}
+.res{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:18px 20px;display:none}
+.res .wr{font-size:14px;color:var(--muted);border:1px solid var(--line);border-radius:10px;padding:8px 12px;display:inline-block}
+.res .wr b{color:var(--ink);font-weight:500}
+.res p{margin:12px 0 0;font-size:16px}
+.again{all:unset;cursor:pointer;color:var(--tint);font-weight:500;font-size:14px;min-height:44px;display:inline-flex;align-items:center;margin-top:6px}
+.demo.sent .qp{display:none}.demo.sent .res{display:block}
+.smpl{font-size:12px;color:var(--muted);margin:0}
+@media(max-width:1000px){.askg{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.qm{margin-left:0;width:100%;justify-content:space-between}.keys{display:none}.qf .sp{margin-left:auto}}
+</style>
+<section class="wrap band" id="ask">
+  <div class="askg">
+    <div>
+      <h2>When the model needs you, it asks.</h2>
+      <p class="lede">A model can stop in the middle of a reply and ask you multiple-choice questions. You answer in a panel above the chat input. The model gets your answers and goes on with the same reply.</p>
+      <ul class="facts">
+        <li><b>1 to 4 questions at a time,</b> each with 2 to 4 choices and <b>Other</b> for your own words.</li>
+        <li><b>Keyboard only, if you like.</b> <kbd>↑</kbd> <kbd>↓</kbd> to choose, <kbd>1</kbd>–<kbd>5</kbd> to pick, <kbd>Enter</kbd> for Next or Submit, <kbd>←</kbd> <kbd>→</kbd> between questions.</li>
+        <li><b>A clock, not a trap.</b> The panel shows the time left, 10 minutes by default. If you do not answer, the model goes on without your answer.</li>
+        <li><b>A record in the reply.</b> Your answers stay in the reply's work row, also when you open the chat again.</li>
+      </ul>
+    </div>
+    <div class="demo" id="demo">
+      <div class="qp" role="group" aria-label="Questions from the model. Try it.">
+        <div class="qh">
+          <span class="qi" aria-hidden="true"><svg viewBox="0 0 20 20" fill="none" stroke-width="1.6" stroke-linecap="round"><path d="M10 17.5a7.5 7.5 0 1 0-6.6-3.9L2.5 17.5l3.9-.9A7.5 7.5 0 0 0 10 17.5Z"/><path d="M8 7.8a2 2 0 1 1 2.6 1.9c-.4.2-.6.5-.6.9v.6M10 13.4v.1"/></svg></span>
+          <div role="tablist" aria-label="Questions" id="tabs"></div>
+          <div class="qm"><span id="pos">1 of 2</span><span class="tm" id="tm"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="9" r="5.5"/><path d="M8 6.5V9l1.5 1.5M6.5 1.5h3"/></svg><span id="clock">9:44</span></span></div>
+        </div>
+        <div class="qq" id="qq"></div>
+        <div class="opts" role="radiogroup" id="opts" aria-labelledby="qq"></div>
+        <label class="oth" id="oth"><span class="no" aria-hidden="true" id="othno">5</span><span>Other</span><input id="othin" type="text" placeholder="Type something" autocomplete="off"></label>
+        <div class="qf">
+          <div class="keys" aria-hidden="true"><kbd>↑</kbd><kbd>↓</kbd> choose · <kbd>Enter</kbd> next · <kbd>←</kbd><kbd>→</kbd> questions</div>
+          <div class="sp"><button class="back" id="back" type="button" aria-label="Back" hidden><svg viewBox="0 0 16 16" width="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8H3M7 4L3 8l4 4"/></svg></button><button class="next" id="next" type="button">Next</button></div>
+        </div>
+      </div>
+      <div class="res" id="res" aria-live="polite">
+        <span class="wr" id="wr"></span>
+        <p id="rtxt"></p>
+        <button class="again" id="again" type="button">Answer again</button>
+      </div>
+      <div class="comp" aria-hidden="true"><p>What would you like to know?</p><div class="cbar"><span>＋</span><span>Meta: Muse Ember 1.1 (free) ⌄</span><span class="stop"><i></i></span></div></div>
+      <p class="smpl">A working copy of the panel. Try it with the mouse or the keyboard. The questions and the model name are samples.</p>
+    </div>
+  </div>
+</section>
+
+<style>
+.band{padding-block:clamp(64px,9vw,128px) 0}
+.band h2{font-size:clamp(30px,4vw,48px);line-height:1.05;font-weight:600;letter-spacing:-.01em;margin:0;max-width:20ch;text-wrap:balance}
+.run{columns:2 340px;column-gap:56px;margin-top:44px;font-size:17px;line-height:1.65}
+.run p{margin:0 0 1.1em;break-inside:avoid;text-wrap:pretty;color:var(--muted)}
+.run b{color:var(--ink);font-weight:600}
+.run code{white-space:nowrap;font-size:.85em;color:var(--ink);background:var(--soft);padding:1px 5px;border-radius:4px}
+</style>
+<section class="wrap band" id="features">
+  <h2>Everything a chat app needs. Nothing it does not.</h2>
+  <div class="run">
+    <p><b>Chats that persist.</b> The local server keeps your chats, their files, and your saved prompts in <code>~/.local-llm-ui/data/</code>, with the chats in a SQLite database. Each browser tab and each address of the app shows the same chats. Only your user account can read the files. The browser keeps only your API keys and preferences.</p>
+    <p><b>One window for many providers.</b> Turn on only the ones that you use. Every model is in one searchable picker that opens with ⌘K or Ctrl+K. When no model is ready, a checklist tells you what is missing.</p>
+    <p><b>Streaming answers.</b> See the reply as it streams, and what the model did first: thinking, web searches, and tool calls. Set the thinking effort from Off to XHigh.</p>
+    <p><b>Usage and cost.</b> See the tokens, time, and cost of each reply, or the Kiro credits, and how full the context window is. When all the replies come from local models, the chat shows Free.</p>
+    <p><b>Web search and MCP.</b> Search with Brave Search, Exa, or Tavily. Connect local or remote MCP servers, and import the ones from Claude Code, Cursor, Kiro, and other tools.</p>
+    <p><b>The Kiro agent.</b> Chat with Kiro through the Kiro CLI. Pick the agent, its options, and the folder, and continue the sessions that you started in the terminal.</p>
+    <p><b>Files and images.</b> Attach images, PDFs, and text files to the models that can read them.</p>
+    <p><b>Your workflow.</b> Search and rename chats. Save prompts and type <code>/</code> to use one. Ask about selected text with Quote and Ask. Write your instructions once. Pick one of four themes, this one included, each light and dark.</p>
+  </div>
+</section>
+
+<style>
+.steps{list-style:none;counter-reset:s;padding:0;margin:44px 0 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.steps li{counter-increment:s;background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;display:flex;flex-direction:column;gap:12px}
+.steps li::before{content:counter(s);width:34px;height:34px;border-radius:50%;background:var(--tint);color:var(--on-tint);display:grid;place-items:center;font-weight:600}
+.steps p{margin:0;font-weight:500}
+.steps pre{margin:auto 0 0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:13px;line-height:1.7;overflow-x:auto}
+.copy{align-self:flex-start;height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--input);background:none;color:var(--ink);font:500 13px var(--sans);cursor:pointer}
+.req{color:var(--muted);font-size:17px;max-width:62ch;margin:16px 0 0}
+@media(max-width:900px){.steps{grid-template-columns:minmax(0,1fr)}}
+.foot{margin-top:clamp(64px,9vw,128px);border-top:1px solid var(--line);padding-block:28px 48px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;font-size:14px;color:var(--muted)}
+.foot nav{display:flex;flex-wrap:wrap;gap:4px 20px}.foot a{color:var(--muted)}.foot a:hover{color:var(--ink)}
+</style>
+<section class="wrap band" id="install">
+  <h2>Install in three steps.</h2>
+  <p class="req">You need Node.js 22.12 or later and one model provider. For a free local start, install Ollama.</p>
+  <ol class="steps">
+    <li><p>Get the code and install the dependencies.</p><pre><code>git clone https://github.com/praveenc/local-llm-ui.git
+cd local-llm-ui
+npm install</code></pre><button class="copy" type="button">Copy</button></li>
+    <li><p>Start the app.</p><pre><code>npm run dev</code></pre><button class="copy" type="button">Copy</button></li>
+    <li><p>Open the app. Turn on your providers and pick a model.</p><pre><code>http://localhost:5173</code></pre><button class="copy" type="button">Copy</button></li>
+  </ol>
+  <p class="req">To run without the dev server, run <code>npm run build</code> one time and after each update, then <code>npm start</code>. See the <a href="https://github.com/praveenc/local-llm-ui#readme">README</a>.</p>
+</section>
+<footer class="wrap foot">
+  <span>Local LLM UI __VERSION__. Open source under the MIT License.</span>
+  <nav><a href="https://github.com/praveenc/local-llm-ui">GitHub</a><a href="https://github.com/praveenc/local-llm-ui/tree/main/docs">Docs</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/CHANGELOG.md">Changelog</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/CONTRIBUTING.md">Contribute</a></nav>
+</footer>
+
+</body>
+</html>
