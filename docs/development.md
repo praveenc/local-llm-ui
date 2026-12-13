@@ -68,4 +68,6 @@ To preview the page:
 1. Run `node scripts/build-site.mjs`. It copies `site/` to `dist-site/` and puts in the version. It stops with an error if a `__VERSION__` stays.
 2. Serve `dist-site/` under the path `/local-llm-ui/`, as GitHub Pages does. For example, make a folder with a link `local-llm-ui` to `dist-site`, run `python3 -m http.server 4510` in that folder, and open `http://localhost:4510/local-llm-ui/`.
 
-The **Pages** workflow (`.github/workflows/pages.yml`) builds the site and publishes it. It runs on `main` when `site/`, `scripts/build-site.mjs`, `package.json`, or the workflow changes. To run it by hand, open **Actions → Pages → Run workflow**. In the repository settings, **Settings → Pages → Source** must be **GitHub Actions**.
+The **Pages** workflow (`.github/workflows/pages.yml`) builds the site in the **build** job and publishes it in the **deploy** job. It runs on `main` when `site/`, `scripts/build-site.mjs`, `package.json`, or the workflow changes. To run it by hand, open **Actions → Pages → Run workflow**. In the repository settings, **Settings → Pages → Source** must be **GitHub Actions**.
+
+If **deploy** fails with `No artifacts named "github-pages"`, open the run and click **Re-run failed jobs**. GitHub sometimes lists a new artifact a few seconds late ([actions/deploy-pages#451](https://github.com/actions/deploy-pages/issues/451)). Do not use **Re-run all jobs**: it uploads a second artifact to the same run, and **deploy** then fails because it finds two.
