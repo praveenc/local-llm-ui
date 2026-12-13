@@ -126,6 +126,19 @@ describe('ChatContainer files', () => {
     );
   });
 
+  it('clears the files from the input as soon as the send starts, while the reply streams', async () => {
+    const user = userEvent.setup({ applyAccept: false });
+    // The reply never ends in this test
+    chat.sendMessage.mockReturnValue(new Promise(() => undefined));
+    render(chatElement(groq, client));
+    await user.upload(upload(), file('notes.md', ''));
+    expect(screen.getByText('notes.md')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Submit' }));
+    await waitFor(() => expect(chat.sendMessage).toHaveBeenCalled());
+    await waitFor(() => expect(screen.queryByText('notes.md')).not.toBeInTheDocument());
+  });
+
   it.each([
     bedrock,
     model('anthropic'),

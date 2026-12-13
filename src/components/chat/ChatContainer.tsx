@@ -542,6 +542,10 @@ const ChatContainer = ({
     setInputValue('');
     setFileError(null);
 
+    // Not awaited: the submit is accepted now, so the composer clears its files while the reply
+    // streams. sendMessage ends its own run on a failure; this catch only stops an unhandled rejection.
+    const send = (text: string, files?: Parameters<typeof sendMessage>[1]) =>
+      void sendMessage(text, files).catch((err: unknown) => console.error('Chat error:', err));
     if (message.files.length > 0) {
       const files = message.files.flatMap((f) => {
         if (!f.url?.startsWith('data:')) return [];
@@ -551,9 +555,9 @@ const ChatContainer = ({
         return [{ name, format, bytes: f.url.split(',')[1] || '' }];
       });
       // Only files: the stored text is empty; the server adds a neutral text if a provider needs one
-      await sendMessage(message.text.trim(), files);
+      send(message.text.trim(), files);
     } else {
-      await sendMessage(message.text);
+      send(message.text);
     }
   };
 

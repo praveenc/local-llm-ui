@@ -1,16 +1,17 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { QuoteRespondDialog } from '../QuoteRespondDialog';
 
 const setup = (forkDisabledReason?: string) => {
+  const onSendToCompose = vi.fn();
   const onSendToFork = vi.fn();
   const onClose = vi.fn();
   render(
     <QuoteRespondDialog
       quote="Red Blue Green"
       onClose={onClose}
-      onSendToCompose={vi.fn()}
+      onSendToCompose={onSendToCompose}
       onSendToFork={onSendToFork}
       forkDisabledReason={forkDisabledReason}
     />
@@ -18,13 +19,28 @@ const setup = (forkDisabledReason?: string) => {
   fireEvent.change(screen.getByPlaceholderText('Your response...'), {
     target: { value: 'Why these?' },
   });
-  return { onSendToFork, onClose, fork: screen.getByRole('button', { name: /send to fork/i }) };
+  return {
+    onSendToCompose,
+    onSendToFork,
+    onClose,
+    fork: screen.getByRole('button', { name: /send to fork/i }),
+  };
 };
 
 describe('QuoteRespondDialog', () => {
   it('uses the "Quote and Ask" title', () => {
     setup();
     expect(screen.getByRole('heading', { name: 'Quote and Ask' })).toBeInTheDocument();
+  });
+
+  it('has Send to Chat as the last button and sends the response', () => {
+    const { onSendToCompose } = setup();
+    expect(screen.queryByRole('button', { name: /send to compose/i })).not.toBeInTheDocument();
+    const chat = screen.getByRole('button', { name: 'Send to Chat' });
+    const buttons = within(screen.getByRole('dialog')).getAllByRole('button');
+    expect(buttons[buttons.length - 1]).toBe(chat);
+    fireEvent.click(chat);
+    expect(onSendToCompose).toHaveBeenCalledWith('Why these?');
   });
 
   it('enables Send to Fork when there is a response and no blocking reason', () => {

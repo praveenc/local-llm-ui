@@ -70,7 +70,7 @@ export default function AppShell() {
 function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }) {
   // Checks kiro-cli at launch, so Preferences can show it at once (only while Kiro is on)
   useKiroStatus();
-  const [maxTokens, setMaxTokens] = useState<number>(4096);
+  const [maxTokens, setMaxTokens] = useState<number>(6144);
   // Max tool steps is kept across sessions
   const [maxToolSteps, setMaxToolStepsState] = useState<number>(() => loadMaxToolSteps());
   const setMaxToolSteps = (steps: number) => {

@@ -181,6 +181,28 @@ async function readPid(file: string): Promise<number> {
   });
 }
 
+/** A sign-in timeout that only the test fires (see holdTimeouts) */
+const HELD_TIMEOUT_MS = 3_600_000;
+
+/**
+ * Catches the sign-in timer of `HELD_TIMEOUT_MS`, and returns a function that fires the newest one.
+ * A short real timeout races the spawn of the fake kiro-cli: on a busy host it fires before the
+ * fake writes its pid or prints its code. The test fires the timer when the fake is ready.
+ */
+function holdTimeouts(): () => void {
+  const realSetTimeout = globalThis.setTimeout;
+  const held: Array<() => void> = [];
+  vi.spyOn(globalThis, 'setTimeout').mockImplementation(((callback: () => void, ms?: number) => {
+    if (ms === HELD_TIMEOUT_MS) held.push(callback);
+    return realSetTimeout(callback, ms);
+  }) as typeof setTimeout);
+  return () => {
+    const fire = held.at(-1);
+    if (!fire) throw new Error('no sign-in timeout is set');
+    fire();
+  };
+}
+
 const isAlive = (pid: number) => {
   try {
     process.kill(pid, 0);
@@ -413,15 +435,18 @@ describe('kiro login', () => {
   });
 
   it('times out, and the process group is gone', async () => {
+    const fireTimeout = holdTimeouts();
     const s = await setup({ FAKE_GRANDCHILD: path.join(root, 'gc-timeout') });
-    const login = newLogin(s, 400);
+    const login = newLogin(s, HELD_TIMEOUT_MS);
     const run = begin(login);
     const pid = await readPid(s.pidFile);
     pids.push(pid);
+    const grandchild = await readPid(path.join(root, 'gc-timeout'));
+    fireTimeout();
     await run.finished;
     expect(run.events.at(-1)).toEqual({ state: 'error', message: 'Sign-in timed out' });
     await expectGone(pid);
-    await expectGone(await readPid(path.join(root, 'gc-timeout')));
+    await expectGone(grandchild);
     expect(login.isBusy()).toBe(false);
   });
 
@@ -474,8 +499,9 @@ describe('kiro login', () => {
   });
 
   it('starts a new sign-in at once after the error of the old one, without the busy error', async () => {
+    const fireTimeout = holdTimeouts();
     const s = await setup();
-    const login = newLogin(s, 400);
+    const login = newLogin(s, HELD_TIMEOUT_MS);
     let second: ReturnType<typeof begin> | undefined;
     const events: KiroLoginEvent[] = [];
     const first = login.start({ method: 'builder-id' }, (event) => {
@@ -488,6 +514,7 @@ describe('kiro login', () => {
       }
     });
     pids.push(await readPid(s.pidFile));
+    fireTimeout();
     await until(() => second);
     expect(events.at(-1)).toEqual({ state: 'error', message: 'Sign-in timed out' });
 
@@ -501,17 +528,21 @@ describe('kiro login', () => {
   });
 
   it('starts no kiro-cli when close() runs while a start waits for the old run', async () => {
+    const fireTimeout = holdTimeouts();
     const s = await setup({ FAKE_TERM_DELAY: '2000' });
-    const login = newLogin(s, 400);
+    const login = newLogin(s, HELD_TIMEOUT_MS);
     const first = begin(login);
     const oldPid = await readPid(s.pidFile);
     pids.push(oldPid);
-    await until(() => first.events.some((event) => event.state === 'error') || undefined);
+    // The fake prints the code after it sets its slow SIGTERM handler
+    await until(() => first.has('code') || undefined);
+    fireTimeout();
+    expect(first.events.at(-1)).toEqual({ state: 'error', message: 'Sign-in timed out' });
     // The old run sent its error, and its kiro-cli still stops
     expect(isAlive(oldPid)).toBe(true);
 
+    // start() waits for the old run before its first await returns
     const second = begin(login);
-    await sleep(100);
     login.close();
     await second.finished;
     await first.finished;
@@ -522,11 +553,14 @@ describe('kiro login', () => {
   }, 10_000);
 
   it('returns at once, with no wait and no new kiro-cli, when the signal is already aborted', async () => {
+    const fireTimeout = holdTimeouts();
     const s = await setup({ FAKE_TERM_DELAY: '2000' });
-    const login = newLogin(s, 400);
+    const login = newLogin(s, HELD_TIMEOUT_MS);
     const first = begin(login);
     pids.push(await readPid(s.pidFile));
-    await until(() => first.events.some((event) => event.state === 'error') || undefined);
+    await until(() => first.has('code') || undefined);
+    fireTimeout();
+    expect(first.events.at(-1)).toEqual({ state: 'error', message: 'Sign-in timed out' });
 
     const gone = new AbortController();
     gone.abort();
@@ -855,18 +889,20 @@ describe('/api/kiro login routes', () => {
   afterEach(stop);
 
   /**
-   * Serves the routes with a sign-in timeout of 400 ms and a kiro-cli that stops 2 s after
-   * SIGTERM. Then runs a sign-in until its timeout error: its run still holds the slot.
+   * Serves the routes with a sign-in timeout that the test fires and a kiro-cli that stops 2 s
+   * after SIGTERM. Then runs a sign-in until its timeout error: its run still holds the slot.
    */
   async function signInUntilTimeout() {
     await stop();
     s.environment.env.FAKE_TERM_DELAY = '2000';
-    await listen({ loginTimeoutMs: 400 });
+    const fireTimeout = holdTimeouts();
+    await listen({ loginTimeoutMs: HELD_TIMEOUT_MS });
     const first = eventStream(await post('/api/kiro/login', { method: 'builder-id' }));
     expect(await first.next()).toEqual(STARTED);
     expect(await first.next()).toEqual({ state: 'code', code: CODE, url: GOOD_URL });
     const oldPid = await readPid(s.pidFile);
     pids.push(oldPid);
+    fireTimeout();
     expect(await first.next()).toEqual({ state: 'error', message: 'Sign-in timed out' });
     // The old kiro-cli did not stop yet, so the test covers the wait
     expect(isAlive(oldPid)).toBe(true);
@@ -982,11 +1018,11 @@ describe('/api/kiro login routes', () => {
     expect(again.status).toBe(200);
     gone.abort();
     await expectGone(oldPid);
-    await sleep(500);
 
-    expect(await runs(s.log)).toEqual(['login --license free --use-device-flow']);
-    // The slot is free: a sign-out does not get 409
-    expect((await post('/api/kiro/logout')).status).toBe(200);
+    // The slot is free: a sign-out does not get 409. The old run frees it after its pipes close.
+    // A wrong new kiro-cli would hold the slot, so the sign-out would get 409 to the end.
+    await until(async () => (await post('/api/kiro/logout')).status === 200 || undefined);
+    expect(await runs(s.log)).toEqual(['login --license free --use-device-flow', 'logout']);
   }, 10_000);
 
   it('sends the normalized start URL to kiro-cli', async () => {
@@ -1012,12 +1048,16 @@ describe('/api/kiro login routes', () => {
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
     let text = '';
-    while ((text.match(/: ping\n\n/g) ?? []).length < 2) {
+    const code = 'data: {"login":{"state":"code"';
+    // Read to a ping after the code: on a busy machine the fake kiro-cli prints its code late
+    const pingAfterCode = () =>
+      text.includes(code) && text.includes(': ping\n\n', text.indexOf(code));
+    while (!pingAfterCode()) {
       const { value, done } = await reader.read();
       if (done) break;
       text += decoder.decode(value, { stream: true });
     }
-    expect(text).toContain('data: {"login":{"state":"code"');
+    expect(pingAfterCode()).toBe(true);
     pids.push(await readPid(s.pidFile));
     await writeFile(s.approve, '');
     for (;;) {
