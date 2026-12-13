@@ -2,7 +2,7 @@
  * Quote and Ask dialog
  *
  * Shows the quoted text and a response box. The user can put the quote and
- * response into the compose box, or fork the conversation and send it there.
+ * response into the chat input, or fork the conversation and send it there.
  */
 import { GitFork, Quote, Send } from 'lucide-react';
 
@@ -106,13 +106,6 @@ export const QuoteRespondDialog = ({
             </Button>
             <Button
               variant="outline"
-              onClick={sendToCompose}
-              title="Put the quote and response in the message box (Ctrl/⌘ + Enter)"
-            >
-              <Send className="h-4 w-4" />
-              Send to Compose
-            </Button>
-            <Button
               onClick={sendToFork}
               disabled={!hasResponse || Boolean(forkDisabledReason)}
               title={
@@ -122,6 +115,13 @@ export const QuoteRespondDialog = ({
             >
               <GitFork className="h-4 w-4" />
               Send to Fork
+            </Button>
+            <Button
+              onClick={sendToCompose}
+              title="Put the quote and response in the message box (Ctrl/⌘ + Enter)"
+            >
+              <Send className="h-4 w-4" />
+              Send to Chat
             </Button>
           </div>
         </DialogPrimitive.Content>
