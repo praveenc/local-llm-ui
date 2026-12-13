@@ -1,6 +1,6 @@
 # Publishes the landing page (site/) to GitHub Pages: https://praveenc.github.io/local-llm-ui/
 # - The site is static. scripts/build-site.mjs copies it to dist-site/ and puts the version of
-#   package.json in the footer. It uses only Node built-ins, so the job needs no npm ci.
+#   package.json in the footer. It uses only Node built-ins, so the build needs no npm ci.
 # - It runs on main only when the site, its build script, the version, or this file change.
 #   Run it by hand from the Actions tab after a change in the repository settings.
 # - Before the first run, set Settings → Pages → Source to GitHub Actions (docs/development.md).
@@ -22,7 +22,27 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Two jobs, not one. In one job, deploy-pages can look for the artifact before the artifact
+  # list shows it, and fail with "No artifacts named github-pages" (actions/deploy-pages#451).
+  # The start of the second job gives the list time. If the deploy fails, "Re-run failed jobs"
+  # runs only the deploy, with the same artifact. A re-run of one job would upload a second one.
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/build-site.mjs
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist-site
+
   deploy:
+    needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # Only this job gets the rights to deploy. id-token lets deploy-pages prove the run's identity
@@ -34,14 +54,7 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-      - run: node scripts/build-site.mjs
+      # Here and not in build, because it reads the Pages settings, and build has no Pages rights
       - uses: actions/configure-pages@v6
-      - uses: actions/upload-pages-artifact@v5
-        with:
-          path: dist-site
       - id: deployment
         uses: actions/deploy-pages@v5
