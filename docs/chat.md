@@ -104,7 +104,7 @@ OpenAI models do not return their thinking text. For these models, only the outp
 
 Click the settings button in the chat input to set these values:
 
-- **Max Tokens:** the maximum length of the reply.
+- **Max Tokens:** the maximum length of the reply. The default is 6,144.
 - **Max Tool Steps:** the maximum number of model calls in one reply when tools are on. See [Max tool steps](tools.md#max-tool-steps).
 
 Each slider has the same name as its label, so a screen reader can say which value you change.
@@ -131,7 +131,7 @@ Use **Quote and Ask** to ask about one part of a reply:
 1. Select text in a message. A **Quote and Ask** button shows above the selection.
 2. Click the button and type your question.
 3. Select where to send it:
-   - **Send to Compose** puts the quote and your question in the chat input. You can edit the text before you send it.
+   - **Send to Chat** puts the quote and your question in the chat input. You can edit the text before you send it. This is the default action. Press Ctrl/⌘ + Enter to use it.
    - **Send to Fork** makes a new chat with the messages up to the quoted message. Then it sends your question there. The original chat does not change.
 
 The app sends the quote in a `<quote>` tag, before your question:

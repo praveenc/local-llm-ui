@@ -16,6 +16,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Changed
 
 - The README names the same providers as the website, with OpenRouter first. It no longer names Groq and Bedrock Mantle. Both providers still work, and [Connect a provider](providers.md) still tells how to set them up ([#301])
+- The default **Max Tokens** is 6,144. Before, it was 4,096, and long replies stopped too early ([#302])
+- In **Quote and Ask**, **Send to Compose** is now **Send to Chat**. It is the primary button, at the right end. **Send to Fork** is next to it ([#302])
+
+#### Fixed
+
+- The chat input removes the attached files and images when you send the message. Before, they stayed in the input until the reply was complete ([#302])
 
 ## [2.1.0] - 2026-12-10
 
@@ -741,6 +747,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#302]: https://github.com/praveenc/local-llm-ui/pull/302
 [#301]: https://github.com/praveenc/local-llm-ui/pull/301
 [#300]: https://github.com/praveenc/local-llm-ui/pull/300
 [#298]: https://github.com/praveenc/local-llm-ui/pull/298
