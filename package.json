@@ -37,7 +37,7 @@
   "bugs": {
     "url": "https://github.com/praveenc/local-llm-ui/issues"
   },
-  "homepage": "https://github.com/praveenc/local-llm-ui#readme",
+  "homepage": "https://praveenc.github.io/local-llm-ui/",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build && vite build --ssr server/main.ts --outDir dist-server",

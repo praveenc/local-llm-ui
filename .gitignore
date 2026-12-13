@@ -236,6 +236,9 @@ samconfig.toml
 CLAUDE.local.md
 AGENTS.local.md
 
+# Landing page build (scripts/build-site.mjs)
+dist-site/
+
 # Playwright (make e2e)
 test-results/
 playwright-report/

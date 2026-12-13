@@ -53,3 +53,19 @@ To add a route, register it in `server/app.ts` after the provider gate.
 | `/api/mcp/import/scan`, `/api/mcp/import/read` | The MCP servers in the config files of other tools (a fixed list of files in your home folder) |
 
 The routes accept requests only from the pages of the app. A request from a different website gets the error 403. A request with a body (`POST`, `PUT`, `PATCH`, or `DELETE`) that is not JSON gets the error 415. Scripts and `curl` can still call the routes: they do not send the headers of a browser, but a request with a body must send `Content-Type: application/json`.
+
+## Landing page
+
+The project website, https://praveenc.github.io/local-llm-ui/, is a static page in `site/`. It is not part of the app.
+
+- `site/index.html` has the page, with its CSS. `site/main.js` has its script. `site/404.html` shows for a missing page. `site/og.png` is the picture for link previews. `site/fonts/` has Inter and JetBrains Mono, with their licenses.
+- The page loads files only from its own folder. Its Content-Security-Policy blocks all other hosts. Do not add a CDN link or a font from another site.
+- Use relative URLs, for example `fonts/inter-latin-opsz-normal.woff2`. The site is under `/local-llm-ui/`, so a URL that starts with `/` points to the wrong folder.
+- Write `__VERSION__` where the page shows the version. The build puts the version of `package.json` there.
+
+To preview the page:
+
+1. Run `node scripts/build-site.mjs`. It copies `site/` to `dist-site/` and puts in the version. It stops with an error if a `__VERSION__` stays.
+2. Serve `dist-site/` under the path `/local-llm-ui/`, as GitHub Pages does. For example, make a folder with a link `local-llm-ui` to `dist-site`, run `python3 -m http.server 4510` in that folder, and open `http://localhost:4510/local-llm-ui/`.
+
+The **Pages** workflow (`.github/workflows/pages.yml`) builds the site and publishes it. It runs on `main` when `site/`, `scripts/build-site.mjs`, `package.json`, or the workflow changes. To run it by hand, open **Actions → Pages → Run workflow**. In the repository settings, **Settings → Pages → Source** must be **GitHub Actions**.
