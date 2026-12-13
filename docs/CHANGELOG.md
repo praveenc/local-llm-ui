@@ -13,6 +13,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A website for the project at [praveenc.github.io/local-llm-ui](https://praveenc.github.io/local-llm-ui/). It shows a sample chat in the app, the providers, the features, and the install steps, in light and dark. It loads no file from another site. The **Pages** workflow publishes it from `site/` ([#298], [#300])
 
+#### Changed
+
+- The README names the same providers as the website, with OpenRouter first. It no longer names Groq and Bedrock Mantle. Both providers still work, and [Connect a provider](providers.md) still tells how to set them up ([#301])
+
 ## [2.1.0] - 2026-12-10
 
 PR numbers link to GitHub.
@@ -737,6 +741,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#301]: https://github.com/praveenc/local-llm-ui/pull/301
 [#300]: https://github.com/praveenc/local-llm-ui/pull/300
 [#298]: https://github.com/praveenc/local-llm-ui/pull/298
 [#293]: https://github.com/praveenc/local-llm-ui/pull/293
