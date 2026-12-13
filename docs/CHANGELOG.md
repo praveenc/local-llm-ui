@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added
 
-- A website for the project at [praveenc.github.io/local-llm-ui](https://praveenc.github.io/local-llm-ui/). It shows where a message goes for each provider, has a working copy of the questions panel, and gives the features and the install steps. It loads no file from another site. The **Pages** workflow publishes it from `site/` ([#298])
+- A website for the project at [praveenc.github.io/local-llm-ui](https://praveenc.github.io/local-llm-ui/). It shows a sample chat in the app, the providers, the features, and the install steps, in light and dark. It loads no file from another site. The **Pages** workflow publishes it from `site/` ([#298], [#300])
 
 ## [2.1.0] - 2026-12-10
 
@@ -737,6 +737,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#300]: https://github.com/praveenc/local-llm-ui/pull/300
 [#298]: https://github.com/praveenc/local-llm-ui/pull/298
 [#293]: https://github.com/praveenc/local-llm-ui/pull/293
 [#290]: https://github.com/praveenc/local-llm-ui/pull/290
