@@ -57,3 +57,18 @@ describe('lazyCodePlugin', () => {
     expect(importCount.value).toBe(1);
   });
 });
+
+describe('loadCodePlugin after a failed load', () => {
+  it('tries the import again', async () => {
+    vi.resetModules();
+    let fail = true;
+    vi.doMock('@streamdown/code', () => {
+      if (fail) throw new Error('The chunk did not load');
+      return { code: { name: 'shiki' } };
+    });
+    const { loadCodePlugin } = await import('../streamdown-code');
+    await expect(loadCodePlugin()).rejects.toThrow();
+    fail = false;
+    await expect(loadCodePlugin()).resolves.toMatchObject({ name: 'shiki' });
+  });
+});

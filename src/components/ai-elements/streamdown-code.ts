@@ -18,12 +18,18 @@ type HighlightCallback = Parameters<CodeHighlighterPlugin['highlight']>[1];
 let loaded: CodeHighlighterPlugin | undefined;
 let loading: Promise<CodeHighlighterPlugin> | undefined;
 
-/** Load the plugin once; later calls get the same promise */
+/** Load the plugin once; later calls get the same promise. A failed load is tried again. */
 export const loadCodePlugin = (): Promise<CodeHighlighterPlugin> => {
-  loading ??= import('@streamdown/code').then(({ code }) => {
-    loaded = code;
-    return code;
-  });
+  loading ??= import('@streamdown/code').then(
+    ({ code }) => {
+      loaded = code;
+      return code;
+    },
+    (error: unknown) => {
+      loading = undefined;
+      throw error;
+    }
+  );
   return loading;
 };
 
