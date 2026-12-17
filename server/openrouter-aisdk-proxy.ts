@@ -25,12 +25,6 @@ interface OpenRouterModelsResponse {
   data?: Array<{
     id: string;
     name: string;
-    description?: string;
-    context_length?: number;
-    pricing?: {
-      prompt: number;
-      completion: number;
-    };
     architecture?: { input_modalities?: unknown };
   }>;
 }
@@ -45,8 +39,9 @@ function inputModalitiesOf(model: { architecture?: { input_modalities?: unknown 
 const MODALITIES_TTL_MS = 60 * 60 * 1000;
 let modalitiesCache: { at: number; byModel: Map<string, string[]> } | null = null;
 
-function storeModalities(payload: OpenRouterModelsResponse): void {
-  if (!Array.isArray(payload.data)) return;
+/** Keep the list; false when the payload has no list */
+function storeModalities(payload: OpenRouterModelsResponse): boolean {
+  if (!Array.isArray(payload?.data)) return false;
   const byModel = new Map<string, string[]>();
   for (const model of payload.data) {
     if (typeof model.id === 'string') byModel.set(model.id, inputModalitiesOf(model));
@@ -54,6 +49,7 @@ function storeModalities(payload: OpenRouterModelsResponse): void {
   modalitiesCache = { at: Date.now(), byModel };
   // A fresh list ends the back-off of an earlier failed fetch
   listFailedAt = null;
+  return true;
 }
 
 /** How long a failed list fetch is remembered: no new fetch, and the free parser, in that time */
@@ -71,20 +67,29 @@ export function clearOpenRouterModalitiesCache(): void {
  * (fetched again after an hour). Empty when the list cannot load or has no such model. A failed
  * fetch is remembered for 60 s, so later requests do not wait on the list again.
  */
-async function modelInputModalities(modelId: string, apiKey: string): Promise<string[]> {
+async function modelInputModalities(
+  modelId: string,
+  apiKey: string,
+  abortSignal?: AbortSignal
+): Promise<string[]> {
   if (listFailedAt !== null && Date.now() - listFailedAt < LIST_FAILURE_TTL_MS) return [];
   if (!modalitiesCache || Date.now() - modalitiesCache.at > MODALITIES_TTL_MS) {
     let loaded = false;
     try {
       const response = await fetch(`${OPENROUTER_BASE_URL}/models`, {
         headers: { Authorization: `Bearer ${apiKey}` },
-        signal: AbortSignal.timeout(10_000),
+        // Stop ends the fetch, and OpenRouter gets 10 s to answer
+        signal: AbortSignal.any([
+          ...(abortSignal ? [abortSignal] : []),
+          AbortSignal.timeout(10_000),
+        ]),
       });
-      if (response.ok) {
-        storeModalities((await response.json()) as OpenRouterModelsResponse);
-        loaded = true;
-      }
-    } catch {
+      if (response.ok)
+        loaded = storeModalities((await response.json()) as OpenRouterModelsResponse);
+      else await response.body?.cancel();
+    } catch (error) {
+      // The browser left: not a failure of the list, so no back-off
+      if (abortSignal?.aborted) throw error;
       // No list: the model counts as one that cannot read files, so the free parser runs
     }
     if (loaded) {
@@ -109,9 +114,10 @@ async function modelInputModalities(modelId: string, apiKey: string): Promise<st
  */
 export async function pdfProviderOptions(
   modelId: string,
-  apiKey: string
+  apiKey: string,
+  abortSignal?: AbortSignal
 ): Promise<{ openrouter: { plugins: Array<{ id: string; pdf: { engine: string } }> } }> {
-  const modalities = await modelInputModalities(modelId, apiKey);
+  const modalities = await modelInputModalities(modelId, apiKey, abortSignal);
   const engine = modalities.includes('file') ? 'native' : 'cloudflare-ai';
   return { openrouter: { plugins: [{ id: 'file-parser', pdf: { engine } }] } };
 }
@@ -137,8 +143,9 @@ function extractOpenRouterError(rawBody: string): string | null {
 
   if (metadata) {
     const providerName = metadata.provider_name as string | undefined;
-    const raw = metadata.raw as string | undefined;
-    if (raw?.toLowerCase().includes('<!doctype html') || raw?.includes('403')) {
+    const raw = typeof metadata.raw === 'string' ? metadata.raw : '';
+    // An HTML block page, or a 403 status as a word (not a part of a number)
+    if (raw.toLowerCase().includes('<!doctype html') || /\b403\b/.test(raw)) {
       return providerName
         ? `${providerName} provider blocked the request (403). Try a different model.`
         : 'Provider blocked the request (403). Try a different model.';
@@ -166,6 +173,9 @@ function getSafeErrorMessage(error: unknown, fallback: string): string {
 
     if (err.name === 'AbortError') {
       return 'Request was cancelled.';
+    }
+    if (err.name === 'TimeoutError') {
+      return 'OpenRouter did not answer in time.';
     }
 
     // Extract from raw response body (OpenRouter JSON with provider errors)
@@ -253,7 +263,7 @@ async function handleModelsRequest(req: IncomingMessage, res: ServerResponse): P
     res.end(JSON.stringify({ provider: 'openrouter', models }));
   } catch (error) {
     console.error('OpenRouter models proxy error:', errorForLog(error));
-    res.statusCode = 500;
+    res.statusCode = (error as { name?: unknown } | null)?.name === 'TimeoutError' ? 504 : 500;
     res.setHeader('Content-Type', 'application/json');
     res.end(
       JSON.stringify({
@@ -284,14 +294,15 @@ export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
     const request = await readChatRequest(req, res);
     if (!request) return; // 413 or 400 already sent
 
-    // The files as this provider's parts (D-A c); a type that it cannot take is a 400
-    const messages = modelMessagesOr400(res, request.messages, 'openrouter');
-    if (!messages) return; // 400 already sent
-
+    // Before the file decode: a bad model id needs no work on the files
     if (!MODEL_ID_PATTERN.test(request.model)) {
       sendJsonError(res, 400, 'Invalid model ID format');
       return;
     }
+
+    // The files as this provider's parts (D-A c); a type that it cannot take is a 400
+    const messages = modelMessagesOr400(res, request.messages, 'openrouter');
+    if (!messages) return; // 400 already sent
 
     const apiKey = req.headers['x-api-key'] as string | undefined;
     if (!apiKey) {
@@ -308,7 +319,7 @@ export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
 
     await runChatStream(res, request, messages, webSearchProviders, {
       logPrefix: 'OpenRouter AI SDK Proxy error:',
-      call: async () => ({
+      call: async (abortSignal) => ({
         model: createOpenAICompatible({
           name: 'openrouter',
           baseURL: OPENROUTER_BASE_URL,
@@ -317,14 +328,13 @@ export function createOpenRouterAISDKProxy(): Connect.NextHandleFunction {
         })(request.model),
         // A PDF for a model that cannot read files: the free parser, never the paid default
         ...(hasPdf(request.messages) && {
-          providerOptions: await pdfProviderOptions(request.model, apiKey),
+          providerOptions: await pdfProviderOptions(request.model, apiKey, abortSignal),
         }),
         // Sent to OpenRouter as reasoning_effort, only for models that accept it
         ...buildReasoningParams('openrouter', request.model, request.thinkingEffort),
       }),
       errorMessage: (error) => getSafeErrorMessage(error, 'OpenRouter request failed'),
-      streamError: (error) =>
-        capErrorText(getSafeErrorMessage(error, 'OpenRouter streaming error')),
+      streamError: (error) => getSafeErrorMessage(error, 'OpenRouter streaming error'),
     });
   };
 }
