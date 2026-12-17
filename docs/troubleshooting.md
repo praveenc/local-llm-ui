@@ -21,7 +21,9 @@ This guide tells you what to do when the app does not work as you expect.
 2. Do the check for your provider:
    - **Ollama:** Make sure that Ollama runs and that `ollama list` shows one or more models.
    - **LM Studio:** Make sure that the LM Studio server runs on port `1234`.
+   - **Splash:** Make sure that Splash runs (`splash serve`) on port `8000`. For another port, set `SPLASH_PORT` before you start the app.
    - **Amazon Bedrock:** Make sure that the AWS credentials are set on the computer that runs the app. Make sure that the IAM permissions are correct.
+   - **Kiro:** Make sure that Kiro CLI is installed. Sign in to Kiro in **Preferences → Providers**.
    - **Providers with an API key:** Look at the key in **Preferences → Providers**. A provider without a key cannot be the default provider. If you remove the key of the default provider, Preferences shows **Not saved** until you select a different default provider. Changes to other settings still save.
 
 ## "Cannot connect" error
