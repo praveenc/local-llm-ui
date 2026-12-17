@@ -66,6 +66,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - A theme or an API key that you save in another tab now applies at once. Before, it applied after a reload ([#308])
 - Closing the dialog during a Kiro sign-in now stops the sign-in on the server ([#308])
 - **Regenerate** in one chat now works while a resend in another chat waits for its stopped reply ([#308])
+- After the first MCP import in an empty **MCP Servers** tab, the import result now stays on screen ([#309])
+- In the question panel, ↑ and ↓ now move between checkboxes, and the clock stops at 0:00. Screen readers hear "1 minute" at 60 seconds and "No time" at 0:00. Clearing **Other** no longer moves the focus to its text field ([#309])
+- The Splash logo in the model picker and the Cerebras logo now show in dark mode. Before, they were black on a dark background ([#309])
+- The MCP tools button now closes its popover while a server check runs. Before, the button was disabled during the check ([#309])
+- Cmd/Ctrl+K and `/` now do nothing while a dialog or a popover has the focus. Before, they opened the model picker behind the dialog or moved the focus out of it ([#309])
+- A file that you add while a message is sending now stays attached. Before, the send removed it ([#309])
+- **Saved Prompts** now says "No prompts match" when the search or the category finds nothing ([#309])
+- **Save Prompt** now stays open while it saves ([#309])
+- A search in the Kiro sessions list now says that no session matches. Before, the list was blank ([#309])
+- In **Preferences**, **Time to answer a question** is now off while **Let the model ask questions** is off ([#309])
+- After a failed load, code highlighting now loads again on the next code block. Before, code stayed plain text until a page reload ([#309])
+- The MCP documentation link now opens the MCP docs. Before, it opened the MCP Inspector page ([#309])
+- The **Saved prompts** popover and the `/` menu now open above the chat input, as the other popovers of the chat input do ([#309])
 
 ## [2.1.0] - 2026-12-10
 
@@ -791,6 +804,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#309]: https://github.com/praveenc/local-llm-ui/pull/309
 [#308]: https://github.com/praveenc/local-llm-ui/pull/308
 [#307]: https://github.com/praveenc/local-llm-ui/pull/307
 [#306]: https://github.com/praveenc/local-llm-ui/pull/306
