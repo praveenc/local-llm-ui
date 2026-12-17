@@ -29,14 +29,14 @@ This document captures security findings, hardening patterns, and best practices
 ```
 Browser (untrusted)
   → HTTP request body (untrusted — user can modify via devtools)
-    → Vite dev server proxy (server/*.ts)
+    → Local server routes (server/*.ts, in the Vite server or `npm start`)
       → MCP stdio child process (semi-trusted — user-configured)
       → MCP HTTP/SSE remote server (untrusted — arbitrary URL)
       → LLM provider API (trusted — AWS, Anthropic, etc.)
     → Response to browser (must sanitize)
 ```
 
-**Key principle**: Everything from the client request body is untrusted. MCP configs, model names, temperature values, tool arguments — all must be validated server-side.
+**Key principle**: Everything from the client request body is untrusted. MCP configs, model names, token limits, tool arguments — all must be validated server-side.
 
 ---
 
@@ -185,7 +185,7 @@ The check removes the trailing dots of the host first. DNS reads `localhost.` as
 - **No keys.** The file has `{ "version": 1, "enabled": [...] }` and nothing else. The API keys stay in the browser preferences.
 - **Strict request, loose file.** `POST /api/providers` takes JSON of at most 1 KB with `{ enabled }`. Every entry must be a known provider id, and at least one must be there. Else the answer is `400`. The file reader drops unknown ids. A file that is not a regular file, belongs to another user, is larger than 1 KB, does not parse, has another version, or has no known id counts as "not set up".
 - **Same-origin guard.** It runs after the guard (SEC-13) in `createLocalApi`. A cross-site page gets `403`, and a body that is not JSON gets `415`. `GET /api/providers` only reads. Another method gets `405` with `Allow: GET, POST`.
-- **The gate.** The same middleware runs before every provider proxy and before `server.proxy`. It maps each route prefix to one provider (`routeProvider`) and answers `403` for a provider that is off. `/api/aisdk` serves three providers, so the gate reads the `provider` query parameter, and the Groq and Cerebras chat route refuses a body that names another provider than the query. `/api/bedrock-aisdk/mcp-status` serves the MCP check of the whole app, so the gate lets it through. While the file is not set up, every provider is on.
+- **The gate.** The same middleware runs before every provider proxy and before the plain proxies. It maps each route prefix to one provider (`routeProvider`) and answers `403` for a provider that is off. `/api/aisdk` serves three providers, so the gate reads the `provider` query parameter, and the Groq and Cerebras chat route refuses a body that names another provider than the query. `/api/bedrock-aisdk/mcp-status` serves the MCP check of the whole app, so the gate lets it through. While the file is not set up, every provider is on.
 - **Logs.** The log names a reason and a provider id or a count. It never shows a path or the file content.
 
 **Accepted risk**: the server keeps the last read in memory. A change to the file by hand while the dev server runs applies only after a restart.
@@ -272,7 +272,7 @@ if (body === null) return; // 413 already sent
 **After** (`server/security.ts: capMaxTokens()`):
 - Default: **2,048** tokens
 - Cap: **32,768** tokens
-- Applied to all 6 proxy files that set `maxOutputTokens` / `max_tokens`
+- Applied in `chat-stream.ts` (the shared stream of the AI SDK chat proxies), `bedrock-aisdk-proxy.ts`, and `mantle-proxy.ts`
 
 ```typescript
 maxOutputTokens: capMaxTokens(request.max_tokens), // Math.min(val ?? 2048, 32768)
@@ -396,7 +396,7 @@ Kiro asks before it runs a shell command or writes a file. The question goes thr
 - **No lock in the app.** When another program holds the session, the chat shows Kiro's own text (cut to 300 characters, in single spaces). The text names the other program and its process number, and no path.
 - **Errors and logs.** The browser gets plain words in `{ error }`: "Kiro has no session with this id.", "Kiro is answering in this session. Try again when the reply ends.", and "Kiro could not open this session. See the terminal that runs npm run dev." The terminal gets the counts and the times: the sessions kept and all sessions, and for an import the turns, the messages, the bytes, and the time. No title, folder, message text, tool input or output, or session id is logged.
 - **The exact check (K11d).** `POST /api/kiro/sessions/open` takes an optional `ifUpdatedAfter`. The parser accepts only an ISO time with a zone (`Z` or `±hh:mm`) of at most 40 characters that `Date.parse` reads, and gives 400 otherwise. The value is only compared with Kiro's time; it never names a file or a session. With it, the server finds the session's folder in its `session.json` (the checks of SEC-16), and reads Kiro's time with a `session/list` of that folder, capped at 1 s. The id must be in Kiro's list: in the folder list or, when that read fails, is slow, or lacks the id, in the full list. Otherwise the answer is 404 and nothing is loaded, because a `session/load` of an id that Kiro does not list would make a new session. The same instant gives `{ unchanged: true, updatedAt }` with no load. A reply that runs in the session, or a folder list that shows the session as not idle, gives 409 with no load. A failed read never gives `unchanged`. No answer has a `cwd` or a path.
-- **Browser storage.** An import writes the conversation and its messages in one Dexie transaction and checks again that the session is not imported. **Delete** removes the conversation from the app only (D13): Kiro's files are not touched.
+- **Browser storage.** An import writes the conversation and its messages in one storage operation, which the local server runs in one SQLite transaction, and checks again that the session is not imported. **Delete** removes the conversation from the app only (D13): Kiro's files are not touched.
 
 ### SEC-19: The Kiro Account Credits Route
 
@@ -541,7 +541,7 @@ Splash is a local server. The server reaches it with its own `fetch` and the AI 
 
 ### API Keys in localStorage (Known Limitation)
 
-Six API keys (one of them optional, Splash) + MCP auth headers are stored in plaintext `localStorage`. This is inherent to the local-first, no-backend-auth architecture.
+Nine API keys + MCP auth headers are stored in plaintext `localStorage`: five provider keys, the optional Splash key, and three web search keys (Brave Search, Exa, Tavily). This is inherent to the local-first, no-backend-auth architecture.
 
 The keys are in one place only: the preferences object (`local-llm-ui-preferences`). The model list services get the key as an argument of `getModels`. They keep no copy, and no other `localStorage` entry holds a key. `migrateLegacyApiKeys` (`src/utils/legacyApiKeys.ts`, called in `src/main.tsx` before the first render) moves the keys of the older entries (`GROQ_API_KEY`, `CEREBRAS_API_KEY`, `ANTHROPIC_API_KEY`, `OPENROUTER_API_KEY`) into the preferences once. The preferences value wins when both differ, the log has the key name and never the value, and it removes an older entry only after a read-back of the preferences matches. A preferences blob that does not parse is never written, and blocked storage removes nothing.
 
@@ -556,7 +556,7 @@ The keys are in one place only: the preferences object (`local-llm-ui-preference
 
 - **Markdown**: Rendered via `Streamdown` which uses `rehype-sanitize` — robust XSS mitigation
 - **Code blocks**: Rendered via Shiki syntax highlighter (trusted processor, not raw HTML)
-- **`dangerouslySetInnerHTML`**: Only used in `code-block.tsx` for Shiki output — NOT for raw LLM content
+- **`dangerouslySetInnerHTML`**: Not used in `src/`. Streamdown renders the Shiki output of code blocks (`streamdown-code.ts`)
 - **Web search results**: a tool gives the result URLs. `parseSearchResults` (`src/utils/toolResults.ts`) keeps only `http` and `https` URLs, so a `javascript:` or `data:` URL never becomes a link.
 
 ---
@@ -639,9 +639,9 @@ All shared utilities live in `server/security.ts`:
 | `checkApiRequest(req)` | The rules of the guard; returns `null` or a 403/415 rejection | `createApiGuard()` |
 | `readBodyWithLimit(req, res, maxSize?)` | Read body with a limit in bytes (default 10MB), returns null + 413 on overflow | All routes that read a body |
 | `limitStreamedBody(req, res, maxSize?)` | Limit a body that a proxy pipes upstream; 413 and destroy over the limit (SEC-07) | `/api/ollama`, `/api/lmstudio` (`PLAIN_PROXY_BODY_LIMIT`, 16 KB), in `server/plain-proxy.ts` |
-| `readChatRequest(req, res, options?)` | Body limit, JSON, and the chat field checks; 400/413 JSON and null on a bad body (SEC-22) | All 7 chat proxies |
-| `startEventStream(res)` | Set the SSE headers, right before the stream loop | All 7 chat proxies |
-| `abortOnClose(res)` | An `AbortSignal` that aborts when the browser closes the response before it ends | All 7 chat proxies |
+| `readChatRequest(req, res, options?)` | Body limit, JSON, and the chat field checks; 400/413 JSON and null on a bad body (SEC-22) | All 8 chat proxies |
+| `startEventStream(res)` | Set the SSE headers, right before the stream loop | All 8 chat proxies |
+| `abortOnClose(res)` | An `AbortSignal` that aborts when the browser closes the response before it ends | All 8 chat proxies |
 | `sendJsonError(res, status, message)` | JSON error with `Cache-Control: no-store`, text capped at 500 characters | Chat proxies, body limits |
 | `sendJson(res, status, body, headers?)` | JSON reply with `Cache-Control: no-store` and `Content-Length`; returns the size in bytes | Kiro, MCP import, provider choice, and the Groq/Cerebras/Anthropic model list routes |
 | `capErrorText(text)` | Cut an error text to 500 characters | Every error text sent to the browser |
