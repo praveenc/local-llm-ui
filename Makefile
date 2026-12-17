@@ -83,7 +83,7 @@ fix:
 
 # Clean
 clean:
-	@rm -rf dist node_modules/.cache .eslintcache
+	@rm -rf dist dist-server dist-site node_modules/.cache .eslintcache
 	@echo "✓ Cleaned"
 
 # Help (auto-generated from comments would be better, but keeping simple)

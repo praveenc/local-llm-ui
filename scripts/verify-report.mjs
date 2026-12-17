@@ -14,7 +14,6 @@
 import { execFileSync } from 'node:child_process';
 import {
   appendFileSync,
-  existsSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -43,7 +42,7 @@ const branch = process.env.GITHUB_HEAD_REF || git('rev-parse', '--abbrev-ref', '
 // ─── Lines by area ───────────────────────────────────────────────────────────
 
 const area = (file) => {
-  if (/(^|\/)(__tests__|e2e)\/|\.test\.tsx?$/.test(file)) return 'tests';
+  if (/(^|\/)(__tests__|e2e)\/|^src\/test\/|\.test\.tsx?$/.test(file)) return 'tests';
   if (file.startsWith('docs/') || file.endsWith('.md')) return 'docs';
   if (/^(src|server)\//.test(file) || file === 'vite.config.ts') return 'product';
   return 'other';
@@ -58,9 +57,13 @@ for (const row of git('diff', '--numstat', base).split('\n').filter(Boolean)) {
   lines[area(file)][1] += Number(removed);
   if (area(file) === 'product' && Number(added) > 0) productFiles.push(file);
 }
-const untracked = git('ls-files', '--others', '--exclude-standard').split('\n').filter(Boolean);
-for (const file of untracked) {
-  const text = readFileSync(join(ROOT, file), 'utf8');
+const untracked = git('ls-files', '--others', '--exclude-standard')
+  .split('\n')
+  .filter(Boolean)
+  .map((file) => ({ file, text: readFileSync(join(ROOT, file), 'utf8') }))
+  // A binary file (an image) has no lines to count. Git also gives '-' for its numstat.
+  .filter(({ text }) => !text.includes('\0'));
+for (const { file, text } of untracked) {
   lines[area(file)][0] += text.split('\n').length;
   if (area(file) === 'product') productFiles.push(file);
 }
@@ -75,8 +78,8 @@ const shortcuts = git('diff', '-U0', base)
   .split('\n')
   .filter((l) => l.startsWith('+') && !l.startsWith('+++') && isShortcut(l.slice(1)))
   .map((l) => l.slice(1).trim());
-for (const file of untracked) {
-  for (const l of readFileSync(join(ROOT, file), 'utf8').split('\n')) {
+for (const { text } of untracked) {
+  for (const l of text.split('\n')) {
     if (isShortcut(l)) shortcuts.push(l.trim());
   }
 }
@@ -140,8 +143,10 @@ function bundleSize(cwd) {
 const head = { knip: knipFindings(ROOT), size: bundleSize(ROOT) };
 const baseDir = mkdtempSync(join(tmpdir(), 'verify-base-'));
 let baseResult;
+let added = false;
 try {
   git('worktree', 'add', '--detach', baseDir, base);
+  added = true;
   // The base uses this checkout's packages: an install would take minutes
   symlinkSync(join(ROOT, 'node_modules'), join(baseDir, 'node_modules'));
   let size = null;
@@ -152,7 +157,9 @@ try {
   }
   baseResult = { knip: knipFindings(baseDir), size };
 } finally {
-  if (existsSync(baseDir)) git('worktree', 'remove', '--force', baseDir);
+  // If `worktree add` fails, its error is the one to show, not an error of `worktree remove`
+  if (added) git('worktree', 'remove', '--force', baseDir);
+  rmSync(baseDir, { recursive: true, force: true });
 }
 const newFindings = [...head.knip].filter((f) => !baseResult.knip.has(f)).sort();
 

@@ -81,6 +81,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The MCP documentation link now opens the MCP docs. Before, it opened the MCP Inspector page ([#309])
 - The **Saved prompts** popover and the `/` menu now open above the chat input, as the other popovers of the chat input do ([#309])
 - In dark mode, small shadows (outline buttons and fields) now use the dark shadow. The Cosmic Night dark theme no longer uses its blue light-mode shadows ([#310])
+- Vite is now 8.3.8, which fixes advisory GHSA-p4f5-76q4-ffq7. Before, a dev server that you opened on the network permitted remote code execution ([#311])
+- The website now has valid HTML, a main landmark, and labelled navigation, and it lists all 10 providers. With reduced motion, its sample chat shows the final state at once ([#311])
+- `make e2e` now works after `make clean`. Before, the browser scenarios started the standalone server with no built app ([#311])
 
 ## [2.1.0] - 2026-12-10
 
@@ -806,6 +809,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#311]: https://github.com/praveenc/local-llm-ui/pull/311
 [#310]: https://github.com/praveenc/local-llm-ui/pull/310
 [#309]: https://github.com/praveenc/local-llm-ui/pull/309
 [#308]: https://github.com/praveenc/local-llm-ui/pull/308

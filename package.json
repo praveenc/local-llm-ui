@@ -1,7 +1,7 @@
 {
   "name": "local-llm-ui",
   "version": "2.1.0",
-  "description": "A chat app for local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Built with React, TypeScript, Vite, and shadcn/ui",
+  "description": "A chat app for local models (Ollama, LM Studio, Splash), cloud models (Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Built with React, TypeScript, Vite, and shadcn/ui",
   "type": "module",
   "bin": {
     "local-llm-ui": "bin/local-llm-ui.mjs"
@@ -47,18 +47,18 @@
     "e2e": "playwright test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"{src,server,e2e,scripts,bin}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
-    "format:check": "prettier --check \"{src,server,e2e,scripts,bin}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
+    "format": "prettier --write \"{src,server,e2e,scripts,bin,site}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,html}\" \"*.{ts,js,json,html}\"",
+    "format:check": "prettier --check \"{src,server,e2e,scripts,bin,site}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,html}\" \"*.{ts,js,json,html}\"",
     "preview": "vite preview",
     "demo:svg": "node scripts/make-demo-svg.mjs",
     "prepare": "husky"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx}": [
+    "*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write"
     ],
-    "*.{mjs,json,css,scss,md}": [
+    "*.{js,jsx,mjs,json,css,scss,html}": [
       "prettier --write"
     ]
   },
@@ -90,7 +90,6 @@
     "@radix-ui/react-tabs": "^1.2.1",
     "@radix-ui/react-tooltip": "^1.4.1",
     "@streamdown/code": "^2.0.0",
-    "@tailwindcss/vite": "^4.3.4",
     "@tanstack/react-query": "^5.106.1",
     "ai": "^7.0.163",
     "better-sqlite3": "^12.11.1",
@@ -108,7 +107,6 @@
     "sonner": "^2.0.8",
     "streamdown": "^2.7.1",
     "tailwind-merge": "^3.7.0",
-    "tailwindcss": "^4.3.4",
     "tokenlens": "^1.3.1",
     "use-stick-to-bottom": "^1.1.6",
     "zod": "^4.6.7"
@@ -116,6 +114,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@playwright/test": "^1.65.2",
+    "@tailwindcss/vite": "^4.3.4",
     "@testing-library/jest-dom": "^7.0.1",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.8",
@@ -135,9 +134,10 @@
     "knip": "^6.50.0",
     "lint-staged": "^17.6.0",
     "prettier": "^3.9.10",
+    "tailwindcss": "^4.3.4",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.72.1",
-    "vite": "^8.3.6",
+    "vite": "^8.3.8",
     "vitest": "^5.1.0"
   },
   "overrides": {

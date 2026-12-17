@@ -9,6 +9,7 @@ export default defineConfig([
   globalIgnores([
     'dist',
     'dist-server',
+    'dist-site',
     '.pi',
     '.agents',
     '.claude',
@@ -27,6 +28,11 @@ export default defineConfig([
       ecmaVersion: 2020,
       globals: globals.browser,
     },
+  },
+  {
+    // The server and the Playwright runner run in Node.js, not in a browser
+    files: ['server/**/*.ts', 'e2e/**/*.ts'],
+    languageOptions: { globals: globals.node },
   },
   {
     // Playwright fixtures call `use()`, which is not the React hook
