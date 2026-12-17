@@ -29,7 +29,7 @@ In a new chat, the chat input is in the middle of the window, below the question
 The chat input has two groups of controls below the text box:
 
 - **Left:** the **+** menu (add photos or files, save the text as a prompt), the model picker, and the thinking effort.
-- **Right:** web search (when a search key is set), MCP tools, and inference settings. After the first reply, this group also shows the context usage. For a Kiro model, this group shows **Agent** and **Options** instead of web search, MCP tools, and inference settings. On a narrow window, the word **Agent** is hidden and the button shows only the agent name.
+- **Right:** **Saved prompts**, web search (when a search key is set), MCP tools, and inference settings. After the first reply, this group also shows the context usage. For a Kiro model, this group shows **Agent** and **Options** instead of web search, MCP tools, and inference settings. On a narrow window, the word **Agent** is hidden and the button shows only the agent name.
 
 To start a new chat, click **New chat** (the pencil button in the header) or **New Conversation** in the sidebar. You can do this while a reply is running. See [Run more than one chat](#run-more-than-one-chat).
 
@@ -74,6 +74,7 @@ The **Thinking** button shows for these models:
 | OpenRouter | Claude 4 and later, OpenAI reasoning models |
 | Groq | gpt-oss |
 | Ollama | Models that Ollama lists with the "thinking" capability (Ollama 0.6 or later) |
+| Splash | Models that Splash lists with reasoning effort levels |
 | Kiro | Models that Kiro lists with effort levels or a thinking switch. The menu shows only the levels of the model. |
 
 Some models have fewer levels:
@@ -152,7 +153,7 @@ The chat shows the quote as an indented block. **Send to Fork** needs a selected
 
 To change one of your messages and send it again:
 
-1. Put the pointer on your message. Two icons show under it: **Copy message** and the pencil icon, **Edit message**. Click the pencil icon. On a touch screen, the icons are always visible.
+1. Put the pointer on your message. Three icons show under it: **Copy message**, **Save as prompt**, and the pencil icon, **Edit message**. Click the pencil icon. On a touch screen, the icons are always visible.
 2. Change the text.
 3. Click **Send**, or push **Enter**. Push **Shift+Enter** for a new line. Push **Escape** or click **Cancel** to keep the message as it is.
 

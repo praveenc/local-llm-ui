@@ -17,7 +17,7 @@ data: [DONE]\n\n
 ### Key Parameters
 
 - Use `maxOutputTokens` (not `maxTokens`) for AI SDK
-- Claude 4.x models (4, 4.5, 4.6+) don't support both `temperature` and `top_p` simultaneously
+- The app does not send `temperature` or `top_p`: models use their own defaults
 - Always filter empty messages before sending to API
 
 ### Usage Metrics
@@ -30,7 +30,6 @@ data: [DONE]\n\n
 
 All chat functionality routes through server-side proxies in `server/` directory. Client services (`src/services/`) only handle:
 - `getModels()` - Fetch available models
-- `checkConnection()` - Verify provider connectivity
 
 This architecture:
 - Keeps API keys server-side (AWS credentials, etc.)
@@ -129,8 +128,7 @@ const bedrock = createAmazonBedrock({
 
 **Implementation Notes**:
 1. Credentials via AWS SDK credential provider chain
-2. Claude 4.x models require either `temperature` OR `topP`, not both — see [Claude 4.x Temperature/TopP Mutual Exclusion](#claude-4x-temperaturetopp-mutual-exclusion) below
-3. File attachments converted to `{ type: 'file', data: Uint8Array, mediaType }` format
+2. File attachments converted to `{ type: 'file', data: Uint8Array, mediaType }` format
 
 **Files**:
 - `server/bedrock-aisdk-proxy.ts` - Server-side proxy
@@ -238,7 +236,7 @@ Small token costs (fractions of a cent) were displaying as `$0.00` due to curren
 
 **Files**:
 - `server/anthropic-aisdk-proxy.ts` - Server-side proxy
-- `src/services/aisdk.ts` - Client service (getModels, checkConnection)
+- `src/services/aisdk.ts` - Client service (getModels)
 - `src/utils/pricing.ts` - Price table and cost calculation
 
 ---
@@ -263,7 +261,7 @@ Small token costs (fractions of a cent) were displaying as `$0.00` due to curren
 
 ### 4. Z-Index Stacking
 
-- Prompt input: `z-[1000]`
+- Chat input container: `z-20`
 - Popovers/dialogs: `z-[1100]`
 - Ensure consistent stacking across components
 
@@ -318,7 +316,7 @@ try {
 
 ### 8. Popover Z-Index in Stacked Layout
 
-The chat input container uses `z-[1000]`. Any popover rendered from a button inside it (like MCP tools indicator) will appear BEHIND it unless explicitly given a higher z-index. Fix: use `z-[1100]` on `PopoverContent` and `side="top"` to render above the toolbar.
+The chat input container uses `z-20`. The popovers of the chat input (MCP tools, saved prompts, session options) use `z-[1100]` and `side="top"`, so they show above the chat input and its toolbar.
 
 ### 9. Lucide Icons Don't Accept `title` Prop
 
@@ -381,12 +379,12 @@ server/
 src/services/
 ├── aisdk.ts      # Groq/Cerebras/Anthropic (getModels)
 ├── bedrock.ts    # Bedrock (getModels)
-├── conversationService.ts  # Conversation persistence (Dexie/IndexedDB)
+├── conversationService.ts  # Conversation persistence (SQLite on the local server)
 ├── lmstudio.ts   # LM Studio (getModels)
 ├── mantle.ts     # Mantle (getModels)
 ├── ollama.ts     # Ollama (getModels)
 ├── openrouter.ts # OpenRouter (getModels)
-├── promptsService.ts   # Saved prompts (Dexie/IndexedDB)
+├── promptsService.ts   # Saved prompts (SQLite on the local server)
 └── types.ts      # Shared types (ModelInfo)
 ```
 
@@ -487,7 +485,7 @@ const result = streamText({
 - `server/lmstudio-aisdk-proxy.ts` - Server-side abort (fetch signal)
 - `src/hooks/useChat.ts` - Client-side abort + wasInterrupted state
 - `src/components/ai-elements/prompt-input.tsx` - Button type switching
-- `src/components/chat/ChatContainer.tsx` - InterruptedIndicator component
+- `src/components/chat/ChatContainer.tsx` - `UnansweredTurnRow` with `stopped` after an interrupted reply
 
 ---
 
@@ -507,7 +505,7 @@ const client = await createMCPClient({
   transport: new Experimental_StdioMCPTransport({
     command: 'node',
     args: ['server.js'],
-    env: { ...process.env, MY_VAR: 'value' },
+    env: { ...getSafeEnv(), MY_VAR: 'value' }, // never all of process.env (SEC-02)
   }),
 });
 
@@ -539,7 +537,7 @@ const tools = await client.tools();
 
 6. **Stdio Transport Import Path**: The stdio transport is at `@ai-sdk/mcp/mcp-stdio`, NOT `@ai-sdk/mcp`. This is an `Experimental_` prefixed export — API may change.
 
-7. **Env Inheritance for Stdio**: Stdio servers often need the parent process's PATH and other env vars. Always spread `process.env` before user-defined env: `{ ...process.env, ...config.env }`.
+7. **Env Inheritance for Stdio**: Stdio servers often need the parent process's PATH and other env vars. Do not spread `process.env`: it gives AWS credentials and API keys to the child (SEC-02). Spread the safe allowlist before the user-defined env: `{ ...getSafeEnv(), ...config.env }` (`server/mcp-manager.ts`).
 
 8. **Tool Merging with Existing Tools**: MCP tools are plain objects compatible with `streamText({ tools })`. They can be spread alongside other tools (e.g., Tavily): `{ ...webSearchTools, ...mcpTools }`. Pass `undefined` (not `{}`) when no tools are configured to avoid unnecessary tool-use behavior.
 
@@ -587,48 +585,6 @@ Zed editor-inspired form in Preferences → MCP Servers tab:
 
 ---
 
-## Claude 4.x Temperature/TopP Mutual Exclusion
-
-**Date**: 2026-03-04
-
-**Affected Models**: All Claude 4.x family — Claude 4, Claude 4.5 (Sonnet/Opus/Haiku), Claude 4.6+
-
-**The Problem**: Claude 4.x models return an error when both `temperature` and `topP` are set in the same request. This is an API-level constraint from Anthropic — you must send one OR the other, never both.
-
-**Detection Regex**: 
-```typescript
-const isClaude4x = /claude[.-](?:sonnet|haiku|opus)-4(?:[.-]|$)/i.test(modelId);
-```
-
-This regex is future-proofed for 4.7, 4.8, etc. It matches model IDs like:
-- `anthropic.claude-sonnet-4-20250514-v1:0` (Bedrock)
-- `claude-opus-4-5-20251101` (Anthropic direct)
-- `us.anthropic.claude-haiku-4-6-20260101-v1:0` (Bedrock inference profile)
-
-**Fix Pattern** (applied in all 4 affected files):
-```typescript
-...(isClaude4x
-  ? temperature !== undefined
-    ? { temperature }
-    : top_p !== undefined
-      ? { topP: top_p }
-      : { temperature: 0.3 }  // sensible default
-  : {
-      temperature: temperature ?? 0.3,
-      topP: top_p ?? 0.95,
-    }),
-```
-
-**Key Learning**: The original code only checked for `sonnet-4-5` as a hardcoded string. When Claude 4.6 was released, the same error reappeared. Using a regex that matches the entire 4.x family prevents this class of regression.
-
-**Files**:
-- `server/bedrock-aisdk-proxy.ts`
-- `server/bedrock-proxy.ts`
-- `server/anthropic-aisdk-proxy.ts`
-- `src/hooks/useChat.ts`
-
----
-
 ## Web Search Providers with Fallback
 
 **Date**: 2026-11-09
@@ -658,7 +614,7 @@ The `webSearch` tool calls Brave Search, Exa, or Tavily with `fetch`. It replace
 
 5. **Server only**: the three APIs do not send `Access-Control-Allow-Origin`, so a browser cannot call them directly.
 
-6. **Brave terms**: the Brave terms do not let an app store or cache search results. Tool results stay in the user's own browser (IndexedDB) with the chat history. The server does not keep them.
+6. **Brave terms**: the Brave terms do not let an app store or cache search results. Tool results stay with the chat history in the local database on the user's own computer. No remote service keeps them.
 
 ---
 

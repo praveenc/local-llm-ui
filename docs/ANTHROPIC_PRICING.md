@@ -31,7 +31,7 @@ The table also keeps Claude Sonnet 3.7, Haiku 3.5, Opus 3, and Haiku 3 at their 
 
 - **Each model call is priced on its own.** With tools on, one reply can have several model calls. The server sends the usage of each call (`server/usage.ts`). This matters for Claude Haiku 5.5: a call with a prompt over 100,000 tokens pays the higher prices, and the other calls do not.
 - **Cache tokens.** The input tokens include the tokens read from and written to the prompt cache. The app bills those tokens at the cache prices and the rest at the input price.
-- **Amazon Bedrock.** A global inference profile (`global.anthropic.…`) uses the prices above. A regional profile (for example `us.anthropic.…`) or a model ID without a profile costs 10% more for Claude 4.5 and later. The app treats the Bedrock price as equal to the Claude API price. For the official Bedrock prices, see [aws.amazon.com/bedrock/pricing](https://aws.amazon.com/bedrock/pricing/).
+- **Amazon Bedrock.** A global inference profile (`global.anthropic.…`) uses the prices above. A regional profile (for example `us.anthropic.…`) or a model ID without a profile costs 10% more for Claude 4.5 and later, and the app adds these 10%. The app uses the Claude API prices as the Bedrock base prices. For the official Bedrock prices, see [aws.amazon.com/bedrock/pricing](https://aws.amazon.com/bedrock/pricing/).
 - **OpenRouter.** Claude models on OpenRouter use the prices above. OpenRouter can add its own fees. A free model (an id that ends in `:free`) shows "Free".
 - **Other cloud models** use the price from the tokenlens catalog, when it has one. Cache tokens are then billed at the input price.
 - **Local models** (Ollama, LM Studio, and Splash) cost nothing. The app shows "Free".

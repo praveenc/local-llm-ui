@@ -25,7 +25,7 @@ test('a failed web search shows a toast with the reason of each provider', async
     })
   );
   await page.goto('/');
-  await sendMessage(page, 'What is new?');
+  await sendMessage(page, 'What is new in search quotas?');
 
   const toast = page
     .getByRole('region', { name: /Notifications/ })
@@ -50,7 +50,7 @@ test('a fallback after a rate limit shows a warning toast', async ({ page, fakeC
     })
   );
   await page.goto('/');
-  await sendMessage(page, 'What is new?');
+  await sendMessage(page, 'What is new after a rate limit?');
 
   const toast = page
     .getByRole('region', { name: /Notifications/ })

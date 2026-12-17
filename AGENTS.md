@@ -12,7 +12,7 @@ Keep this file short. It loads into every agent session. Put long explanations i
 
 ## Project
 
-Local LLM UI is a React chat app for 9 model providers: Ollama, LM Studio, Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras, and Kiro (Kiro CLI 3 over the Agent Client Protocol). Stack: TypeScript (strict), React 19, Vite 8, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, SQLite (`better-sqlite3`) through the local server (`server/storage/`), the AI SDK, and Vitest.
+Local LLM UI is a React chat app for 10 model providers: Ollama, LM Studio, Splash, Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras, and Kiro (Kiro CLI 3 over the Agent Client Protocol). Stack: TypeScript (strict), React 19, Vite 8, Tailwind CSS 4, shadcn/ui (Radix), TanStack Query, SQLite (`better-sqlite3`) through the local server (`server/storage/`), the AI SDK, and Vitest.
 
 How it works: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Read the part that you change before you change it.
 

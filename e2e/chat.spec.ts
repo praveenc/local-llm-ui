@@ -12,7 +12,7 @@ test('a reply streams in and the chat is still there after a reload', async ({
   await expect(chat.getByText('Say hello')).toBeVisible();
   await expect(chat.getByText('Hello from the fake model.')).toBeVisible();
 
-  // The chat is stored in IndexedDB: it shows in the sidebar after a reload
+  // The server stores the chat in SQLite: it shows in the sidebar after a reload
   await page.reload();
   const conversations = page.getByRole('navigation', { name: 'Conversations' });
   await conversations.getByRole('button', { name: 'Say hello', exact: true }).click();

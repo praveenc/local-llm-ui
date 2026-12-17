@@ -24,7 +24,9 @@ Playwright runs the real dev server and the real UI in Chromium.
 - The `standalone` project (`e2e/standalone.spec.ts`) runs against the built server (`node dist-server/main.js --port 5198`), with its own temporary `HOME`. `make verify` builds before the scenarios. A plain `make e2e` builds only when `dist-server/main.js` is missing, so run `npm run build` after a server change.
 - `e2e/fixtures.ts` fakes the model providers in the browser:
   - a fake Ollama with one model, `e2e-model:1b`;
-  - `fakeChat(events)`: the chat route answers with these SSE events (the format of `server/chat-stream.ts`).
+  - `fakeChat(events)`: the chat route answers with these SSE events (the format of `server/chat-stream.ts`);
+  - a fake Splash with one model, `splash-e2e-model`, with the Low and High thinking efforts;
+  - `fakeSplashChat(events)`: the Splash chat route answers with these SSE events.
 - Each scenario fails when the page throws or logs `console.error`. Thus a runtime error that a unit test cannot see fails the run.
 - The fakes stop at the browser. The server's chat proxies have their own HTTP tests in `server/__tests__/`.
 
