@@ -77,6 +77,8 @@ const isSearchResult = (r: unknown): r is SearchResult =>
   typeof r === 'object' &&
   r !== null &&
   typeof (r as SearchResult).url === 'string' &&
+  // The UI shows each result as a link: a `javascript:` or `data:` URL must not get there
+  /^https?:\/\//i.test((r as SearchResult).url) &&
   typeof (r as SearchResult).title === 'string';
 
 /** The results of a web search, or null when the output is not a search response */

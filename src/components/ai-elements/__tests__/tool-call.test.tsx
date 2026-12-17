@@ -45,6 +45,19 @@ describe('ToolCall', () => {
     expect(screen.getByText('a.test · b.test')).toBeInTheDocument();
   });
 
+  it('shows only the http and https results of a web search as links', async () => {
+    const user = userEvent.setup();
+    const results = [
+      { title: 'Good', url: 'https://a.test/x' },
+      { title: 'Script', url: 'javascript:alert(1)' },
+      { title: 'Data', url: 'data:text/html,<b>x</b>' },
+    ];
+    renderStep(part({ args: { query: 'q' }, result: { results } }));
+    await user.click(screen.getByRole('button'));
+    expect(screen.getByRole('link', { name: /Good/ })).toHaveAttribute('href', 'https://a.test/x');
+    expect(screen.queryByRole('link', { name: /Script|Data/ })).not.toBeInTheDocument();
+  });
+
   it('says Running for an MCP tool and Searching for a search while they wait', () => {
     const { unmount } = renderStep(part({ toolName: 'fetch', status: 'pending' }));
     expect(screen.getByRole('button')).toHaveTextContent('Running…');
