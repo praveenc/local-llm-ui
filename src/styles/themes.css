@@ -27,12 +27,7 @@
   --ring: oklch(0.5417 0.179 288.0332);
   --sidebar: oklch(0.958 0.0133 286.1454);
   --sidebar-foreground: oklch(0.3015 0.0572 282.4176);
-  --sidebar-primary: oklch(0.5417 0.179 288.0332);
-  --sidebar-primary-foreground: oklch(1 0 0);
-  --sidebar-accent: oklch(0.9221 0.0373 262.141);
-  --sidebar-accent-foreground: oklch(0.3015 0.0572 282.4176);
   --sidebar-border: oklch(0.9115 0.0216 285.9625);
-  --sidebar-ring: oklch(0.5417 0.179 288.0332);
   /* Accent (globals.css "Colour accents"): the primary, a step darker for small text */
   --tint-text: oklch(0.5 0.179 288.0332);
   --status-ok: oklch(0.5 0.1 160);
@@ -67,12 +62,7 @@
   --ring: oklch(0.7162 0.1597 290.3962);
   --sidebar: oklch(0.2284 0.0384 282.9324);
   --sidebar-foreground: oklch(0.9185 0.0257 285.8834);
-  --sidebar-primary: oklch(0.7162 0.1597 290.3962);
-  --sidebar-primary-foreground: oklch(0.1743 0.0227 283.7998);
-  --sidebar-accent: oklch(0.3354 0.0828 280.9705);
-  --sidebar-accent-foreground: oklch(0.9185 0.0257 285.8834);
   --sidebar-border: oklch(0.3261 0.0597 282.5832);
-  --sidebar-ring: oklch(0.7162 0.1597 290.3962);
   --status-ok: oklch(0.75 0.13 160);
   --status-warn: oklch(0.8 0.13 80);
   /* The light block's darker --tint-text also matches in dark mode: reset it */
@@ -109,12 +99,7 @@
   --ring: #2563eb;
   --sidebar: #f1f5f9;
   --sidebar-foreground: #0f2438;
-  --sidebar-primary: #2563eb;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e2e8f0;
-  --sidebar-accent-foreground: #0f2438;
   --sidebar-border: #e2e8f0;
-  --sidebar-ring: #2563eb;
   /* Accent: the primary blue; small text a step deeper, as the code theme's links are */
   --tint-text: #2259d6;
   --status-ok: #047857;
@@ -144,12 +129,7 @@
   --ring: #ffcc00;
   --sidebar: #142a3d;
   --sidebar-foreground: #ffffff;
-  --sidebar-primary: #ffcc00;
-  --sidebar-primary-foreground: #0f2438;
-  --sidebar-accent: #20354a;
-  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: #2d4051;
-  --sidebar-ring: #ffcc00;
   /* Accent: the golden primary; headings take the code theme's gold markup.heading */
   --tint-text: var(--primary);
   --heading: #ffcb6b;
@@ -184,12 +164,7 @@
   --ring: #286983;
   --sidebar: #fffaf3;
   --sidebar-foreground: #464261;
-  --sidebar-primary: #286983;
-  --sidebar-primary-foreground: #faf4ed;
-  --sidebar-accent: #f2e9e1;
-  --sidebar-accent-foreground: #464261;
   --sidebar-border: #dfdad9;
-  --sidebar-ring: #286983;
   /* Accent: Pine, the primary. Status: Pine and Gold deepened to 4.5:1 */
   --status-ok: #286983;
   --status-warn: #8f5713;
@@ -218,12 +193,7 @@
   --ring: #ebbcba;
   --sidebar: #1f1d2e;
   --sidebar-foreground: #e0def4;
-  --sidebar-primary: #ebbcba;
-  --sidebar-primary-foreground: #191724;
-  --sidebar-accent: #26233a;
-  --sidebar-accent-foreground: #e0def4;
   --sidebar-border: #2e2b42;
-  --sidebar-ring: #ebbcba;
   --status-ok: #9ccfd8;
   --status-warn: #f6c177;
 }

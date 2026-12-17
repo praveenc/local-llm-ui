@@ -53,9 +53,6 @@ describe('theme focus ring', () => {
     '%s: the ring is the primary color',
     (_name, { tokens }) => {
       expect(tokens['--ring']).toBe(tokens['--primary']);
-      if (tokens['--sidebar-primary'] !== undefined) {
-        expect(tokens['--sidebar-ring']).toBe(tokens['--sidebar-primary']);
-      }
     }
   );
 });
