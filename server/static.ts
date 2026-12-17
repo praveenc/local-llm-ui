@@ -10,6 +10,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 
 import { sendJson } from './security.ts';
 
@@ -76,7 +77,7 @@ export function createStaticHandler(root: string) {
       return;
     }
     let size = await fileSize(file);
-    if (size === undefined && !path.extname(pathname) && !/^\/api(\/|$)/.test(pathname)) {
+    if (size === undefined && !path.extname(pathname) && !/^\/api(\/|$)/i.test(pathname)) {
       file = path.join(base, 'index.html');
       size = await fileSize(file);
     }
@@ -95,8 +96,7 @@ export function createStaticHandler(root: string) {
       res.end();
       return;
     }
-    createReadStream(file)
-      .on('error', () => res.destroy())
-      .pipe(res);
+    // pipeline() closes the file when the client goes away, and ends res on a read error
+    pipeline(createReadStream(file), res, () => undefined);
   };
 }

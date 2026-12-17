@@ -48,8 +48,11 @@ describe('createLocalApi', () => {
     expect(reply.status).toBe(403);
   });
 
-  it('calls next for a path that no route serves', async () => {
-    const reply = await fetch(`${base}/index.html`);
-    expect([reply.status, await reply.text()]).toEqual([404, 'not handled']);
-  });
+  it.each(['/index.html', '/api/ask-user/answer/x'])(
+    'calls next for a path that no route serves: %s',
+    async (path) => {
+      const reply = await fetch(`${base}${path}`);
+      expect([reply.status, await reply.text()]).toEqual([404, 'not handled']);
+    }
+  );
 });

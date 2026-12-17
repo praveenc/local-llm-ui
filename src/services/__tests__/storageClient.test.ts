@@ -72,6 +72,11 @@ describe('call over HTTP', () => {
     });
   });
 
+  it('takes the code from the status when the error body has none (body limit)', async () => {
+    vi.stubGlobal('fetch', async () => json({ error: 'Request body too large' }, 413));
+    await expect(call('prompts.list', {})).rejects.toMatchObject({ code: 'too-large' });
+  });
+
   it('reads the bytes of a file from the files route', async () => {
     const fetchMock = vi.fn(async () => new Response(new Uint8Array([1, 2, 3])));
     vi.stubGlobal('fetch', fetchMock);

@@ -493,7 +493,7 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 - **Host allowlist on every request**, not only `/api`: `localhost:<port>`, `127.0.0.1:<port>`, or `[::1]:<port>`, with the listen port, case-insensitive. Any other Host, a Host with no port or another port, and a missing Host get `421 {"error":"Unknown host"}` with `Cache-Control: no-store`. The check runs before the `/api` routes and before the static files. It is stricter than Vite's check (exact names, exact port).
 - **Loopback only.** The server listens on `127.0.0.1` and `::1` (two listeners; it skips `::1` on a computer with no IPv6). It never listens on `0.0.0.0`, and there is no `--host` option. Other computers cannot connect.
 - **No automatic port change.** On `EADDRINUSE` the server stops with exit code 1 and tells you to stop the other server or use `--port N`. The keys and the preferences (`localStorage`) belong to one exact origin, so a silent move to another port would show an empty app.
-- **One server at a time.** `~/.local-llm-ui/server.lock` (folder 0700, file 0600, created with `O_EXCL`) holds the pid and the port. A second server stops with a message that gives the port and the pid of the first one, and no path. A lock whose process is gone (`process.kill(pid, 0)` gives `ESRCH`) is replaced. The server removes the lock when it stops.
+- **One server at a time.** `~/.local-llm-ui/server.lock` (folder 0700, file 0600) holds the pid and the port. The server writes it to a temp file, then links it in place, so another server never reads half a lock. A second server stops with a message that gives the port and the pid of the first one, and no path. A lock whose process is gone (`process.kill(pid, 0)` gives `ESRCH`) is replaced. The server removes the lock when it stops, only when the lock holds its own pid.
 - **Static files** (`server/static.ts`): GET and HEAD only, the security headers on every reply, and the path is decoded one time and must stay in `dist/` after `path.resolve`. `..` and an encoded `%2e%2e` give 404. No directory listing.
 - Errors give a reason, not a host path: a start error with a Node error code prints only the code.
 
@@ -743,7 +743,7 @@ server/
 ├── main.ts                 # Standalone server: loopback only, Host check first, no automatic port change (SEC-27)
 ├── host-check.ts           # Standalone server: the Host allowlist, 421 for another Host (SEC-27)
 ├── static.ts               # Standalone server: dist/ files, security headers, GET and HEAD, paths stay in dist/ (SEC-27)
-├── server-lock.ts          # Standalone server: ~/.local-llm-ui/server.lock, 0600, O_EXCL, stale lock replaced (SEC-27)
+├── server-lock.ts          # Standalone server: ~/.local-llm-ui/server.lock, 0600, linked in place, stale lock replaced (SEC-27)
 ├── plain-proxy.ts          # /api/ollama and /api/lmstudio to a fixed upstream, 16 KB body limit (SEC-07)
 ├── security.ts             # Shared: same-origin guard, body limits, chat request checks, error cap, token cap
 ├── mcp-manager.ts          # MCP: command shape and argument checks, env allowlist, SSRF, timeout, validation

@@ -75,6 +75,12 @@ describe('migrate', () => {
     expect(db.pragma('user_version', { simple: true })).toBe(2);
   });
 
+  it('refuses a database from a newer version of the app', () => {
+    const db = new Database(':memory:');
+    db.pragma(`user_version = ${MIGRATIONS.length + 1}`);
+    expect(() => migrate(db, () => undefined)).toThrow('newer version of Local LLM UI');
+  });
+
   it('keeps the version when a migration fails', () => {
     const db = new Database(':memory:');
     migrate(db, () => undefined);
@@ -103,5 +109,23 @@ describe('backup', () => {
     const read = new Database(copy, { readonly: true });
     expect(read.prepare('SELECT value FROM meta').get()).toEqual({ value: 'v' });
     read.close();
+  });
+
+  it('sorts v10 after v9, and gives two copies in one second their own names', () => {
+    const { db, close } = openDatabase({ home });
+    const dir = join(dataDir(), 'backups');
+    writeFileSync(join(dir, 'app-v9-20300101T000000Z.db'), '');
+    writeFileSync(join(dir, 'app-v10-20200101T000000Z.db'), '');
+    vi.useFakeTimers({ now: new Date('2026-12-06T10:15:00.100Z'), toFake: ['Date'] });
+    backup(db, dir, 10);
+    vi.setSystemTime(new Date('2026-12-06T10:15:00.200Z'));
+    backup(db, dir, 10);
+    vi.useRealTimers();
+    close();
+    expect(readdirSync(dir).sort()).toEqual([
+      'app-v10-20200101T000000Z.db',
+      'app-v10-20261206T101500100Z.db',
+      'app-v10-20261206T101500200Z.db',
+    ]);
   });
 });

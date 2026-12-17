@@ -4,9 +4,9 @@
  *
  * - Loopback only: 127.0.0.1 and ::1, never 0.0.0.0 (D1-6). Every request gets the Host check
  *   (SEC-27) first.
- * - The default address is http://localhost:5173, the origin of the dev server: the chats
- *   (IndexedDB) and the keys (localStorage) belong to that origin (D1-5). A port in use is an
- *   error; the server never picks another port (D1-9).
+ * - The default address is http://localhost:5173, the origin of the dev server: the keys and
+ *   preferences (localStorage) belong to that origin (D1-5). The chats are on the server. A port
+ *   in use is an error; the server never picks another port (D1-9).
  * - One server at a time (`server-lock.ts`, D1-10).
  */
 import { execFile } from 'node:child_process';
@@ -35,8 +35,8 @@ const HELP = `Usage: local-llm-ui [options]
 Runs Local LLM UI at http://localhost:${DEFAULT_PORT}.
 
 Options:
-  --port N     Listen on port N (1024-65535). Default ${DEFAULT_PORT}. Your chats and keys are
-               stored for one address, so another port shows an empty app.
+  --port N     Listen on port N (1024-65535). Default ${DEFAULT_PORT}. The browser keeps your
+               keys and preferences for one address, so on another port you type them again.
   --open       Open the app in the browser.
   --no-open    Do not open the browser. Default: open when the terminal is interactive.
   --version    Print the version.
@@ -44,8 +44,8 @@ Options:
 
 const portInUseMessage = (port: number) =>
   `Port ${port} is in use. Local LLM UI or \`npm run dev\` may already be running. Stop it, or ` +
-  'use `--port N` (your chats and keys are stored for one address, so another port shows an ' +
-  'empty app).';
+  'use `--port N` (the browser keeps your keys and preferences for one address, so on another ' +
+  'port you type them again).';
 
 type Command =
   | { run: 'help' }
@@ -59,6 +59,8 @@ export function parseArgs(args: string[], interactive: boolean): Command {
   let open = interactive;
   for (let i = 0; i < args.length; i++) {
     const [name, inline] = args[i].split(/=(.*)/s);
+    // `--open=false` must not turn the option on
+    if (inline !== undefined && name !== '--port') return { error: `${name} takes no value.` };
     if (name === '--help' || name === '-h') return { run: 'help' };
     if (name === '--version' || name === '-v') return { run: 'version' };
     if (name === '--open') open = true;
@@ -116,18 +118,19 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
     const handler = (
       req: Parameters<typeof serveStatic>[0],
       res: Parameters<typeof serveStatic>[1]
-    ) =>
+    ) => {
+      const fail = (err: unknown) => {
+        console.error(`[local-api] A route failed: ${errorForLog(err)}`);
+        if (!res.headersSent) sendJson(res, 500, { error: 'Internal server error' });
+        else res.destroy();
+      };
       hostCheck(req, res, () =>
         api.handle(req, res, (err) => {
-          if (err === undefined) {
-            void serveStatic(req, res);
-            return;
-          }
-          console.error(`[local-api] A route failed: ${errorForLog(err)}`);
-          if (!res.headersSent) sendJson(res, 500, { error: 'Internal server error' });
-          else res.destroy();
+          if (err === undefined) serveStatic(req, res).catch(fail);
+          else fail(err);
         })
       );
+    };
 
     let port = opts.port;
     for (const host of ['127.0.0.1', '::1']) {
@@ -135,6 +138,8 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       try {
         port = await listen(server, port, host);
         servers.push(server);
+        // With port 0, the first listen picks the port
+        hostCheck = createHostCheck(port);
       } catch (error) {
         // A computer with no IPv6 loopback
         if (host === '::1' && ['EADDRNOTAVAIL', 'EAFNOSUPPORT'].includes(errorCode(error) ?? '')) {
@@ -143,7 +148,6 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
         throw errorCode(error) === 'EADDRINUSE' ? new Error(portInUseMessage(port)) : error;
       }
     }
-    hostCheck = createHostCheck(port);
     const url = `http://localhost:${port}`;
     if (opts.open) openBrowser(url);
 
@@ -151,15 +155,21 @@ export async function startServer(opts: StartOptions): Promise<RunningServer> {
       port,
       url,
       async close() {
-        await api.close();
-        await Promise.all(servers.map(closeServer));
-        await release();
+        try {
+          await api.close();
+        } finally {
+          await Promise.all(servers.map(closeServer));
+          await release();
+        }
       },
     };
   } catch (error) {
     await Promise.all(servers.map(closeServer));
-    await api.close();
-    await release();
+    try {
+      await api.close();
+    } finally {
+      await release();
+    }
     throw error;
   }
 }
@@ -201,7 +211,11 @@ export async function main(args: string[]): Promise<void> {
   console.log(`Local LLM UI v${VERSION} running at ${running.url}`);
 
   // D1-13: a clean stop removes the lock; a stop that hangs ends after 5 s with code 1
+  let stopping = false;
   const stop = () => {
+    // SIGINT and SIGTERM together must not close the server twice
+    if (stopping) return;
+    stopping = true;
     setTimeout(() => process.exit(1), SHUTDOWN_LIMIT_MS).unref();
     running.close().then(
       () => process.exit(0),

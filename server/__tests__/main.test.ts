@@ -42,6 +42,8 @@ describe('parseArgs', () => {
     [['--port', 'x'], false, { error: 'The port must be 1024-65535.' }],
     [['--port'], false, { error: 'The port must be 1024-65535.' }],
     [['--host', '0.0.0.0'], false, { error: 'Unknown option. Run with --help.' }],
+    [['--open=false'], true, { error: '--open takes no value.' }],
+    [['--no-open=1'], true, { error: '--no-open takes no value.' }],
   ])('parses %j', (args, interactive, expected) => {
     expect(parseArgs(args, interactive)).toEqual(expected);
   });
@@ -100,6 +102,17 @@ describe('startServer', () => {
     apiClosed.mockClear();
     await server.close();
     expect(apiClosed).toHaveBeenCalledOnce();
+    expect(existsSync(join(otherHome, '.local-llm-ui', 'server.lock'))).toBe(false);
+    await expect(get(server.port, '/')).rejects.toThrow();
+  });
+
+  it('removes the lock and stops listening when the api fails to close', async () => {
+    const otherHome = join(root, 'failing');
+    const server = await startServer({ port: 0, home: otherHome, open: false, staticDir });
+    apiClosed.mockImplementationOnce(() => {
+      throw new Error('stuck');
+    });
+    await expect(server.close()).rejects.toThrow('stuck');
     expect(existsSync(join(otherHome, '.local-llm-ui', 'server.lock'))).toBe(false);
     await expect(get(server.port, '/')).rejects.toThrow();
   });

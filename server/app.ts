@@ -59,7 +59,7 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
     // The answers to the ask_user tool of the chat proxies (not Kiro or Mantle) (SEC-26)
     async (req, res, next) => {
       const path = (req.url ?? '').split('?')[0];
-      if (path === '/api/ask-user/answer' || path.startsWith('/api/ask-user/answer/')) {
+      if (path === '/api/ask-user/answer') {
         await handleAskUserAnswer(req, res);
       } else {
         next();
@@ -100,25 +100,8 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
     createMCPImportProxy({ home }),
     // LM Studio SDK: model management
     async (req, res, next) => {
-      if (!req.url?.startsWith('/api/lmstudio-sdk')) {
-        next();
-        return;
-      }
-      try {
-        await handleLMStudioRequest(req, res);
-      } catch {
-        console.warn('[LMStudio] Model discovery unavailable — local server is not connected.');
-        if (!res.headersSent) {
-          res.statusCode = 503;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(
-            JSON.stringify({
-              error: 'LM Studio is not connected. Start LM Studio and enable its local server.',
-              errorType: 'ConnectionError',
-            })
-          );
-        }
-      }
+      if (req.url?.startsWith('/api/lmstudio-sdk')) await handleLMStudioRequest(req, res);
+      else next();
     },
     // The plain proxies to the local model servers, prefix removed (D1-3)
     createPlainProxy('/api/lmstudio', 'http://localhost:1234', 'LM Studio'),
@@ -144,10 +127,16 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
       next();
     },
     async close() {
-      kiro.close();
-      storageRoutes.close();
-      storage.close();
-      await closeAllMCPClients();
+      // Each part closes, also when an earlier part fails
+      const steps = [
+        () => kiro.close(),
+        () => storageRoutes.close(),
+        () => storage.close(),
+        closeAllMCPClients,
+      ];
+      const results = await Promise.allSettled(steps.map(async (step) => step()));
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
     },
   };
 }

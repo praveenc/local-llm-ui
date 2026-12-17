@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  readdirSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -63,6 +64,19 @@ describe('acquireServerLock', () => {
       pid: process.pid,
       port: 5173,
     });
+    await release();
+  });
+
+  it('release keeps a lock that another server holds now', async () => {
+    const release = await acquireServerLock(home, { port: 5173, version: '1' });
+    writeLock(JSON.stringify({ pid: process.pid + 1, port: 5174 }));
+    await release();
+    expect(JSON.parse(readFileSync(lockFile(), 'utf8')).port).toBe(5174);
+  });
+
+  it('leaves no temp file next to the lock', async () => {
+    const release = await acquireServerLock(home, { port: 5173, version: '1' });
+    expect(readdirSync(join(home, '.local-llm-ui'))).toEqual(['server.lock']);
     await release();
   });
 

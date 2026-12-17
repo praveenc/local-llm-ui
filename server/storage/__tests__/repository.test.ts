@@ -6,12 +6,15 @@
  */
 import Database from 'better-sqlite3';
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
   rmSync,
+  statSync,
+  symlinkSync,
   writeFileSync,
 } from 'fs';
 import { tmpdir } from 'os';
@@ -385,6 +388,29 @@ describe('Kiro fields of a conversation', () => {
     call('conversations.setTitleFromKiro', { id: empty.id, title: 'Kiro' });
     expect(get(empty.id)?.title).toBe('New Conversation');
   });
+
+  it('setTitleFromKiro replaces a title from a later message when the first has only files', () => {
+    const { id } = create();
+    add(id, '', [file('a.png', 'png', 'image/png', PNG)]);
+    add(id, 'hello there');
+    expect(get(id)?.title).toBe('hello there');
+    call('conversations.setTitleFromKiro', { id, title: 'Kiro' });
+    expect(get(id)?.title).toBe('Kiro');
+  });
+
+  it('keeps an external session of another kind when a chat without Kiro changes', () => {
+    const data = useHome();
+    const { id } = create();
+    const raw = new Database(join(data, 'app.db'));
+    raw
+      .prepare(
+        "INSERT INTO external_sessions (conversation_id, kind, session_id, state) VALUES (?, 'pi', 's1', '{}')"
+      )
+      .run(id);
+    call('conversations.rename', { id, title: 'Renamed' });
+    expect(raw.prepare('SELECT kind FROM external_sessions').all()).toEqual([{ kind: 'pi' }]);
+    raw.close();
+  });
 });
 
 describe('Kiro import and sync', () => {
@@ -634,6 +660,17 @@ describe('import', () => {
     ]);
   });
 
+  it('counts the stored messages of a chat, also when a message is skipped', () => {
+    const result = call('import.batch', {
+      conversations: [{ ...conversation, messageCount: 2 }],
+      messages: [row, { ...row, id: 'm3' }],
+      files: [],
+      prompts: [],
+    });
+    expect(result.skipped).toEqual([{ table: 'messages', reason: 'invalid' }]);
+    expect(get('c1')?.messageCount).toBe(1);
+  });
+
   it('stores one large file through import.file', () => {
     call('import.batch', {
       conversations: [conversation],
@@ -674,5 +711,39 @@ describe('changes and files on disk', () => {
     storage = createStorage({ home: home! });
     expect(readdirSync(join(data, 'files'))).toEqual([id]);
     expect(readdirSync(join(data, 'files', id))).toEqual([saved.attachments![0].id]);
+  });
+
+  it('removes a link in the files folder, and never a file that the link points at', () => {
+    const data = useHome();
+    const outside = mkdtempSync(join(tmpdir(), 'storage-outside-'));
+    writeFileSync(join(outside, 'keep'), 'x');
+    symlinkSync(outside, join(data, 'files', 'linked'));
+    symlinkSync(join(outside, 'gone'), join(data, 'files', 'broken'));
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    storage.close();
+    storage = createStorage({ home: home! });
+    expect(readdirSync(join(data, 'files'))).toEqual([]);
+    expect(readdirSync(outside)).toEqual(['keep']);
+    rmSync(outside, { recursive: true, force: true });
+  });
+
+  it('gives a forked file mode 0600, also when the source file has a loose mode', () => {
+    const data = useHome();
+    const { id } = create();
+    const saved = add(id, 'x', [file('a.png', 'png', 'image/png', PNG)])!;
+    chmodSync(join(data, 'files', id, saved.attachments![0].id), 0o644);
+    const fork = call('conversations.fork', { sourceId: id, messageCount: 1 });
+    const [row] = filesOf(fork.id);
+    expect(statSync(join(data, 'files', fork.id, row.id)).mode & 0o777).toBe(0o600);
+  });
+
+  it('gives each change to every listener, and the write succeeds when a listener throws', () => {
+    const seen: StorageChange[] = [];
+    storage.onChange(() => {
+      throw new Error('broken stream');
+    });
+    storage.onChange((change) => seen.push(change));
+    expect(create().id).toBeTruthy();
+    expect(seen).toHaveLength(1);
   });
 });

@@ -81,9 +81,12 @@ describe('createStaticHandler', () => {
     expect([reply.status, reply.body]).toEqual([200, '<!doctype html><p>app</p>']);
   });
 
-  it.each(['/missing.js', '/api/unknown'])('gives 404 with no fallback for %s', async (path) => {
-    expect((await send(path)).status).toBe(404);
-  });
+  it.each(['/missing.js', '/api/unknown', '/API/unknown'])(
+    'gives 404 with no fallback for %s',
+    async (path) => {
+      expect((await send(path)).status).toBe(404);
+    }
+  );
 
   it('refuses a POST with 405', async () => {
     const reply = await send('/', 'POST');

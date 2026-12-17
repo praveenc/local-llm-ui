@@ -102,7 +102,13 @@ export function migrate(
   migrations: readonly Migration[] = MIGRATIONS
 ): void {
   const from = db.pragma('user_version', { simple: true }) as number;
-  if (from >= migrations.length) return;
+  if (from > migrations.length) {
+    // An older app must not write to the database of a newer one
+    throw new Error(
+      `The chat database is from a newer version of Local LLM UI (schema ${from}). Update the app.`
+    );
+  }
+  if (from === migrations.length) return;
   if (from > 0) backup(from);
   for (let version = from; version < migrations.length; version++) {
     db.transaction(() => {

@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The README names the same providers as the website, with OpenRouter first. It no longer names Groq and Bedrock Mantle. Both providers still work, and [Connect a provider](providers.md) still tells how to set them up ([#301])
 - The default **Max Tokens** is 6,144. Before, it was 4,096, and long replies stopped too early ([#302])
 - In **Quote and Ask**, **Send to Compose** is now **Send to Chat**. It is the primary button, at the right end. **Send to Fork** is next to it ([#302])
+- The app now refuses to open a chat database from a newer app version, and says so. Before, an older app opened it with no error ([#305])
+- `npm start -- --open=false` now gives an error. Use `--no-open`. Before, the browser opened ([#305])
 
 #### Fixed
 
@@ -31,6 +33,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An MCP server that always sends a next page of tools now gives an error after 100 pages. Before, the tool listing did not end ([#304])
 - A Gemini CLI MCP server with `"httpUrl": null` and a `url` now imports as SSE. Before, it imported as HTTP ([#304])
 - The MCP **Check** no longer closes a server that a chat uses while the check runs ([#304])
+- The app now starts when `~/.local-llm-ui/data/files/` has a broken link, and a link to another folder no longer makes the app delete files in that folder ([#305])
+- Two database backups in the same second no longer fail, and the backup of version 10 is no longer deleted before the backup of version 9 ([#305])
+- A Kiro title now replaces the automatic title when the first message has only files ([#305])
+- After an import that skips a message, the chat shows the correct message count ([#305])
+- Attached files over the size limit now give a "too large" error. Before, the error said "not valid" ([#305])
+- A download that stops early no longer leaves the file open on the server ([#305])
 
 ## [2.1.0] - 2026-12-10
 
@@ -756,6 +764,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#305]: https://github.com/praveenc/local-llm-ui/pull/305
 [#304]: https://github.com/praveenc/local-llm-ui/pull/304
 [#303]: https://github.com/praveenc/local-llm-ui/pull/303
 [#302]: https://github.com/praveenc/local-llm-ui/pull/302

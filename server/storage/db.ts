@@ -46,18 +46,20 @@ function privateFile(path: string): void {
   chmodSync(path, 0o600);
 }
 
-/** A UTC stamp that is safe in a file name: 20261206T101500Z */
-const stamp = (date: Date) => date.toISOString().replace(/[-:]|\.\d+/g, '');
+/** A UTC stamp with milliseconds that is safe in a file name: 20261206T101500123Z */
+const stamp = (date: Date) => date.toISOString().replace(/[-:.]/g, '');
+const BACKUP_NAME = /^app-v(\d+)-\d{8}T\d{6}(\d{3})?Z\.db$/;
+const backupVersion = (name: string) => Number(BACKUP_NAME.exec(name)?.[1]);
 
 export function backup(db: Database.Database, dir: string, from: number): void {
   const path = join(dir, `app-v${from}-${stamp(new Date())}.db`);
   // VACUUM INTO is the synchronous copy (db.backup() returns a promise)
   db.prepare('VACUUM INTO ?').run(path);
   chmodSync(path, 0o600);
+  // Newest first: the version as a number (v10 after v9), then the stamp
   const old = readdirSync(dir)
-    .filter((name) => /^app-v\d+-\d{8}T\d{6}Z\.db$/.test(name))
-    .sort()
-    .reverse()
+    .filter((name) => BACKUP_NAME.test(name))
+    .sort((a, b) => backupVersion(b) - backupVersion(a) || b.localeCompare(a))
     .slice(BACKUPS_KEPT);
   for (const name of old) rmSync(join(dir, name), { force: true });
 }

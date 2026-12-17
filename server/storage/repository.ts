@@ -280,13 +280,16 @@ export function createRepository(db: Database, files: FileStore): Handlers {
   };
   const saveKiro = (id: string, kiro: KiroConversationSession | undefined) => {
     if (!kiro) {
-      db.prepare('DELETE FROM external_sessions WHERE conversation_id = ?').run(id);
+      db.prepare("DELETE FROM external_sessions WHERE conversation_id = ? AND kind = 'kiro'").run(
+        id
+      );
       return;
     }
     db.prepare(
       `INSERT INTO external_sessions (conversation_id, kind, session_id, state)
        VALUES (?, 'kiro', ?, ?)
-       ON CONFLICT (conversation_id) DO UPDATE SET session_id = excluded.session_id, state = excluded.state`
+       ON CONFLICT (conversation_id) DO UPDATE
+         SET kind = excluded.kind, session_id = excluded.session_id, state = excluded.state`
     ).run(id, kiro.sessionId, kiroState(kiro));
   };
   /** Writes every field of a stored conversation, as Dexie's `update` with the merged row */
@@ -398,9 +401,12 @@ export function createRepository(db: Database, files: FileStore): Handlers {
   const importRows = (rows: ParsedImportRows, ctx: OpContext) => {
     const inserted: ImportCounts = { conversations: 0, messages: 0, files: 0, prompts: 0 };
     const skipped: ImportSkip[] = [...rows.skipped];
+    /** The chats whose message count can differ from their rows now */
+    const recount = new Set<string>();
     for (const c of rows.conversations) {
       if (exists('conversations', c.id)) continue;
       inserted.conversations += insertConversation(c);
+      recount.add(c.id);
       // A session that another chat holds stays with that chat
       if (c.kiro) {
         db.prepare(
@@ -415,6 +421,7 @@ export function createRepository(db: Database, files: FileStore): Handlers {
         skipped.push({ table: 'messages', reason: 'orphan' });
         continue;
       }
+      recount.add(m.conversationId);
       // Another row with the same sequence in the chat
       const added = insertMessage(m, 'INSERT OR IGNORE');
       if (added === 0) skipped.push({ table: 'messages', reason: 'invalid' });
@@ -437,6 +444,11 @@ export function createRepository(db: Database, files: FileStore): Handlers {
         .prepare(insertSql('saved_prompts', promptColumns(p), 'INSERT OR IGNORE'))
         .run(promptColumns(p)).changes;
     }
+    // The stored count follows the rows, also when a message was skipped
+    const count = db.prepare(
+      'UPDATE conversations SET message_count = (SELECT COUNT(*) FROM messages WHERE conversation_id = @id) WHERE id = @id'
+    );
+    for (const id of recount) count.run({ id });
     if (inserted.conversations + inserted.messages + inserted.files > 0) {
       ctx.changed('conversations');
       ctx.changed('messages');
@@ -525,7 +537,8 @@ export function createRepository(db: Database, files: FileStore): Handlers {
       if (!cleaned) return;
       const conversation = getConversation(id);
       if (!conversation || conversation.titleEdited === true) return;
-      const firstUser = getMessages(id).find((m) => m.role === 'user');
+      // As addToTotals: the title comes from the first user message with text
+      const firstUser = getMessages(id).find((m) => m.role === 'user' && m.content.trim());
       const automatic = !!firstUser && conversation.title === generateTitle(firstUser.content);
       if (!automatic && conversation.titleFromKiro !== true) return;
       putConversation({ ...conversation, title: cleaned, titleFromKiro: true });
@@ -914,11 +927,6 @@ export function createRepository(db: Database, files: FileStore): Handlers {
     'import.status': () => ({ counts: counts() }),
     'import.batch': importRows,
     'import.file': importRows,
-    'import.finish': () => {
-      db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('import.finishedAt', ?)").run(
-        new Date().toISOString()
-      );
-      return { counts: counts() };
-    },
+    'import.finish': () => ({ counts: counts() }),
   };
 }
