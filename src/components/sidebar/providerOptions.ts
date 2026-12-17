@@ -1,6 +1,7 @@
 /**
  * Provider metadata for the Preferences dialog
  */
+import { PROVIDER_NAMES } from '../../utils/attachments';
 import type { Provider } from '../../utils/preferences';
 
 export interface ProviderOption {
@@ -18,28 +19,28 @@ export interface ProviderOption {
 export const NO_KEY_PROVIDERS: ProviderOption[] = [
   {
     value: 'bedrock',
-    label: 'Amazon Bedrock',
+    label: PROVIDER_NAMES.bedrock,
     icon: '/bedrock_bw.svg',
     mono: true,
     detail: 'AWS credentials',
   },
   {
     value: 'lmstudio',
-    label: 'LM Studio',
+    label: PROVIDER_NAMES.lmstudio,
     icon: '/lmstudio_icon.svg',
     mono: true,
     detail: 'localhost:1234',
   },
   {
     value: 'ollama',
-    label: 'Ollama',
+    label: PROVIDER_NAMES.ollama,
     icon: '/ollama_icon.svg',
     mono: true,
     detail: 'localhost:11434',
   },
   {
     value: 'splash',
-    label: 'Splash',
+    label: PROVIDER_NAMES.splash,
     icon: '/splash_icon.svg',
     mono: true,
     detail: 'localhost:8000',
@@ -49,34 +50,34 @@ export const NO_KEY_PROVIDERS: ProviderOption[] = [
 /** Shown in Preferences only when kiro-cli is installed, so it is not in NO_KEY_PROVIDERS */
 export const KIRO_PROVIDER: ProviderOption = {
   value: 'kiro',
-  label: 'Kiro',
+  label: PROVIDER_NAMES.kiro,
   icon: '/kiro-color.svg',
 };
 
 export const API_KEY_PROVIDERS: ProviderOption[] = [
   {
     value: 'anthropic',
-    label: 'Anthropic',
+    label: PROVIDER_NAMES.anthropic,
     icon: '/claude-color.svg',
     keyUrl: 'https://console.anthropic.com',
   },
-  { value: 'bedrock-mantle', label: 'Bedrock Mantle', icon: '/bedrock-color.svg' },
+  { value: 'bedrock-mantle', label: PROVIDER_NAMES['bedrock-mantle'], icon: '/bedrock-color.svg' },
   {
     value: 'cerebras',
-    label: 'Cerebras',
+    label: PROVIDER_NAMES.cerebras,
     icon: '/cerebras_icon.svg',
     keyUrl: 'https://cloud.cerebras.ai',
   },
   {
     value: 'groq',
-    label: 'Groq',
+    label: PROVIDER_NAMES.groq,
     icon: '/groq_icon.svg',
     mono: true,
     keyUrl: 'https://console.groq.com/keys',
   },
   {
     value: 'openrouter',
-    label: 'OpenRouter',
+    label: PROVIDER_NAMES.openrouter,
     icon: '/openrouter_icon.svg',
     mono: true,
     keyUrl: 'https://openrouter.ai/settings/keys',
@@ -108,5 +109,4 @@ const ALL_OPTIONS: readonly ProviderOption[] = [
 export const providerOptions = (providers: readonly Provider[]): ProviderOption[] =>
   providers.flatMap((provider) => ALL_OPTIONS.find((p) => p.value === provider) ?? []);
 
-export const providerLabel = (provider: Provider): string =>
-  ALL_OPTIONS.find((p) => p.value === provider)?.label ?? provider;
+export const providerLabel = (provider: Provider): string => PROVIDER_NAMES[provider];
