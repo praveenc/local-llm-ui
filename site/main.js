@@ -10,7 +10,8 @@
     comp = $('comp'),
     hello = $('hello');
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const wait = (ms) => new Promise((r) => setTimeout(r, still ? 0 : ms));
+  // Reduced motion: no timers, so the final state paints at once, with no steps between
+  const wait = (ms) => (still ? Promise.resolve() : new Promise((r) => setTimeout(r, ms)));
   const md = (s) => s.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
   let run = 0;
   const lift = () => {
@@ -84,7 +85,8 @@
   );
   io.observe(document.querySelector('.win'));
 
-  for (const b of document.querySelectorAll('.copy'))
+  for (const b of document.querySelectorAll('.copy')) {
+    let reset;
     b.addEventListener('click', async () => {
       try {
         await navigator.clipboard.writeText(b.previousElementSibling.textContent);
@@ -92,6 +94,9 @@
       } catch {
         b.textContent = 'Select and copy';
       }
-      setTimeout(() => (b.textContent = 'Copy'), 1600);
+      // A second click starts the time again, so an old timer does not reset the new label
+      clearTimeout(reset);
+      reset = setTimeout(() => (b.textContent = 'Copy'), 1600);
     });
+  }
 }

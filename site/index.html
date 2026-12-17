@@ -41,25 +41,12 @@ a{color:var(--tint)}a:focus-visible,button:focus-visible{outline:3px solid var(-
 code,pre{font-family:var(--mono);font-variant-ligatures:none}
 .wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style>
-<script src="main.js" defer></script>
-</head>
-<body>
-
-<style>
 .top{display:flex;align-items:center;justify-content:space-between;height:64px}
 .brand{display:flex;gap:10px;white-space:nowrap;align-items:center;min-height:44px;font-weight:600;color:var(--ink);text-decoration:none}
 .mark{width:28px;height:28px;border-radius:7px;background:light-dark(#18181b,#fafafa);display:grid;place-items:center}
 .mark svg{width:16px;stroke:light-dark(#fafafa,#18181b)}
 .nav{display:flex;gap:4px}.nav a{color:var(--muted);text-decoration:none;font-size:14px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px}.nav a:hover{color:var(--ink);background:var(--soft)}
 @media(max-width:480px){.nav a:first-child{display:none}.nav a{padding:0 8px}}
-</style>
-<header class="wrap top">
-  <a class="brand" href="#"><span class="mark"><svg viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5"/></svg></span>Local LLM UI</a>
-  <nav class="nav"><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/praveenc/local-llm-ui">GitHub</a></nav>
-</header>
-
-<style>
 .hero{text-align:center;padding-block:clamp(32px,6vw,80px) clamp(24px,3.5vw,44px)}
 .hero h1{font-size:clamp(40px,6.6vw,84px);line-height:1;font-weight:600;letter-spacing:-.01em;margin:0 auto;max-width:13ch;text-wrap:balance;font-optical-sizing:auto}
 .hero p{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:44ch;margin:24px auto 0;text-wrap:pretty}
@@ -67,15 +54,6 @@ code,pre{font-family:var(--mono);font-variant-ligatures:none}
 .btn{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:999px;font:600 15px var(--sans);text-decoration:none;border:1px solid var(--input);color:var(--ink);background:var(--card)}
 .btn.primary{background:var(--tint);border-color:var(--tint);color:var(--on-tint)}
 .hero .meta{margin-top:18px;font-size:14px;color:var(--muted)}
-</style>
-<section class="wrap hero">
-  <h1>Chat with any model, from your own computer.</h1>
-  <p>Local LLM UI is an open-source chat app for local and cloud language models. It runs on your machine, and your chats stay there.</p>
-  <div class="cta"><a class="btn primary" href="#install">Install in three steps</a><a class="btn" href="https://github.com/praveenc/local-llm-ui">View on GitHub</a></div>
-  <p class="meta">Version __VERSION__, MIT license. Needs Node.js 22.12 or later.</p>
-</section>
-
-<style>
 .stage{padding-bottom:clamp(48px,8vw,112px)}
 .win{max-width:1080px;margin:0 auto;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.04),0 24px 60px -24px light-dark(rgb(15 40 40/.22),rgb(0 0 0/.6));overflow:hidden}
 .bar{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
@@ -104,13 +82,57 @@ code,pre{font-family:var(--mono);font-variant-ligatures:none}
 .replay{display:block;margin:16px auto 0;font:500 13px var(--sans);color:var(--muted);background:none;border:0;padding:12px;cursor:pointer;min-height:44px}
 .sample{text-align:center;font-size:12px;color:var(--muted);margin:0}
 @media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.tools .hide{display:none}}
+.band{border-top:1px solid var(--line);padding-block:clamp(56px,8vw,112px)}
+.band h2{font-size:clamp(30px,4vw,48px);line-height:1.05;font-weight:600;letter-spacing:-.01em;margin:0 0 16px;text-wrap:balance;max-width:18ch}
+.lede{color:var(--muted);font-size:18px;max-width:58ch;margin:0;text-wrap:pretty}
+.prov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:48px}
+.prov h3{font-size:14px;font-weight:500;color:var(--muted);margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+.prov ul{list-style:none;margin:0;padding:0;font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.35}
+.prov li small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin:2px 0 12px;line-height:1.45}
+@media(max-width:760px){.prov{grid-template-columns:minmax(0,1fr)}}
+.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(24px,5vw,80px)}
+.feat .sticky{position:sticky;top:32px;align-self:start}
+.list{margin:0}
+.list div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px 32px;padding:22px 0;border-bottom:1px solid var(--line)}
+.list div:first-child{border-top:1px solid var(--line)}
+.list dt{font-weight:600}.list dd{margin:0;color:var(--muted);max-width:62ch;text-wrap:pretty}
+.list code{font-size:.875em;color:var(--ink);background:var(--soft);padding:1px 5px;border-radius:4px}
+kbd{font:500 .8em var(--sans);border:1px solid var(--input);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--ink)}
+@media(max-width:900px){.feat{grid-template-columns:minmax(0,1fr)}.feat .sticky{position:static}.list div{grid-template-columns:minmax(0,1fr)}}
+.steps{list-style:none;counter-reset:s;margin:48px 0 0;padding:0;display:grid;gap:28px;max-width:768px}
+.steps li{counter-increment:s;display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 16px}
+.steps li::before{content:counter(s);font-size:28px;font-weight:600;color:var(--tint);line-height:1.2;font-variant-numeric:tabular-nums}
+.steps p{margin:0 0 10px;font-weight:500}
+.code{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px}
+.code pre{margin:0;padding:14px 92px 14px 16px;font-size:13.5px;line-height:1.6;overflow-x:auto}
+.copy{position:absolute;top:3px;right:3px;height:44px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 13px var(--sans);cursor:pointer}
+.note{color:var(--muted);font-size:15px;max-width:62ch;margin-top:32px}
+.foot{border-top:1px solid var(--line);padding-block:32px 48px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;font-size:14px;color:var(--muted)}
+.foot nav{display:flex;flex-wrap:wrap;gap:0 20px}.foot nav a{display:inline-flex;align-items:center;min-height:44px}.foot a{color:var(--muted)}.foot a:hover{color:var(--ink)}
 </style>
+<script src="main.js" defer></script>
+</head>
+<body>
+
+<header class="wrap top">
+  <a class="brand" href="#"><span class="mark"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5"/></svg></span>Local LLM UI</a>
+  <nav class="nav" aria-label="Main"><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/praveenc/local-llm-ui">GitHub</a></nav>
+</header>
+<main>
+
+<section class="wrap hero">
+  <h1>Chat with any model, from your own computer.</h1>
+  <p>Local LLM UI is an open-source chat app for local and cloud language models. It runs on your machine, and your chats stay there.</p>
+  <div class="cta"><a class="btn primary" href="#install">Install in three steps</a><a class="btn" href="https://github.com/praveenc/local-llm-ui">View on GitHub</a></div>
+  <p class="meta">Version __VERSION__, MIT license. Needs Node.js 22.12 or later.</p>
+</section>
+
 <section class="wrap stage" aria-label="The app at work">
   <div class="win" role="img" aria-label="Local LLM UI: an empty chat. A question is typed, sent, and answered while the reply streams, with the thinking time, a web search, and the usage under it.">
     <div class="bar"><i></i><i></i><i></i><span>localhost:5173</span></div>
     <div class="app">
       <aside class="side" aria-hidden="true">
-        <div class="newc">＋ New conversation</div>
+        <div class="newc">＋ New Conversation</div>
         <div class="grp">Today</div>
         <div class="row on" id="cur"><span>New chat</span><small>Now</small></div>
         <div class="row"><span>Trip notes for Lisbon</span><small>9:26</small></div>
@@ -132,37 +154,16 @@ code,pre{font-family:var(--mono);font-variant-ligatures:none}
   <p class="sample">Sample chat. The reply text is from the 2.1.0 changelog.</p>
 </section>
 
-<style>
-.band{border-top:1px solid var(--line);padding-block:clamp(56px,8vw,112px)}
-.band h2{font-size:clamp(30px,4vw,48px);line-height:1.05;font-weight:600;letter-spacing:-.01em;margin:0 0 16px;text-wrap:balance;max-width:18ch}
-.lede{color:var(--muted);font-size:18px;max-width:58ch;margin:0;text-wrap:pretty}
-.prov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:48px}
-.prov h3{font-size:14px;font-weight:500;color:var(--muted);margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.prov ul{list-style:none;margin:0;padding:0;font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.35}
-.prov li small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin:2px 0 12px;line-height:1.45}
-@media(max-width:760px){.prov{grid-template-columns:minmax(0,1fr)}}
-</style>
 <section class="wrap band" id="providers">
   <h2>Many providers, one model list.</h2>
   <p class="lede">Turn on only the providers that you use. Every model shows in one searchable picker. Press ⌘K, or Ctrl+K, to open it.</p>
   <div class="prov">
     <div><h3>On your computer</h3><ul><li>Ollama</li><li>LM Studio</li><li>Splash<small>Apple silicon, M3 or later</small></li></ul></div>
-    <div><h3>In the cloud</h3><ul><li>OpenRouter</li><li>Amazon Bedrock</li><li>Anthropic</li><li>Cerebras</li></ul></div>
+    <div><h3>In the cloud</h3><ul><li>OpenRouter</li><li>Amazon Bedrock</li><li>Bedrock Mantle</li><li>Anthropic</li><li>Groq</li><li>Cerebras</li></ul></div>
     <div><h3>Agent</h3><ul><li>Kiro<small>Through the Kiro CLI on your computer. Pick the agent, its options, and the folder. Continue the sessions that you started in the terminal.</small></li></ul></div>
   </div>
 </section>
 
-<style>
-.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(24px,5vw,80px)}
-.feat .sticky{position:sticky;top:32px;align-self:start}
-.list{margin:0}
-.list div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px 32px;padding:22px 0;border-bottom:1px solid var(--line)}
-.list div:first-child{border-top:1px solid var(--line)}
-.list dt{font-weight:600}.list dd{margin:0;color:var(--muted);max-width:62ch;text-wrap:pretty}
-.list code{font-size:.875em;color:var(--ink);background:var(--soft);padding:1px 5px;border-radius:4px}
-kbd{font:500 .8em var(--sans);border:1px solid var(--input);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--ink)}
-@media(max-width:900px){.feat{grid-template-columns:minmax(0,1fr)}.feat .sticky{position:static}.list div{grid-template-columns:minmax(0,1fr)}}
-</style>
 <section class="wrap band" id="features">
   <div class="feat">
     <div class="sticky"><h2>The answer comes first.</h2><p class="lede">Controls step back. The model's work stays one click away.</p></div>
@@ -179,16 +180,6 @@ kbd{font:500 .8em var(--sans);border:1px solid var(--input);border-bottom-width:
   </div>
 </section>
 
-<style>
-.steps{list-style:none;counter-reset:s;margin:48px 0 0;padding:0;display:grid;gap:28px;max-width:768px}
-.steps li{counter-increment:s;display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 16px}
-.steps li::before{content:counter(s);font-size:28px;font-weight:600;color:var(--tint);line-height:1.2;font-variant-numeric:tabular-nums}
-.steps p{margin:0 0 10px;font-weight:500}
-.code{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px}
-.code pre{margin:0;padding:14px 92px 14px 16px;font-size:13.5px;line-height:1.6;overflow-x:auto}
-.copy{position:absolute;top:3px;right:3px;height:44px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 13px var(--sans);cursor:pointer}
-.note{color:var(--muted);font-size:15px;max-width:62ch;margin-top:32px}
-</style>
 <section class="wrap band" id="install">
   <h2>Install in three steps.</h2>
   <p class="lede">You need Node.js 22.12 or later and one model provider. For a free local start, install Ollama.</p>
@@ -201,14 +192,10 @@ npm install</code></pre><button class="copy" type="button">Copy</button></div></
   </ol>
   <p class="note">To run without the dev server, run <code>npm run build</code> one time and after each update, then <code>npm start</code>. See the <a href="https://github.com/praveenc/local-llm-ui#readme">README</a> and the <a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/providers.md">provider guide</a>.</p>
 </section>
-
-<style>
-.foot{border-top:1px solid var(--line);padding-block:32px 48px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;font-size:14px;color:var(--muted)}
-.foot nav{display:flex;flex-wrap:wrap;gap:0 20px}.foot nav a{display:inline-flex;align-items:center;min-height:44px}.foot a{color:var(--muted)}.foot a:hover{color:var(--ink)}
-</style>
+</main>
 <footer class="wrap foot">
   <span>Local LLM UI is open source under the MIT License.</span>
-  <nav><a href="https://github.com/praveenc/local-llm-ui">GitHub</a><a href="https://github.com/praveenc/local-llm-ui/tree/main/docs">Docs</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/CHANGELOG.md">Changelog</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/CONTRIBUTING.md">Contribute</a></nav>
+  <nav aria-label="Footer"><a href="https://github.com/praveenc/local-llm-ui">GitHub</a><a href="https://github.com/praveenc/local-llm-ui/tree/main/docs">Docs</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/CHANGELOG.md">Changelog</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/CONTRIBUTING.md">Contribute</a></nav>
 </footer>
 
 </body>
