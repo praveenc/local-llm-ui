@@ -124,15 +124,9 @@ const DARK_QUERY = '(prefers-color-scheme: dark)';
 export const systemVisualMode = (): ResolvedVisualMode =>
   typeof window !== 'undefined' && window.matchMedia?.(DARK_QUERY).matches ? 'dark' : 'light';
 
-/** The scheme to draw: 'system' becomes the OS scheme, anything unknown becomes light */
+/** The scheme to draw: any value but 'light' or 'dark' becomes the OS scheme, as in index.html */
 export const resolveVisualMode = (mode: unknown): ResolvedVisualMode =>
-  mode === 'dark'
-    ? 'dark'
-    : mode === 'light'
-      ? 'light'
-      : mode === 'system' || mode === undefined
-        ? systemVisualMode()
-        : 'light';
+  mode === 'dark' || mode === 'light' ? mode : systemVisualMode();
 
 /**
  * The header toggle switches to the opposite of what is drawn. When that is the OS scheme it
