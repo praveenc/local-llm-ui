@@ -68,8 +68,12 @@ export async function handleSplashRequest(
   res: ServerResponse
 ): Promise<void> {
   const { pathname } = new URL(req.url || '', 'http://localhost');
-  if (req.method !== 'GET' || pathname !== '/api/splash/models') {
+  if (pathname !== '/api/splash/models') {
     sendJson(res, 404, { error: 'Not found' });
+    return;
+  }
+  if (req.method !== 'GET') {
+    sendJson(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
     return;
   }
 
@@ -82,19 +86,21 @@ export async function handleSplashRequest(
       // Never follow a redirect: it could send the key to another host. A 3xx gets the 502 below.
       redirect: 'manual',
     });
-  } catch {
-    sendJson(res, 503, { error: NOT_CONNECTED });
+  } catch (error) {
+    if ((error as { name?: unknown } | null)?.name === 'TimeoutError') {
+      sendJson(res, 504, { error: `Splash on port ${splashPort} did not answer in time.` });
+    } else {
+      sendJson(res, 503, { error: NOT_CONNECTED });
+    }
     return;
   }
 
-  const text = statusText(response.status);
-  if (text) {
-    sendJson(res, response.status, { error: text });
-    return;
-  }
   const notSplash = { error: `The server on port ${splashPort} is not Splash.` };
-  if (!response.ok) {
-    sendJson(res, 502, notSplash);
+  const text = statusText(response.status);
+  if (text || !response.ok) {
+    // The body is not read: cancel it, so that the connection is free
+    await response.body?.cancel();
+    sendJson(res, text ? response.status : 502, text ? { error: text } : notSplash);
     return;
   }
   let body: unknown;

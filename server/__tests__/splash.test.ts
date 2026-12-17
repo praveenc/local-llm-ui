@@ -4,7 +4,7 @@ import type { Server } from 'http';
 import type { AddressInfo } from 'net';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { errorPartModel, events, textModel } from './fixtures/chat-proxy-harness';
+import { errorPartModel, events, get, textModel } from './fixtures/chat-proxy-harness';
 
 const { mockModel, providerSpy, upstream } = vi.hoisted(() => ({
   mockModel: { current: undefined as unknown },
@@ -197,6 +197,30 @@ describe('GET /api/splash/models', () => {
     expect(await res.json()).toEqual({
       error: 'Splash is loading the model. Try again in a few seconds.',
     });
+  });
+
+  it('answers 405 with Allow: GET for another method', async () => {
+    const res = await get(handleSplashRequest, '/api/splash/models', {}, 'DELETE');
+    expect([res.status, res.headers.get('allow')]).toEqual([405, 'GET']);
+    expect(upstream.seen).toHaveLength(0);
+  });
+
+  it('answers 504 when Splash does not answer in time', async () => {
+    const realFetch = globalThis.fetch;
+    vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) =>
+      String(input).includes(`:${upstream.port}/`)
+        ? Promise.reject(new DOMException('The operation timed out.', 'TimeoutError'))
+        : realFetch(input, init)
+    );
+    try {
+      const res = await models();
+      expect(res.status).toBe(504);
+      expect(await res.json()).toEqual({
+        error: `Splash on port ${upstream.port} did not answer in time.`,
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('answers 502 for a redirect and does not follow it', async () => {

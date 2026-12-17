@@ -22,14 +22,14 @@ const restList = {
   ],
 };
 
-async function listModels(url = '/api/lmstudio-sdk/models') {
+async function listModels(url = '/api/lmstudio-sdk/models', method = 'GET') {
   let body = '';
   const res = {
     statusCode: 200,
     setHeader: vi.fn(),
     end: (text: string) => (body = text),
   } as unknown as ServerResponse;
-  const req = { url, method: 'GET', headers: {} } as unknown as IncomingMessage;
+  const req = { url, method, headers: {} } as unknown as IncomingMessage;
   await handleLMStudioRequest(req, res);
   return { status: res.statusCode, json: JSON.parse(body) as Record<string, unknown> };
 }
@@ -56,7 +56,7 @@ describe('LM Studio model list', () => {
     const fetchMock = stubFetch(Response.json(restList));
     const { status, json } = await listModels();
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://127.0.0.1:1234/api/v1/models',
+      'http://localhost:1234/api/v1/models',
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     );
     expect(status).toBe(200);
@@ -84,6 +84,19 @@ describe('LM Studio model list', () => {
     const { status, json } = await listModels();
     expect(status).toBe(503);
     expect(json.error).toMatch(/LM Studio is not connected/);
+  });
+
+  it('answers 504 when LM Studio does not answer in time', async () => {
+    stubFetch(Object.assign(new Error('The operation timed out.'), { name: 'TimeoutError' }));
+    const { status, json } = await listModels();
+    expect(status).toBe(504);
+    expect(json.error).toMatch(/did not answer the model list in time/);
+  });
+
+  it('answers 405 for another method', async () => {
+    const fetchMock = stubFetch(Response.json(restList));
+    expect((await listModels('/api/lmstudio-sdk/models', 'POST')).status).toBe(405);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('answers an empty list when LM Studio has no REST API, so the browser lists loaded models', async () => {
