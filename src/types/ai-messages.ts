@@ -17,6 +17,7 @@ import { isRecord } from '../utils/isRecord.ts';
 import { type ToolApproval, readStoredApprovals } from '../utils/kiroPermissions.ts';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes.ts';
 import { type StoredPart, legacyParts, parseStoredParts } from '../utils/messageParts.ts';
+import { bytesToBase64 as encodeBase64 } from '../utils/storageApi.ts';
 import { type StoredToolCall, toStoredToolCall } from '../utils/toolResults.ts';
 
 /**
@@ -207,13 +208,7 @@ const base64Cache = new WeakMap<ArrayBuffer, string>();
 export function bytesToBase64(data: ArrayBuffer): string {
   const cached = base64Cache.get(data);
   if (cached !== undefined) return cached;
-  const bytes = new Uint8Array(data);
-  let binary = '';
-  // In chunks: one call with millions of arguments overflows the stack
-  for (let i = 0; i < bytes.length; i += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  }
-  const text = btoa(binary);
+  const text = encodeBase64(new Uint8Array(data));
   base64Cache.set(data, text);
   return text;
 }
@@ -241,7 +236,7 @@ export function createUIMessage(
   id?: string
 ): UIMessage {
   return {
-    id: id || `msg-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
+    id: id || `msg-${Date.now()}-${Math.random().toString(36).slice(2, 11)}`,
     role,
     parts: [{ type: 'text', text: content }],
     createdAt: new Date(),
