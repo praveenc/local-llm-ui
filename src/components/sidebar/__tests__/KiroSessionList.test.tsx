@@ -103,7 +103,12 @@ describe('KiroSessionList', () => {
 
   it('says so when no session matches the search', () => {
     render(<KiroSessionList query="zebra" kiro={kiro()} />);
-    expect(screen.getByText('No Kiro sessions match “zebra”')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('No Kiro sessions match “zebra”');
+  });
+
+  it('says so when a search runs and there is no session at all', () => {
+    render(<KiroSessionList query="zebra" kiro={kiro({ sessions: [] })} />);
+    expect(screen.getByRole('status')).toHaveTextContent('No Kiro sessions match “zebra”');
   });
 
   it('imports a session on a click', async () => {

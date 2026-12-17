@@ -148,8 +148,8 @@ export function KiroSessionList({ query, kiro }: KiroSessionListProps) {
         {sessions !== undefined && items.length === 0 && !needle && (
           <p className="px-3 py-1 text-xs text-muted-foreground">{emptyText(days)}</p>
         )}
-        {needle && items.length > 0 && groups.length === 0 && (
-          <p className="px-3 py-1 text-xs text-muted-foreground">
+        {sessions !== undefined && needle && groups.length === 0 && (
+          <p role="status" className="px-3 py-1 text-xs text-muted-foreground">
             No Kiro sessions match “{query.trim()}”
           </p>
         )}
