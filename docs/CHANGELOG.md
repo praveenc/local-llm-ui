@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - The app now refuses to open a chat database from a newer app version, and says so. Before, an older app opened it with no error ([#305])
 - `npm start -- --open=false` now gives an error. Use `--no-open`. Before, the browser opened ([#305])
 - OpenRouter models now show a context window and a price from the tokenlens catalog when it has them. Before, they showed the default context window and no price ([#308])
+- The page buttons of lists now use the same button styles as the rest of the app ([#310])
 
 #### Fixed
 
@@ -79,6 +80,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After a failed load, code highlighting now loads again on the next code block. Before, code stayed plain text until a page reload ([#309])
 - The MCP documentation link now opens the MCP docs. Before, it opened the MCP Inspector page ([#309])
 - The **Saved prompts** popover and the `/` menu now open above the chat input, as the other popovers of the chat input do ([#309])
+- In dark mode, small shadows (outline buttons and fields) now use the dark shadow. The Cosmic Night dark theme no longer uses its blue light-mode shadows ([#310])
 
 ## [2.1.0] - 2026-12-10
 
@@ -804,6 +806,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#310]: https://github.com/praveenc/local-llm-ui/pull/310
 [#309]: https://github.com/praveenc/local-llm-ui/pull/309
 [#308]: https://github.com/praveenc/local-llm-ui/pull/308
 [#307]: https://github.com/praveenc/local-llm-ui/pull/307
