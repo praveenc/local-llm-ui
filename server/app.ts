@@ -100,25 +100,8 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
     createMCPImportProxy({ home }),
     // LM Studio SDK: model management
     async (req, res, next) => {
-      if (!req.url?.startsWith('/api/lmstudio-sdk')) {
-        next();
-        return;
-      }
-      try {
-        await handleLMStudioRequest(req, res);
-      } catch {
-        console.warn('[LMStudio] Model discovery unavailable — local server is not connected.');
-        if (!res.headersSent) {
-          res.statusCode = 503;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(
-            JSON.stringify({
-              error: 'LM Studio is not connected. Start LM Studio and enable its local server.',
-              errorType: 'ConnectionError',
-            })
-          );
-        }
-      }
+      if (req.url?.startsWith('/api/lmstudio-sdk')) await handleLMStudioRequest(req, res);
+      else next();
     },
     // The plain proxies to the local model servers, prefix removed (D1-3)
     createPlainProxy('/api/lmstudio', 'http://localhost:1234', 'LM Studio'),
