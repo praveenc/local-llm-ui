@@ -188,6 +188,32 @@ describe('a click during the wait for the stopped run', () => {
     expect(await stored(id)).toEqual(['user: q1', 'assistant: ok']);
   });
 
+  it('a wait in one chat does not block Regenerate in another chat', async () => {
+    const first = await chatWith(['q1', 'a1']);
+    const other = await chatWith(['lunch?', 'pasta']);
+    const { result, rerender } = renderChat(first);
+    await waitFor(() => expect(result.current.messages).toHaveLength(2));
+    const [release] = holdStoppedRun();
+
+    let regen!: Promise<void>;
+    act(() => {
+      regen = result.current.regenerate(1);
+    });
+    rerender({ cid: other });
+    await waitFor(() =>
+      expect(result.current.messages.map(getTextContent)).toEqual(['lunch?', 'pasta'])
+    );
+    await act(async () => {
+      await result.current.regenerate(1);
+    });
+    expect(await stored(other)).toEqual(['user: lunch?', 'assistant: ok']);
+    release();
+    await act(async () => {
+      await regen;
+    });
+    expect(await stored(first)).toEqual(['user: q1', 'assistant: ok']);
+  });
+
   it('a switch to another chat during the wait keeps the other chat as it is', async () => {
     const first = await chatWith(['q1', 'a1']);
     const other = await chatWith(['lunch?', 'pasta']);

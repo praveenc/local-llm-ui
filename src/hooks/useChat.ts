@@ -1158,8 +1158,9 @@ export function useChat({
     ]
   );
 
-  // Set while a resend or a fork waits for the stopped run of its chat (#221)
-  const waitingForStoppedRun = useRef(false);
+  // The chats whose resend or fork waits for their stopped run (#221). Per chat: a wait in one
+  // chat must not block a resend in another.
+  const waitingForStoppedRun = useRef(new Set<string>());
 
   /**
    * Sends the user message at `userIndex` again with `content` and the message's files, after it
@@ -1180,8 +1181,8 @@ export function useChat({
         return;
       }
       // One resend or fork waits at a time: a second click during the wait does nothing (#221)
-      if (waitingForStoppedRun.current) return;
-      waitingForStoppedRun.current = true;
+      if (waitingForStoppedRun.current.has(activeConversationId)) return;
+      waitingForStoppedRun.current.add(activeConversationId);
       let history: UIMessage[];
       try {
         // A stopped run can still save its reply so far. Wait for it, so that the delete removes it.
@@ -1208,7 +1209,7 @@ export function useChat({
         );
         return;
       } finally {
-        waitingForStoppedRun.current = false;
+        waitingForStoppedRun.current.delete(activeConversationId);
       }
       replyStore.dismiss(activeConversationId);
       // The user opened another chat during the wait: the resend runs in the background
@@ -1284,8 +1285,8 @@ export function useChat({
     async (messageIndex: number, content: string) => {
       if (!activeConversationId || !selectedModel || isRunningStatus(status)) return;
       // One resend or fork waits at a time (see resendFrom)
-      if (waitingForStoppedRun.current) return;
-      waitingForStoppedRun.current = true;
+      if (waitingForStoppedRun.current.has(activeConversationId)) return;
+      waitingForStoppedRun.current.add(activeConversationId);
 
       try {
         let shown: UIMessage[];
@@ -1301,7 +1302,7 @@ export function useChat({
           const rows = await getMessages(activeConversationId);
           forked = await forkConversation(activeConversationId, storedCount(rows, shown));
         } finally {
-          waitingForStoppedRun.current = false;
+          waitingForStoppedRun.current.delete(activeConversationId);
         }
         // The fork shows its own rows' ids: a resend in the fork finds its rows by id
         const history = shown.map((m) => {
