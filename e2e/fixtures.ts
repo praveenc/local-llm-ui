@@ -3,9 +3,10 @@
  *
  * - `pageGuard` (automatic): a scenario fails when the page throws or logs `console.error`.
  *   A runtime error that a unit test cannot see then fails the run.
- * - A fake Ollama with one model, so that a run does not depend on a local model server.
+ * - A fake Ollama and a fake Splash, each with one model, so that a run does not depend on a
+ *   local model server.
  * - `fakeChat(events)`: the chat route answers with these SSE events, in the format of
- *   `server/chat-stream.ts`, then `[DONE]`.
+ *   `server/chat-stream.ts`, then `[DONE]`. `fakeSplashChat(events)` does the same for Splash.
  */
 import { test as base, expect } from '@playwright/test';
 
