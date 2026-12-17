@@ -35,6 +35,17 @@ describe('splashService', () => {
     });
   });
 
+  it('sends no key header for a key of only spaces, and trims a key', async () => {
+    const fetchMock = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve(body) }));
+    vi.stubGlobal('fetch', fetchMock);
+    await splashService.getModels('  ');
+    await splashService.getModels(' k ');
+    expect(fetchMock).toHaveBeenNthCalledWith(1, '/api/splash/models', { headers: undefined });
+    expect(fetchMock).toHaveBeenNthCalledWith(2, '/api/splash/models', {
+      headers: { 'X-Api-Key': 'k' },
+    });
+  });
+
   it('throws the text that the server sends', async () => {
     vi.stubGlobal(
       'fetch',

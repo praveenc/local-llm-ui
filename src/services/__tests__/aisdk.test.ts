@@ -106,7 +106,7 @@ describe('AISDKService.getModels', () => {
     it.each([
       [
         'an error status',
-        { ok: false, json: () => Promise.resolve({ error: 'invalid x-api-key' }) },
+        { ok: false, status: 500, json: () => Promise.resolve({ error: 'Overloaded' }) },
       ],
       ['a body with no models array', { ok: true, json: () => Promise.resolve({ models: 'x' }) }],
     ])('falls back to the 4 latest models on %s', async (_label, response) => {
@@ -122,6 +122,14 @@ describe('AISDKService.getModels', () => {
         'Claude Haiku 5.5',
       ]);
       expect(models.every((m) => m.provider === 'anthropic')).toBe(true);
+    });
+
+    it.each([401, 403])('throws on a bad key (%i), with no fallback list', async (status) => {
+      mockFetch({ ok: false, status, json: () => Promise.resolve({ error: 'invalid x-api-key' }) });
+
+      await expect(new AISDKService('anthropic').getModels(withKey)).rejects.toThrow(
+        'Cannot connect to Anthropic. Please check your API key.'
+      );
     });
 
     it('falls back when the request itself fails', async () => {

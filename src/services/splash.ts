@@ -10,8 +10,9 @@ interface SplashModelsBody {
 class SplashService {
   /** The API key is optional: Splash needs one only when it starts with `--api-key` */
   async getModels(apiKey?: string): Promise<ModelInfo[]> {
+    const key = apiKey?.trim();
     const response = await fetch(SPLASH_MODELS_URL, {
-      headers: apiKey ? { 'X-Api-Key': apiKey } : undefined,
+      headers: key ? { 'X-Api-Key': key } : undefined,
     });
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
