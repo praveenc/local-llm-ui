@@ -274,18 +274,17 @@ export const PromptInput = ({
       const checked = checkFiles(Array.from(fileList), filesRef.current);
       if (checked.errors.length) onError?.(checked.errors.join(' '));
       if (checked.accepted.length === 0) return;
-      setFiles((prev) =>
-        prev.concat(
-          checked.accepted.map((file) => ({
-            id: nanoid(),
-            type: 'file' as const,
-            url: URL.createObjectURL(file),
-            mediaType: file.type,
-            filename: file.name,
-            size: file.size,
-          }))
-        )
-      );
+      const added = checked.accepted.map((file) => ({
+        id: nanoid(),
+        type: 'file' as const,
+        url: URL.createObjectURL(file),
+        mediaType: file.type,
+        filename: file.name,
+        size: file.size,
+      }));
+      // A second add before the next render checks its limits against these files too
+      filesRef.current = filesRef.current.concat(added);
+      setFiles((prev) => prev.concat(added));
     },
     [onError, checkFiles]
   );
@@ -405,6 +404,10 @@ export const PromptInput = ({
     // Reset form immediately after capturing text to avoid race condition
     // where user input during async blob conversion would be lost
     form.reset();
+    // Remove only the files that this message sends. Files added during the conversion stay.
+    const clearSent = () => {
+      for (const file of files) remove(file.id);
+    };
 
     // Convert blob URLs to data URLs asynchronously
     Promise.all(
@@ -428,16 +431,12 @@ export const PromptInput = ({
 
           // Handle both sync and async onSubmit
           if (result instanceof Promise) {
-            result
-              .then(() => {
-                clear();
-              })
-              .catch(() => {
-                // Don't clear on error - user may want to retry
-              });
+            result.then(clearSent).catch(() => {
+              // Don't clear on error - user may want to retry
+            });
           } else {
             // Sync function completed without throwing, clear attachments
-            clear();
+            clearSent();
           }
         } catch {
           // Don't clear on error - user may want to retry
