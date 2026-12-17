@@ -939,7 +939,7 @@ export function MCPServerSettings({
       <p className="text-[10px] text-muted-foreground">
         Visit the{' '}
         <a
-          href="https://modelcontextprotocol.io/docs/tools/inspector"
+          href="https://modelcontextprotocol.io/"
           target="_blank"
           rel="noopener noreferrer"
           className="text-primary hover:underline"
