@@ -7,7 +7,7 @@
  * - Escape closes the menu and keeps the text. The menu stays closed until the text no longer
  *   starts with "/".
  */
-import { type KeyboardEvent, useId, useState } from 'react';
+import { type KeyboardEvent, useCallback, useId, useState } from 'react';
 
 import type { SavedPrompt } from '../db';
 import { matchSavedPrompts, slashPromptQuery } from '../utils/promptMenu';
@@ -67,7 +67,8 @@ export function useSavedPromptMenu({
   const items = query === null || dismissed ? [] : matchSavedPrompts(prompts, query);
   const open = items.length > 0;
   const active = Math.min(activeIndex, Math.max(0, items.length - 1));
-  const optionId = (index: number) => `${listId}-option-${index}`;
+  // Stable, so the menu scrolls the selected prompt into view only when the selection changes
+  const optionId = useCallback((index: number) => `${listId}-option-${index}`, [listId]);
 
   const pick = (prompt: SavedPrompt) => {
     setDismissed(false);
