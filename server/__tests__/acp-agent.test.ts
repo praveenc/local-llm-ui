@@ -210,6 +210,67 @@ describe('AcpAgent without the Kiro adapter', () => {
     );
   });
 
+  it('drops a session that the guard refuses in afterOpen without ctx.drop()', async () => {
+    const c = setup(
+      {},
+      {},
+      {
+        guard: {
+          isLocked: () => false,
+          afterOpen: () => Promise.reject(new TestError('option', 'Test refused the session')),
+          check: () => undefined,
+          refused: () => new TestError('option', 'Test refused the session'),
+        },
+      }
+    );
+    await expect(c.agent.newSession()).rejects.toThrow('Test refused the session');
+    expect(c.agent.isLive('s1')).toBe(false);
+  });
+
+  it('starts no process when stop() runs while the harness reads the launch', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    let launching = false;
+    const c = setup(
+      {},
+      {},
+      {
+        launch: async () => {
+          launching = true;
+          await gate;
+          return { command: process.execPath, args: [FAKE, '--fake-acp'], cwd: root, env: {} };
+        },
+      }
+    );
+    const opening = c.agent.newSession().catch((e: unknown) => e);
+    await vi.waitFor(() => expect(launching).toBe(true));
+    const stopping = c.agent.stop();
+    release();
+    await stopping;
+    expect(await opening).toMatchObject({ kind: 'agent', message: 'Test is stopping' });
+    expect(console.log).not.toHaveBeenCalledWith(expect.stringMatching(/agent started/));
+  });
+
+  it('clears the cancel wait timer when the reply ends', async () => {
+    // A delay that no other timer uses marks the cancel wait timer
+    const cancelWait = 987_321;
+    const setSpy = vi.spyOn(globalThis, 'setTimeout');
+    const clearSpy = vi.spyOn(globalThis, 'clearTimeout');
+    const c = setup({}, { timeouts: { cancelWait } });
+    const { sessionId } = await c.agent.newSession();
+    const reply = c.agent.prompt(sessionId, text('WAIT'), collect());
+    await vi.waitFor(async () => {
+      expect((await c.log()).some((m) => m.method === 'session/prompt')).toBe(true);
+    });
+    await c.agent.cancel(sessionId);
+    expect(await reply).toBe('cancelled');
+    const timers = setSpy.mock.calls.flatMap((call, i) =>
+      call[1] === cancelWait ? [setSpy.mock.results[i]?.value as NodeJS.Timeout] : []
+    );
+    expect(timers).toHaveLength(1);
+    expect(clearSpy).toHaveBeenCalledWith(timers[0]);
+  });
+
   it('has no option lock and no set_config_option without a guard', async () => {
     const c = setup();
     const { sessionId } = await c.agent.newSession();

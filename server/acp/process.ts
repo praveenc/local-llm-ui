@@ -24,7 +24,6 @@ export interface AgentChild {
  * a child that crashed.
  */
 const tracked = new Map<ChildProcess, Set<number>>();
-let removeEndHandler: (() => void) | undefined;
 
 function childAlive(child: ChildProcess): boolean {
   return child.exitCode === null && child.signalCode === null;
@@ -55,7 +54,8 @@ function killTrackedSync(): void {
 }
 
 function track(child: ChildProcess, pid: number): void {
-  removeEndHandler ??= onProcessEnd(killTrackedSync);
+  // A no-op after the first call: the cleanups are a Set
+  onProcessEnd(killTrackedSync);
   tracked.set(child, new Set([pid]));
 }
 
@@ -212,8 +212,10 @@ export async function stopProcessTree(
     ? Promise.resolve()
     : new Promise<void>((resolve) => child.once('exit', () => resolve()));
 
-  // Snapshot first: once the child exits, its children are reparented and cannot be found
-  const groups = [...new Set([...recordedGroups(child), ...(await snapshotGroups(pid))])];
+  // Snapshot first: once the child exits, its children are reparented and cannot be found. After
+  // the exit, the pid can belong to another process: its tree is not ours.
+  const now = childExited() ? [] : await snapshotGroups(pid);
+  const groups = [...new Set([...recordedGroups(child), ...now])];
   const graceDeadline = childExited() ? start : start + graceMs;
   const allGone = () => childExited() && !groups.some(groupAlive);
 
