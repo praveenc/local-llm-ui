@@ -5,13 +5,16 @@
  * headers (D2-7, SEC-28). The home folder is temporary.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
-import { request } from 'node:http';
+import { createServer, request } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { bytesToBase64 } from '../../../src/utils/storageApi.ts';
 import { type RunningServer, startServer } from '../../main.ts';
+import { type Storage, createStorage } from '../index.ts';
+import { createStorageRoutes } from '../routes.ts';
 
 let root: string;
 let running: RunningServer;
@@ -238,5 +241,36 @@ describe('GET /api/storage/events', () => {
     // The stream ends: read returns done
     await readUntil('never sent');
     expect(text).not.toContain('never sent');
+  });
+});
+
+describe('createStorageRoutes close', () => {
+  it('stops the change listener of each stream at once, before the stream closes', async () => {
+    const storage = createStorage({ memory: true });
+    let listeners = 0;
+    const counted: Storage = {
+      ...storage,
+      onChange(listener) {
+        listeners++;
+        const stop = storage.onChange(listener);
+        return () => {
+          listeners--;
+          stop();
+        };
+      },
+    };
+    const routes = createStorageRoutes(counted);
+    const server = createServer((req, res) => void routes(req, res, () => res.end()));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    const events = await fetch(`http://127.0.0.1:${port}/api/storage/events`);
+    await events.body!.getReader().read();
+    expect(listeners).toBe(1);
+    routes.close();
+    // A change after close() must not write to the ended stream
+    expect(listeners).toBe(0);
+    storage.handle('conversations.create', {});
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    storage.close();
   });
 });

@@ -71,25 +71,34 @@ function serveFile(storage: Storage, res: ServerResponse, rawId: string): void {
       sendError(res, new StorageError('unavailable', 'The file is not available'));
     else res.destroy();
   });
+  // Not pipeline(): it destroys res on an open error, so the client would get no 503
+  res.on('close', () => stream.destroy());
   stream.pipe(res);
 }
 
 export function createStorageRoutes(storage: Storage): StorageRoutes {
-  const streams = new Set<ServerResponse>();
+  /** Each open stream and the function that stops its listener and its ping */
+  const streams = new Map<ServerResponse, () => void>();
 
   function openEvents(res: ServerResponse): void {
+    // A client that is gone already gets no 'close' event again
+    if (res.destroyed) return;
     startEventStream(res);
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.statusCode = 200;
     res.write(': connected\n\n');
-    const stop = storage.onChange((change) => res.write(`data: ${JSON.stringify(change)}\n\n`));
-    const ping = setInterval(() => res.write(': ping\n\n'), PING_MS);
-    streams.add(res);
-    res.on('close', () => {
-      stop();
+    const send = (text: string) => {
+      if (!res.writableEnded && !res.destroyed) res.write(text);
+    };
+    const unsubscribe = storage.onChange((change) => send(`data: ${JSON.stringify(change)}\n\n`));
+    const ping = setInterval(() => send(': ping\n\n'), PING_MS).unref();
+    const stop = () => {
+      unsubscribe();
       clearInterval(ping);
       streams.delete(res);
-    });
+    };
+    streams.set(res, stop);
+    res.on('close', stop);
   }
 
   async function runOp(req: IncomingMessage, res: ServerResponse, name: string): Promise<void> {
@@ -155,8 +164,10 @@ export function createStorageRoutes(storage: Storage): StorageRoutes {
 
   return Object.assign(routes, {
     close() {
-      for (const res of streams) res.end();
-      streams.clear();
+      for (const [res, stop] of streams) {
+        stop();
+        res.end();
+      }
     },
   });
 }
