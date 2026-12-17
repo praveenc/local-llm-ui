@@ -77,12 +77,13 @@
   --status-warn: oklch(0.8 0.13 80);
   /* The light block's darker --tint-text also matches in dark mode: reset it */
   --tint-text: var(--primary);
-  --shadow-xs: 0px 4px 10px 0px hsl(240 30% 25% / 0.06);
-  --shadow-sm: 0px 4px 10px 0px hsl(240 30% 25% / 0.12), 0px 1px 2px -1px hsl(240 30% 25% / 0.12);
-  --shadow: 0px 4px 10px 0px hsl(240 30% 25% / 0.12), 0px 1px 2px -1px hsl(240 30% 25% / 0.12);
-  --shadow-md: 0px 4px 10px 0px hsl(240 30% 25% / 0.12), 0px 2px 4px -1px hsl(240 30% 25% / 0.12);
-  --shadow-lg: 0px 4px 10px 0px hsl(240 30% 25% / 0.12), 0px 4px 6px -1px hsl(240 30% 25% / 0.12);
-  --shadow-xl: 0px 4px 10px 0px hsl(240 30% 25% / 0.12), 0px 8px 10px -1px hsl(240 30% 25% / 0.12);
+  /* The light block's blue shadows do not show on a dark page: use the .dark shadows */
+  --shadow-xs: 0px 1px 2px 0px rgb(0 0 0 / 0.25);
+  --shadow-sm: 0px 1px 2px 0px rgb(0 0 0 / 0.3);
+  --shadow: 0px 1px 3px 0px rgb(0 0 0 / 0.35);
+  --shadow-md: 0px 4px 12px 0px rgb(0 0 0 / 0.3);
+  --shadow-lg: 0px 12px 28px 0px rgb(0 0 0 / 0.38);
+  --shadow-xl: 0px 16px 36px 0px rgb(0 0 0 / 0.42);
 }
 
 /* Cobaltz Light. Source: github.com/praveenc/cobaltz (Zed and KiroCrew palettes) */
@@ -225,14 +226,4 @@
   --sidebar-ring: #ebbcba;
   --status-ok: #9ccfd8;
   --status-warn: #f6c177;
-}
-
-/* Darker shadows for the dark palettes, so cards lift off the background */
-:root.dark[data-theme='cobaltz'],
-:root.dark[data-theme='rose-pine'] {
-  --shadow-sm: 0px 1px 2px 0px rgb(0 0 0 / 0.3);
-  --shadow: 0px 1px 3px 0px rgb(0 0 0 / 0.35);
-  --shadow-md: 0px 4px 12px 0px rgb(0 0 0 / 0.3);
-  --shadow-lg: 0px 12px 28px 0px rgb(0 0 0 / 0.38);
-  --shadow-xl: 0px 16px 36px 0px rgb(0 0 0 / 0.42);
 }

@@ -88,6 +88,7 @@
   --sidebar-ring: #5ec4c0;
   --status-ok: #7fcf9a;
   --status-warn: #e5b45c;
+  --shadow-xs: 0px 1px 2px 0px rgb(0 0 0 / 0.25);
   --shadow-sm: 0px 1px 2px 0px rgb(0 0 0 / 0.3);
   --shadow: 0px 1px 3px 0px rgb(0 0 0 / 0.35);
   --shadow-md: 0px 4px 12px 0px rgb(0 0 0 / 0.3);
