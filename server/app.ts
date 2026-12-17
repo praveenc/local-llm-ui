@@ -144,10 +144,16 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
       next();
     },
     async close() {
-      kiro.close();
-      storageRoutes.close();
-      storage.close();
-      await closeAllMCPClients();
+      // Each part closes, also when an earlier part fails
+      const steps = [
+        () => kiro.close(),
+        () => storageRoutes.close(),
+        () => storage.close(),
+        closeAllMCPClients,
+      ];
+      const results = await Promise.allSettled(steps.map(async (step) => step()));
+      const failed = results.find((result) => result.status === 'rejected');
+      if (failed) throw failed.reason;
     },
   };
 }
