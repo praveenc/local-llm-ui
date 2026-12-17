@@ -24,6 +24,19 @@ describe('ModelSelectorButton', () => {
     expect(screen.queryByPlaceholderText('Search models...')).not.toBeInTheDocument();
   });
 
+  it('ignores the shortcut over an open dialog', () => {
+    render(
+      <>
+        <div role="dialog" aria-label="Preferences">
+          <button type="button">Done</button>
+        </div>
+        <ModelSelectorButton providers={[]} selectedModel={null} onSelectModel={vi.fn()} />
+      </>
+    );
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Done' }), { key: 'k', ctrlKey: true });
+    expect(screen.queryByPlaceholderText('Search models...')).not.toBeInTheDocument();
+  });
+
   it('groups models by provider with a status heading and a detail line', () => {
     render(
       <ModelSelectorButton
