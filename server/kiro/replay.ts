@@ -153,7 +153,9 @@ export function createKiroReplayCollector(skipTurns: number): KiroReplayCollecto
       turn.inUser = true;
       const content = asRecord(update.content);
       if (content?.type === 'text' && typeof content.text === 'string') {
-        turn.userText += content.text;
+        // A skipped turn uses its text only to tell turns apart: the first chunk is enough
+        if (turn.mapped) turn.userText += content.text;
+        else turn.userText ||= content.text;
       } else if (content?.type === 'image') {
         turn.images += 1;
       }
