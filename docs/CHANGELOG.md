@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - In **Quote and Ask**, **Send to Compose** is now **Send to Chat**. It is the primary button, at the right end. **Send to Fork** is next to it ([#302])
 - The app now refuses to open a chat database from a newer app version, and says so. Before, an older app opened it with no error ([#305])
 - `npm start -- --open=false` now gives an error. Use `--no-open`. Before, the browser opened ([#305])
+- OpenRouter models now show a context window and a price from the tokenlens catalog when it has them. Before, they showed the default context window and no price ([#308])
 
 #### Fixed
 
@@ -51,6 +52,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - An imported Kiro session shows the model that the session uses now. Before, it could show the model from before a change ([#307])
 - **Sign out** of Kiro works right after a cancelled or failed sign-in. Before, it said that a sign-in was still running ([#307])
 - The server now waits for Kiro CLI to stop when it shuts down ([#307])
+- Two quick sends in a new chat now make one chat. Before, they made two chats ([#308])
+- **Stop** during the Kiro session check no longer stores or sends the message ([#308])
+- An API key with a space or a line break at its end now works in chats. Before, it listed the models but each chat failed ([#308])
+- When the model asks two questions at once, the reply now waits until you answer each question. Before, the first answer ended the wait ([#308])
+- A failed write of the Kiro session options no longer ends a good reply with an error ([#308])
+- A bad Anthropic key now shows a message in the model picker. Before, the picker showed 4 stand-in models that could not reply ([#308])
+- OpenRouter `:free` models now show **Free**. Before, they showed a paid price or no price ([#308])
+- Models that tokenlens does not know, for example gemma2 and mistral:7b, now use the context window of the app's own table. Before, they showed 128K ([#308])
+- A latency of 119.6 s now shows as "2 min 0 s". Before, it showed "1 min 60 s" ([#308])
+- An empty **Max tool steps** value now gives the default of 10 steps. Before, it gave 2 ([#308])
+- Stored preferences of `null`, or an unknown visual mode, now follow the theme of the OS ([#308])
+- A theme or an API key that you save in another tab now applies at once. Before, it applied after a reload ([#308])
+- Closing the dialog during a Kiro sign-in now stops the sign-in on the server ([#308])
+- **Regenerate** in one chat now works while a resend in another chat waits for its stopped reply ([#308])
 
 ## [2.1.0] - 2026-12-10
 
@@ -776,6 +791,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#308]: https://github.com/praveenc/local-llm-ui/pull/308
 [#307]: https://github.com/praveenc/local-llm-ui/pull/307
 [#306]: https://github.com/praveenc/local-llm-ui/pull/306
 [#305]: https://github.com/praveenc/local-llm-ui/pull/305
