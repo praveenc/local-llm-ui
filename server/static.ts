@@ -10,6 +10,7 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import path from 'node:path';
+import { pipeline } from 'node:stream';
 
 import { sendJson } from './security.ts';
 
@@ -95,8 +96,7 @@ export function createStaticHandler(root: string) {
       res.end();
       return;
     }
-    createReadStream(file)
-      .on('error', () => res.destroy())
-      .pipe(res);
+    // pipeline() closes the file when the client goes away, and ends res on a read error
+    pipeline(createReadStream(file), res, () => undefined);
   };
 }
