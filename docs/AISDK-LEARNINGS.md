@@ -261,7 +261,7 @@ Small token costs (fractions of a cent) were displaying as `$0.00` due to curren
 
 ### 4. Z-Index Stacking
 
-- Prompt input: `z-[1000]`
+- Chat input container: `z-20`
 - Popovers/dialogs: `z-[1100]`
 - Ensure consistent stacking across components
 
@@ -316,7 +316,7 @@ try {
 
 ### 8. Popover Z-Index in Stacked Layout
 
-The chat input container uses `z-[1000]`. Any popover rendered from a button inside it (like MCP tools indicator) will appear BEHIND it unless explicitly given a higher z-index. Fix: use `z-[1100]` on `PopoverContent` and `side="top"` to render above the toolbar.
+The chat input container uses `z-20`. The popovers of the chat input (MCP tools, saved prompts, session options) use `z-[1100]` and `side="top"`, so they show above the chat input and its toolbar.
 
 ### 9. Lucide Icons Don't Accept `title` Prop
 
