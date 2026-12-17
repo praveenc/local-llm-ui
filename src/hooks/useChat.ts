@@ -247,6 +247,7 @@ export function useChat({
   // the same chat. Not the store's global `onScreen`, which another view can change.
   const latestConversationId = useRef(activeConversationId);
   const startedConversationId = useRef<string | null>(null);
+  const creatingChat = useRef(false);
   useEffect(() => {
     latestConversationId.current = activeConversationId;
     // The view shows this chat now (or the user opened another one)
@@ -287,11 +288,18 @@ export function useChat({
       // The caller of a resend or a fork knows if the view still shows the chat
       let onScreen = target ? target.onScreen : false;
       if (!currentConversationId) {
+        // A second submit while the chat is made would make a second chat
+        if (creatingChat.current) return;
+        creatingChat.current = true;
         // The composer ignores a failed submit: say it here
-        const newConversation = await createConversation().catch((err: unknown) => {
-          console.error('Failed to create the chat:', err);
-          toast.error('Could not create the chat. Try again.');
-        });
+        const newConversation = await createConversation()
+          .catch((err: unknown) => {
+            console.error('Failed to create the chat:', err);
+            toast.error('Could not create the chat. Try again.');
+          })
+          .finally(() => {
+            creatingChat.current = false;
+          });
         if (!newConversation) return;
         currentConversationId = newConversation.id;
         // Agent and option picks made before the chat existed go with its first message (K9)

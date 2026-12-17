@@ -16,11 +16,12 @@ const notifyReply = vi.hoisted(() => vi.fn(async () => {}));
 const setMessageFeedbackMock = vi.hoisted(() => vi.fn(async () => {}));
 const forkConversationMock = vi.hoisted(() => vi.fn());
 const toastMock = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
+const createConversationMock = vi.hoisted(() => vi.fn(async () => ({ id: 'new-1' })));
 
 vi.mock('../index', () => ({
   useConversation: (id: string | null) => ({ messages: id ? db.messages[id] : undefined }),
   useConversationMutations: () => ({
-    createConversation: vi.fn(async () => ({ id: 'new-1' })),
+    createConversation: createConversationMock,
     addMessage: addMessageMock,
     deleteMessagesFromSequence: vi.fn(async () => 0),
     forkConversation: forkConversationMock,
@@ -126,6 +127,7 @@ beforeEach(() => {
     return saved;
   });
   notifyReply.mockClear();
+  createConversationMock.mockClear();
   setMessageFeedbackMock.mockReset();
   setMessageFeedbackMock.mockResolvedValue(undefined);
   forkConversationMock.mockReset();
@@ -257,6 +259,22 @@ describe('useChat with replies in the background', () => {
       await sendA;
     });
     expect(savedReplies('A')).toEqual(['A done']);
+  });
+
+  it('makes one chat and one reply for two quick sends in a new chat', async () => {
+    const { result } = renderChat(null);
+    let first!: Promise<void>;
+    act(() => {
+      first = result.current.sendMessage('first');
+      void result.current.sendMessage('second');
+    });
+    await waitFor(() => expect(streams).toHaveLength(1));
+    expect(createConversationMock).toHaveBeenCalledTimes(1);
+    act(() => streams[0].end());
+    await act(async () => {
+      await first;
+    });
+    expect(streams).toHaveLength(1);
   });
 
   it('starts an empty new chat during a reply, and the reply ends in its own chat', async () => {
