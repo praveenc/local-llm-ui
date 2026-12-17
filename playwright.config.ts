@@ -10,15 +10,23 @@
  *   temporary HOME, so that `setup` cannot change its first-run screen.
  */
 import { defineConfig, devices } from '@playwright/test';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 const PORT = 5199;
 const STANDALONE_PORT = 5198;
 // The workers load this file again: they must use the server's HOME, not make a new one
-process.env.E2E_HOME ??= mkdtempSync(join(tmpdir(), 'local-llm-ui-e2e-'));
-process.env.E2E_STANDALONE_HOME ??= mkdtempSync(join(tmpdir(), 'local-llm-ui-e2e-'));
+if (!process.env.E2E_ROOT) {
+  const root = mkdtempSync(join(tmpdir(), 'local-llm-ui-e2e-'));
+  process.env.E2E_ROOT = root;
+  // Only the main process makes the folder, so only it removes the folder, after the servers stop
+  process.on('exit', () => rmSync(root, { recursive: true, force: true }));
+}
+const HOME = join(process.env.E2E_ROOT, 'dev');
+const STANDALONE_HOME = join(process.env.E2E_ROOT, 'standalone');
+mkdirSync(HOME, { recursive: true });
+mkdirSync(STANDALONE_HOME, { recursive: true });
 
 export default defineConfig({
   testDir: './e2e',
@@ -50,15 +58,15 @@ export default defineConfig({
       command: `npx vite --port ${PORT} --strictPort`,
       url: `http://localhost:${PORT}`,
       reuseExistingServer: false,
-      env: { HOME: process.env.E2E_HOME },
+      env: { HOME },
       timeout: 60_000,
     },
     {
-      // make verify builds first; a plain `make e2e` builds only when there is no build
-      command: `(test -f dist-server/main.js || npm run build) && node dist-server/main.js --port ${STANDALONE_PORT} --no-open`,
+      // make verify builds first; a plain `make e2e` builds only when a part of the build is missing
+      command: `(test -f dist/index.html -a -f dist-server/main.js || npm run build) && node dist-server/main.js --port ${STANDALONE_PORT} --no-open`,
       url: `http://localhost:${STANDALONE_PORT}`,
       reuseExistingServer: false,
-      env: { HOME: process.env.E2E_STANDALONE_HOME },
+      env: { HOME: STANDALONE_HOME },
       timeout: 180_000,
     },
   ],
