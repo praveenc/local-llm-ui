@@ -26,6 +26,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web search results show as links only when their URL is `http` or `https`. Before, a `javascript:` or `data:` URL from a tool showed as a link that you could click ([#303])
 - When `LOCAL_LLM_UI_KIRO_CLI` names a file that cannot run, the Kiro error no longer shows the full host path ([#303])
 - A chat request with files on a system or assistant message now gets a 400. Before, the server dropped the files and sent an empty message to the provider ([#303])
+- A remote MCP URL with `localhost.`, a `*.localhost` name, `[::127.0.0.1]`, or an address in `100.64.0.0/10` is now refused. Before, these hosts passed the check for local addresses ([#304])
+- When Ctrl+C or a closed terminal stops the dev server, the local MCP server processes now stop too. Before, they could keep running ([#304])
+- An MCP server that always sends a next page of tools now gives an error after 100 pages. Before, the tool listing did not end ([#304])
+- A Gemini CLI MCP server with `"httpUrl": null` and a `url` now imports as SSE. Before, it imported as HTTP ([#304])
+- The MCP **Check** no longer closes a server that a chat uses while the check runs ([#304])
 
 ## [2.1.0] - 2026-12-10
 
@@ -751,6 +756,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#304]: https://github.com/praveenc/local-llm-ui/pull/304
 [#303]: https://github.com/praveenc/local-llm-ui/pull/303
 [#302]: https://github.com/praveenc/local-llm-ui/pull/302
 [#301]: https://github.com/praveenc/local-llm-ui/pull/301
