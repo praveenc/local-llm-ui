@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-17
+
+PR numbers link to GitHub.
+
+Version 2.1.1 fixes the findings of a code audit of the whole app: security, stored chats, the providers, Kiro, MCP tools, and the UI. It adds no new features. The project now has a website.
+
+**Upgrade notes.**
+
+- Run `npm install`. Vite 8.3.8 fixes advisory GHSA-p4f5-76q4-ffq7, which affects a dev server that you open on the network.
+- The app now refuses a chat database from a newer app version. If you go back to an older version, restore a copy from `~/.local-llm-ui/data/backups/`.
+- `npm start -- --open=false` is now an error. Use `--no-open`.
+- Report a security problem with **Security → Report a vulnerability** on GitHub. See [SECURITY.md](SECURITY.md).
+
 ### 2026-12
 
 #### Added
@@ -961,7 +974,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/praveenc/local-llm-ui/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/praveenc/local-llm-ui/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/praveenc/local-llm-ui/compare/v1.10.0...v2.0.0
 [1.10.0]: https://github.com/praveenc/local-llm-ui/compare/v1.9.2...v1.10.0
