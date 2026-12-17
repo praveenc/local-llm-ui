@@ -166,7 +166,7 @@ export function ModelSelectorButton({
                     // The value is the ID; the name ("Claude Haiku 5.5", with its dot) is a keyword
                     keywords={[
                       model.name,
-                      modelLabel(model).label,
+                      label,
                       model.providerName,
                       model.family ?? '',
                       free ? 'free' : '',

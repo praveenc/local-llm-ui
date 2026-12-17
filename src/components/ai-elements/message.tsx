@@ -125,7 +125,6 @@ MessageResponse.displayName = 'MessageResponse';
 
 export type MessageAttachmentProps = HTMLAttributes<HTMLDivElement> & {
   data: FileUIPart;
-  className?: string;
   /** Size of the file in bytes, shown in words on a file chip */
   size?: number;
   /** The app did not keep the bytes: the tile says "File not kept" */

@@ -57,7 +57,8 @@ export const WorkRow = memo(
     const step = isRunning
       ? currentStep({ hasReasoning, hasText, toolCalls, provider })
       : undefined;
-    const summary = summarizeWork({ hasReasoning, reasoningMs, toolCalls, provider });
+    // The line shows the step or the summary, never both: skip the summary while a step shows
+    const summary = step ? null : summarizeWork({ hasReasoning, reasoningMs, toolCalls, provider });
 
     return (
       <Collapsible open={open} onOpenChange={setOpen} className={cn('w-full', className)}>
@@ -79,14 +80,14 @@ export const WorkRow = memo(
             />
           )}
           <span className="truncate tabular-nums">
-            {step ?? summary.parts.join(' · ')}
-            {!step && summary.failed > 0 && (
+            {step ?? summary?.parts.join(' · ')}
+            {summary && summary.failed > 0 && (
               <>
                 {summary.parts.length > 0 && ' · '}
                 <span className="text-destructive">{summary.failed} failed</span>
               </>
             )}
-            {!step &&
+            {summary &&
               [
                 summary.denied > 0 && `${summary.denied} denied`,
                 summary.notAnswered > 0 && `${summary.notAnswered} not answered`,

@@ -1,3 +1,4 @@
+import { responseError } from '../utils/errorMessage';
 import type { KiroLoginEvent, KiroLoginMethod } from '../utils/kiroLogin';
 import { type KiroModel, kiroSupportsThinking } from '../utils/kiroModels';
 import type { KiroPermissionAnswer } from '../utils/kiroPermissions';
@@ -20,17 +21,6 @@ import type { KiroStatus } from '../utils/kiroStatus';
 import type { KiroUsage } from '../utils/kiroUsage';
 import { type SessionOptionsSnapshot, parseSessionOptionsSnapshot } from '../utils/sessionOptions';
 import type { ModelInfo } from './types';
-
-/** The text of an error response ({ error }), or a short message for its status */
-async function responseError(response: Response): Promise<string> {
-  try {
-    const body = (await response.json()) as { error?: unknown };
-    if (typeof body.error === 'string' && body.error) return body.error;
-  } catch {
-    // The body is not JSON
-  }
-  return `HTTP error! status: ${response.status}`;
-}
 
 /** The picker's hint when Kiro is signed out */
 export const KIRO_SIGN_IN_MESSAGE = 'Sign in to Kiro in Preferences → Providers';

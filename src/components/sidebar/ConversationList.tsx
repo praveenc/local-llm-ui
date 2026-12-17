@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent } from '@/components/ui/collapsible';
@@ -72,8 +72,12 @@ export function ConversationList({
   } | null>(null);
 
   const needle = query.trim().toLowerCase();
-  const now = new Date();
-  const allGroups = groupConversations(conversations ?? [], now);
+  // The groups change only with the list or the day (a date string is local midnight)
+  const day = new Date().toDateString();
+  const allGroups = useMemo(
+    () => groupConversations(conversations ?? [], new Date(day)),
+    [conversations, day]
+  );
   // A search shows only the matching conversations, in their date groups, all open
   const grouped = needle
     ? allGroups
@@ -185,15 +189,13 @@ export function ConversationList({
                       )}
                     >
                       {editingId === conv.id ? (
-                        <>
-                          <EditableTitleInput
-                            value={conv.title}
-                            onSave={(title) => updateConversationTitle(conv.id, title)}
-                            onEnd={() => setEditingId(null)}
-                            className="h-6 text-sm"
-                            aria-label="Conversation title"
-                          />
-                        </>
+                        <EditableTitleInput
+                          value={conv.title}
+                          onSave={(title) => updateConversationTitle(conv.id, title)}
+                          onEnd={() => setEditingId(null)}
+                          className="h-6 text-sm"
+                          aria-label="Conversation title"
+                        />
                       ) : (
                         <>
                           {/* The whole title area is one button, so Tab reaches it and Enter opens it */}

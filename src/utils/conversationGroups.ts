@@ -37,6 +37,18 @@ const RELATIVE_LABELS: Record<RelativeGroupKey, string> = {
   'previous-30-days': 'Previous 30 days',
 };
 
+// Building an Intl.DateTimeFormat is slow, and each sidebar row formats two dates
+const formats = new Map<string, Intl.DateTimeFormat>();
+function dateFormat(locale: string | undefined, options: Intl.DateTimeFormatOptions) {
+  const key = `${locale ?? ''}|${JSON.stringify(options)}`;
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat(locale, options);
+    formats.set(key, format);
+  }
+  return format;
+}
+
 /** "Today", "Previous 7 days", "October", or "October 2025" for an earlier year */
 export function getGroupLabel(
   key: ConversationGroupKey,
@@ -50,7 +62,7 @@ export function getGroupLabel(
     date.getFullYear() === now.getFullYear()
       ? { month: 'long' }
       : { month: 'long', year: 'numeric' };
-  return new Intl.DateTimeFormat(locale, options).format(date);
+  return dateFormat(locale, options).format(date);
 }
 
 /**
@@ -86,12 +98,12 @@ export function formatRowTime(date: Date, key: ConversationGroupKey, locale?: st
       : key === 'previous-7-days'
         ? { weekday: 'short' }
         : { day: 'numeric', month: 'short' };
-  return new Intl.DateTimeFormat(locale, options).format(date);
+  return dateFormat(locale, options).format(date);
 }
 
 /** The full date and time, for the row time's tooltip */
 export function formatFullDateTime(date: Date, locale?: string): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
+  return dateFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(date);
 }
 
 // Open state of each group: UI state kept in the browser, not a user preference

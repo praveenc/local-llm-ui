@@ -136,8 +136,6 @@ dist
 # Serverless Webpack directories
 .webpack/
 
-# Optional stylelint cache
-
 # SvelteKit build / generate output
 .svelte-kit
 
@@ -145,8 +143,6 @@ dist
 .DS_*
 **/*.backup.*
 **/*.back.*
-
-node_modules
 
 *.sublime*
 
@@ -179,28 +175,17 @@ docs/prompts/
 # !.github/
 
 # Vite
-dist
 dist-server
 dist-ssr
-*.local
 .vite
 
 # TypeScript
-*.tsbuildinfo
 next-env.d.ts
 
-# Testing
-coverage
-*.lcov
-.nyc_output
-
 # OS
-.DS_Store
 Thumbs.db
 
 # IDE
-*.swp
-*.swo
 *~
 .project
 .classpath
@@ -212,7 +197,6 @@ Thumbs.db
 *.tmp
 *.temp
 *.bak
-*.swp
 *~.nib
 
 # AWS
@@ -221,10 +205,6 @@ samconfig.toml
 
 # Environment variables (additional patterns)
 .env*.local
-.env.*.local
-
-# bv (beads viewer) local config and caches
-.bv/
 
 # Local files of coding agents. The project keeps AGENTS.md, CLAUDE.md, .kiro/steering/, .claude/settings.json, and .claude/rules/ in Git
 .claude/*

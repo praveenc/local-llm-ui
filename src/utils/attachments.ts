@@ -222,7 +222,7 @@ export function acceptList(accepts: FileAccepts): string {
   return items.join(',');
 }
 
-/** The provider names in the file reasons and the server's 400 texts */
+/** The provider names in the UI, the file reasons, and the server's 400 texts */
 export const PROVIDER_NAMES: Readonly<Record<Provider, string>> = {
   bedrock: 'Amazon Bedrock',
   anthropic: 'Anthropic',

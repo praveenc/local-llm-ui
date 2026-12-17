@@ -82,3 +82,14 @@ export function errorMessageOr(payload: unknown, fallback: string): string {
     (payload instanceof Error && payload.message ? payload.message : fallback)
   );
 }
+
+/** The text of an error response ({ error }), or a short message for its status */
+export async function responseError(response: Response): Promise<string> {
+  try {
+    const body = (await response.json()) as { error?: unknown };
+    if (typeof body.error === 'string' && body.error) return body.error;
+  } catch {
+    // The body is not JSON
+  }
+  return `HTTP error! status: ${response.status}`;
+}

@@ -66,7 +66,6 @@ export const usePromptInputAttachments = () => {
 
 export type PromptInputAttachmentProps = HTMLAttributes<HTMLDivElement> & {
   data: FileUIPart & { id: string };
-  className?: string;
 };
 
 export function PromptInputAttachment({ data, className, ...props }: PromptInputAttachmentProps) {
@@ -87,7 +86,6 @@ export function PromptInputAttachment({ data, className, ...props }: PromptInput
             'group relative flex h-8 cursor-pointer select-none items-center gap-1.5 rounded-md border border-border px-1.5 font-medium text-sm transition-colors hover:bg-accent hover:text-accent-foreground dark:hover:bg-accent/50',
             className
           )}
-          key={data.id}
           {...props}
         >
           <div className="relative size-5 shrink-0">
