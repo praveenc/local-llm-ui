@@ -98,7 +98,8 @@ describe('MCPToolsIndicator', () => {
           <MCPToolsIndicator />
         </QueryClientProvider>
       );
-    const settle = () => waitFor(() => expect(screen.getByRole('button')).not.toBeDisabled());
+    const settle = () =>
+      waitFor(() => expect(screen.getByRole('button')).not.toHaveAttribute('aria-busy'));
 
     beforeEach(() => {
       fetchSpy = vi.fn(async () => ({
@@ -175,6 +176,22 @@ describe('MCPToolsIndicator', () => {
       await settle();
       expect(await screen.findByText('MCP Servers')).toBeInTheDocument();
       expect(fetchSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('closes the popover while a check runs, and says the state of each server', async () => {
+      store(server('a'));
+      renderIndicator();
+      await settle();
+      fetchSpy.mockImplementation(() => new Promise(() => {}));
+      const trigger = screen.getByRole('button', { name: /MCP tools/ });
+
+      fireEvent.click(trigger);
+      expect(await screen.findByText('MCP Servers')).toBeInTheDocument();
+      expect(screen.getByText('Connected:')).toBeInTheDocument();
+      await waitFor(() => expect(trigger).toHaveAttribute('aria-busy', 'true'));
+      expect(trigger).toBeEnabled();
+      fireEvent.click(trigger);
+      await waitFor(() => expect(screen.queryByText('MCP Servers')).toBeNull());
     });
 
     it('wraps a long error, so the popover does not scroll sideways', async () => {
