@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   DEFAULT_INSTRUCTIONS,
@@ -18,6 +18,22 @@ describe('showKiroSessions', () => {
     expect(loadPreferences().showKiroSessions).toBe(false);
     savePreferences({ ...loadPreferences(), showKiroSessions: true });
     expect(loadPreferences().showKiroSessions).toBe(true);
+    localStorage.clear();
+  });
+});
+
+describe('loadPreferences', () => {
+  it('parses the stored text again only when it changes', () => {
+    localStorage.clear();
+    savePreferences({ ...loadPreferences(), avatarInitials: 'AB' });
+    const parse = vi.spyOn(JSON, 'parse');
+    expect(loadPreferences().avatarInitials).toBe('AB');
+    expect(loadPreferences().avatarInitials).toBe('AB');
+    expect(parse).toHaveBeenCalledTimes(1);
+    localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ avatarInitials: 'CD' }));
+    expect(loadPreferences().avatarInitials).toBe('CD');
+    expect(parse).toHaveBeenCalledTimes(2);
+    parse.mockRestore();
     localStorage.clear();
   });
 });
