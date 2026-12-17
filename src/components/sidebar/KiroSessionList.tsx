@@ -74,8 +74,15 @@ export function KiroSessionList({ query, kiro }: KiroSessionListProps) {
     () => (sessions ?? []).map((s) => ({ ...s, updatedAt: new Date(s.updatedAt) })),
     [sessions]
   );
-  const groups = groupConversations(
-    needle ? items.filter((s) => s.title.toLowerCase().includes(needle)) : items
+  // The groups change only with the list, the search, or the day (a date string is local midnight)
+  const day = new Date().toDateString();
+  const groups = useMemo(
+    () =>
+      groupConversations(
+        needle ? items.filter((s) => s.title.toLowerCase().includes(needle)) : items,
+        new Date(day)
+      ),
+    [items, needle, day]
   );
 
   const toggleGroup = (key: string) => {
