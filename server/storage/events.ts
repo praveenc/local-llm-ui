@@ -10,7 +10,14 @@ export function createEvents() {
   const listeners = new Set<ChangeListener>();
   return {
     publish(change: StorageChange) {
-      for (const listener of [...listeners]) listener(change);
+      // The write is committed: a listener that fails must not stop the others or fail the write
+      for (const listener of [...listeners]) {
+        try {
+          listener(change);
+        } catch {
+          // A broken event stream closes itself
+        }
+      }
     },
     subscribe(listener: ChangeListener): () => void {
       listeners.add(listener);

@@ -5,7 +5,16 @@
  * renamed. Folders are 0700 and files 0600.
  */
 import { createHash, randomUUID } from 'crypto';
-import { copyFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'fs';
+import {
+  chmodSync,
+  constants,
+  copyFileSync,
+  lstatSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'fs';
 import { join } from 'path';
 
 import { ensurePrivateDirSync } from '../private-files.ts';
@@ -55,7 +64,10 @@ export function createFileStore(dir: string): FileStore {
     },
     copy(from, to) {
       const target = join(folder(to.conversationId), to.id);
-      place(target, (temp) => copyFileSync(path(from.conversationId, from.id), temp));
+      place(target, (temp) => {
+        copyFileSync(path(from.conversationId, from.id), temp, constants.COPYFILE_EXCL);
+        chmodSync(temp, 0o600);
+      });
     },
     remove(paths) {
       for (const file of paths) rmSync(file, { force: true });
@@ -71,7 +83,8 @@ export function createFileStore(dir: string): FileStore {
       let removed = 0;
       for (const conversationId of readdirSync(dir)) {
         const sub = join(dir, conversationId);
-        if (!statSync(sub).isDirectory()) {
+        // lstat: a link is removed itself, never followed into another folder
+        if (!lstatSync(sub).isDirectory()) {
           rmSync(sub, { force: true });
           removed++;
           continue;
