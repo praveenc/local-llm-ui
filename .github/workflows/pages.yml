@@ -1,6 +1,6 @@
 # Publishes the landing page (site/) to GitHub Pages: https://praveenc.github.io/local-llm-ui/
 # - The site is static. scripts/build-site.mjs copies it to dist-site/ and puts the version of
-#   package.json in the footer. It uses only Node built-ins, so the build needs no npm ci.
+#   package.json in the hero. It uses only Node built-ins, so the build needs no npm ci.
 # - It runs on main only when the site, its build script, the version, or this file change.
 #   Run it by hand from the Actions tab after a change in the repository settings.
 # - Before the first run, set Settings → Pages → Source to GitHub Actions (docs/development.md).

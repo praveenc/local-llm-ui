@@ -1,7 +1,7 @@
 {
   "name": "local-llm-ui",
   "version": "2.1.0",
-  "description": "A chat app for local models (Ollama, LM Studio), cloud models (Amazon Bedrock, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Built with React, TypeScript, Vite, and shadcn/ui",
+  "description": "A chat app for local models (Ollama, LM Studio, Splash), cloud models (Amazon Bedrock, Bedrock Mantle, Anthropic, OpenRouter, Groq, Cerebras), and the Kiro agent. Built with React, TypeScript, Vite, and shadcn/ui",
   "type": "module",
   "bin": {
     "local-llm-ui": "bin/local-llm-ui.mjs"
