@@ -46,9 +46,8 @@ export async function resolveKiroBinary(
     if (path.isAbsolute(expanded) && (await isExecutableFile(expanded))) {
       return { path: expanded };
     }
-    return {
-      error: `LOCAL_LLM_UI_KIRO_CLI is set to ${override}, which is not an executable file`,
-    };
+    // No path in the text: it goes to the browser. The status gives the path with `~` for home
+    return { error: 'LOCAL_LLM_UI_KIRO_CLI is not a full path to an executable file' };
   }
 
   const local = path.join(e.home, '.local', 'bin', BINARY_NAME);

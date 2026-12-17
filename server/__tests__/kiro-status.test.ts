@@ -130,7 +130,8 @@ describe('kiro binary lookup', () => {
     const status = await createKiroStatusReader({ environment: s.environment }).read();
     expect(status.state).toBe('error');
     expect(status).toMatchObject({
-      message: `LOCAL_LLM_UI_KIRO_CLI is set to ${s.environment.env.LOCAL_LLM_UI_KIRO_CLI}, which is not an executable file`,
+      path: '~/missing/kiro-cli',
+      message: 'LOCAL_LLM_UI_KIRO_CLI is not a full path to an executable file',
     });
     expect(await runs(s.log)).toEqual([]);
   });
