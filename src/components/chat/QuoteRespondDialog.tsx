@@ -77,6 +77,7 @@ export const QuoteRespondDialog = ({
 
           <Textarea
             autoFocus
+            aria-label="Your response"
             value={response}
             onChange={(e) => setResponse(e.target.value)}
             onKeyDown={(e) => {

@@ -16,7 +16,7 @@ const setup = (forkDisabledReason?: string) => {
       forkDisabledReason={forkDisabledReason}
     />
   );
-  fireEvent.change(screen.getByPlaceholderText('Your response...'), {
+  fireEvent.change(screen.getByRole('textbox', { name: 'Your response' }), {
     target: { value: 'Why these?' },
   });
   return {
@@ -63,7 +63,7 @@ describe('QuoteRespondDialog', () => {
     const { onClose } = setup();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByPlaceholderText('Your response...')).toHaveValue('Why these?');
+    expect(screen.getByRole('textbox', { name: 'Your response' })).toHaveValue('Why these?');
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(onClose).toHaveBeenCalled();
   });
