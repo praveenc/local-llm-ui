@@ -152,7 +152,9 @@ export function MCPToolsIndicator({ disabled, toolsSupported = true }: MCPToolsI
                   : composerIconButton,
                 connectedCount > 0 && composerActive
               )}
-              disabled={disabled || loading}
+              // Not disabled while a check runs: the user must be able to close the popover
+              disabled={disabled}
+              aria-busy={loading || undefined}
               aria-label={`MCP tools: ${totalTools}`}
             >
               <Plug2 className="size-4" />
@@ -181,11 +183,15 @@ export function MCPToolsIndicator({ disabled, toolsSupported = true }: MCPToolsI
             <div key={server.id} className="space-y-1">
               <div className="flex items-center gap-2">
                 <span
+                  aria-hidden
                   className={cn(
                     'h-2 w-2 rounded-full shrink-0',
                     server.status === 'connected' ? 'bg-status-ok' : 'bg-status-error'
                   )}
                 />
+                <span className="sr-only">
+                  {server.status === 'connected' ? 'Connected:' : 'Not connected:'}
+                </span>
                 <span className="text-sm font-medium truncate">{server.name}</span>
                 <span className="text-xs text-muted-foreground ml-auto">
                   {server.tools.length} tool{server.tools.length !== 1 ? 's' : ''}

@@ -107,7 +107,12 @@ function useSecondsLeft(expiresAt?: number): number | undefined {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     if (expiresAt === undefined) return;
-    const id = setInterval(() => setNow(Date.now()), 1000);
+    const id = setInterval(() => {
+      const t = Date.now();
+      setNow(t);
+      // The clock stops at 0:00
+      if (t >= expiresAt) clearInterval(id);
+    }, 1000);
     return () => clearInterval(id);
   }, [expiresAt]);
   return expiresAt === undefined ? undefined : Math.max(0, Math.ceil((expiresAt - now) / 1000));
@@ -119,6 +124,13 @@ function useSecondsLeft(expiresAt?: number): number | undefined {
  */
 function TimeLeft({ seconds }: { seconds: number }) {
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  const minutes = Math.ceil(seconds / 60);
+  const spoken =
+    seconds === 0
+      ? 'No time'
+      : seconds < 60
+        ? 'Less than 1 minute'
+        : `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`;
   return (
     <span
       className={cn(
@@ -128,9 +140,7 @@ function TimeLeft({ seconds }: { seconds: number }) {
     >
       <Timer aria-hidden className="size-3.5" />
       <span aria-hidden>{clock}</span>
-      <span className="sr-only">
-        {seconds <= 60 ? 'Less than 1 minute' : `${Math.ceil(seconds / 60)} minutes`} left to answer
-      </span>
+      <span className="sr-only">{spoken} left to answer</span>
     </span>
   );
 }
@@ -169,7 +179,8 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
     setError(null);
     if (value === OTHER) {
       update(multi ? { otherOn: !choice.otherOn } : { selected: [], otherOn: true });
-      otherRef.current?.focus();
+      // Only a check of Other moves the focus to its text field
+      if (!multi || !choice.otherOn) otherRef.current?.focus();
     } else if (multi) {
       const on = choice.selected.includes(value);
       update({
@@ -224,6 +235,16 @@ export function AskUserPanel({ request }: { request: AskUserRequest }) {
       if (value) {
         e.preventDefault();
         pick(value);
+      }
+    } else if (multi && !inText && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+      // The radio group moves its own focus; the checkboxes need it here
+      const boxes = [
+        ...(listRef.current?.querySelectorAll<HTMLElement>('input[type="checkbox"]') ?? []),
+      ];
+      const at = boxes.indexOf(e.target as HTMLElement);
+      if (at >= 0) {
+        e.preventDefault();
+        boxes[Math.max(0, Math.min(boxes.length - 1, at + (e.key === 'ArrowUp' ? -1 : 1)))].focus();
       }
     } else if (!inText && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();

@@ -106,14 +106,21 @@ describe('ViewPromptsModal Insert action', () => {
 
 describe('ViewPromptsModal empty state', () => {
   it('names the ways to save a prompt and the Import button', () => {
+    state.prompts = [];
     setup();
-    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'no prompt has this' } });
     expect(screen.getByText('No saved prompts')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Click the bookmark under one of your messages, or click + in the chat input and then Save as prompt. To add prompts from Markdown or text files, click Import.'
+        'Click the bookmark under one of your messages, or click + in the chat input and then Save text as prompt. To add prompts from Markdown or text files, click Import.'
       )
     ).toBeInTheDocument();
+  });
+
+  it('says that no prompt matches when the search finds none', () => {
+    setup();
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'no prompt has this' } });
+    expect(screen.getByText('No prompts match')).toBeInTheDocument();
+    expect(screen.queryByText('No saved prompts')).toBeNull();
   });
 });
 

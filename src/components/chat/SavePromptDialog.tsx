@@ -1,8 +1,8 @@
 /**
  * SavePromptDialog
  *
- * The "Save Prompt" dialog for the text in the chat input. The "Save as prompt" item in the
- * chat input's + menu opens it.
+ * The "Save Prompt" dialog for the text in the chat input. The "Save text as prompt" item in
+ * the chat input's + menu opens it.
  */
 import { toast } from 'sonner';
 

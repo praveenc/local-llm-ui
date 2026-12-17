@@ -43,7 +43,7 @@ export function SavedPromptMenu({ menu, children }: SavedPromptMenuProps) {
           // The focus stays in the message box
           onOpenAutoFocus={(event) => event.preventDefault()}
           onCloseAutoFocus={(event) => event.preventDefault()}
-          className="w-[min(var(--radix-popover-trigger-width),32rem)] p-1"
+          className="z-[1100] w-[min(var(--radix-popover-trigger-width),32rem)] p-1"
         >
           <p className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">
             Saved prompts

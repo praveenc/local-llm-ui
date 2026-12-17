@@ -68,7 +68,11 @@ export function SavePromptModal({
   };
 
   return (
-    <Dialog open={visible} onOpenChange={(open) => !open && handleClose()}>
+    <Dialog
+      open={visible}
+      // Escape, a click outside, and the X button wait for the save to end
+      onOpenChange={(open) => !open && !isSaving && handleClose()}
+    >
       <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Save Prompt</DialogTitle>
@@ -145,7 +149,7 @@ export function SavePromptModal({
             )}
 
             <div className="space-y-2">
-              <Label>Prompt Preview</Label>
+              <p className="text-sm font-medium leading-none">Prompt Preview</p>
               <div className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground max-h-[100px] overflow-auto whitespace-pre-wrap font-mono">
                 {promptContent.length > 300 ? `${promptContent.slice(0, 300)}...` : promptContent}
               </div>

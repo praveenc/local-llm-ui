@@ -73,7 +73,7 @@ export function SavedPromptsButton({
           <p>Saved prompts (or type / in the message box)</p>
         </TooltipContent>
       </Tooltip>
-      <PopoverContent align="end" className="w-80 p-0">
+      <PopoverContent side="top" align="end" className="z-[1100] w-80 p-0">
         {/* The same filter as the "/" menu: every word in the name or the category, not the id */}
         <Command
           filter={(_value, search, keywords) => (promptMatches(keywords ?? [], search) ? 1 : 0)}

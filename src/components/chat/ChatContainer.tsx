@@ -466,7 +466,7 @@ const ChatContainer = ({
     (showContext ? 1 : 0);
   const narrowTwoRows = rightControls > 2;
 
-  // "/" moves focus to the message box, unless the user is typing in another field
+  // "/" moves focus to the message box, unless the user types in another field or a dialog
   const composerDisabled = isLoading || !selectedModel;
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {

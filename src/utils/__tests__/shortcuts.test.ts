@@ -27,5 +27,9 @@ describe('shortcuts', () => {
     expect(isFocusComposerShortcut(key('/'), input)).toBe(false);
     expect(isFocusComposerShortcut(key('/'), textarea)).toBe(false);
     expect(isFocusComposerShortcut(key('/', { ctrlKey: true }), div)).toBe(false);
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    const inDialog = dialog.appendChild(document.createElement('button'));
+    expect(isFocusComposerShortcut(key('/'), inDialog)).toBe(false);
   });
 });

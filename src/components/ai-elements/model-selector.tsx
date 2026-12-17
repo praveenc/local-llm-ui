@@ -136,11 +136,13 @@ export type ModelSelectorLogoProps = Omit<ComponentProps<'img'>, 'src' | 'alt'> 
 };
 
 /**
- * A provider logo. A path that starts with "/" is a logo file of this app (in colour, so it is
- * not inverted in dark mode); anything else is a models.dev logo id.
+ * A provider logo. A path that starts with "/" is a logo file of this app; anything else is a
+ * models.dev logo id. Only a `-color.svg` file keeps its colours in dark mode. The other logos
+ * are black, so dark mode inverts them.
  */
 export const ModelSelectorLogo = ({ provider, className, ...props }: ModelSelectorLogoProps) => {
   const local = provider.startsWith('/');
+  const colour = /-color\.svg$/i.test(provider);
   const name = local
     ? (/([^/]+?)(?:[-_](?:color|icon))?\.svg$/i.exec(provider)?.[1] ?? '')
     : provider;
@@ -148,7 +150,7 @@ export const ModelSelectorLogo = ({ provider, className, ...props }: ModelSelect
     <img
       {...props}
       alt={`${name} logo`}
-      className={cn('size-3', !local && 'dark:invert', className)}
+      className={cn('size-3', !colour && 'dark:invert', className)}
       height={12}
       src={local ? provider : `https://models.dev/logos/${provider}.svg`}
       width={12}

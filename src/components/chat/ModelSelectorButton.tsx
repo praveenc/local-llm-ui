@@ -15,7 +15,7 @@ import { modelLabel } from '@/utils/modelLabel';
 import { currentProvider, currentProviderFirst } from '@/utils/modelOrder';
 import { isOpenRouterFreeModel, withoutFreeSuffix } from '@/utils/openrouterModels';
 import type { Provider } from '@/utils/preferences';
-import { isModelPickerShortcut, modelPickerShortcutLabel } from '@/utils/shortcuts';
+import { isInDialog, isModelPickerShortcut, modelPickerShortcutLabel } from '@/utils/shortcuts';
 
 import type { ProviderModels, UnifiedModel } from '../../hooks/useAllModels';
 import {
@@ -72,12 +72,13 @@ export function ModelSelectorButton({
   // The picker opens while providers are still probed; those show as "Checking..."
   const blocked = disabled;
 
-  // Cmd/Ctrl+K opens the picker from anywhere, the message box included
+  // Cmd/Ctrl+K opens the picker from anywhere but a dialog, the message box included
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (!isModelPickerShortcut(e)) return;
       e.preventDefault();
-      if (!blocked) {
+      // Not over an open dialog: the picker would open behind it
+      if (!blocked && !isInDialog(e.target)) {
         setOpenState(true);
         onOpenChange?.(true);
       }

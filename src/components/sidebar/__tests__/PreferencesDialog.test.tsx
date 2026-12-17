@@ -1158,13 +1158,17 @@ describe('PreferencesDialog chat', () => {
     const { onSave } = renderDialog({});
     fireEvent.mouseDown(screen.getByRole('tab', { name: 'Chat' }), { button: 0 });
     const setting = screen.getByRole('switch', { name: /Let the model ask questions/ });
-    expect(setting).toBeChecked();
-    fireEvent.click(setting);
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserEnabled: false }));
     const time = screen.getByRole('radiogroup', { name: 'Time to answer a question' });
-    expect(within(time).getByRole('radio', { name: '10 min' })).toBeChecked();
+    expect(setting).toBeChecked();
     fireEvent.click(within(time).getByRole('radio', { name: '5 min' }));
     expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserTimeoutMinutes: 5 }));
+    fireEvent.click(setting);
+    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ askUserEnabled: false }));
+    // The time stays, but it does nothing while the model cannot ask
+    expect(within(time).getByRole('radio', { name: '5 min' })).toBeChecked();
+    for (const radio of within(time).getAllByRole('radio')) expect(radio).toBeDisabled();
+    fireEvent.click(setting);
+    for (const radio of within(time).getAllByRole('radio')) expect(radio).toBeEnabled();
   });
   it('starts the instructions with the default, saves a change when focus leaves, and resets', () => {
     const { onSave } = renderDialog({});
