@@ -1,202 +1,891 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-<meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Local LLM UI</title>
-<meta name="description" content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there.">
-<link rel="canonical" href="https://praveenc.github.io/local-llm-ui/">
-<meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa">
-<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111111">
-<meta property="og:type" content="website">
-<meta property="og:site_name" content="Local LLM UI">
-<meta property="og:title" content="Local LLM UI">
-<meta property="og:description" content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there.">
-<meta property="og:url" content="https://praveenc.github.io/local-llm-ui/">
-<meta property="og:image" content="https://praveenc.github.io/local-llm-ui/og.png">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Local LLM UI. Chat with any model, from your own computer.">
-<meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Local LLM UI">
-<meta name="twitter:description" content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there.">
-<meta name="twitter:image" content="https://praveenc.github.io/local-llm-ui/og.png">
-<meta name="twitter:image:alt" content="Local LLM UI. Chat with any model, from your own computer.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Cg fill='none' stroke='%23fafafa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12l5 4-5 4'/%3E%3Cpath d='M17 21h6'/%3E%3C/g%3E%3C/svg%3E">
-<style>
-/* VOICE   calm, exact, plain verbs: the app's own STE voice
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Local LLM UI</title>
+    <meta
+      name="description"
+      content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there."
+    />
+    <link rel="canonical" href="https://praveenc.github.io/local-llm-ui/" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#fafafa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#111111" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Local LLM UI" />
+    <meta property="og:title" content="Local LLM UI" />
+    <meta
+      property="og:description"
+      content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there."
+    />
+    <meta property="og:url" content="https://praveenc.github.io/local-llm-ui/" />
+    <meta property="og:image" content="https://praveenc.github.io/local-llm-ui/og.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="Local LLM UI. Chat with any model, from your own computer."
+    />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Local LLM UI" />
+    <meta
+      name="twitter:description"
+      content="Local LLM UI is an open-source chat app for local and cloud language models. It runs on your computer and keeps your chats there."
+    />
+    <meta name="twitter:image" content="https://praveenc.github.io/local-llm-ui/og.png" />
+    <meta
+      name="twitter:image:alt"
+      content="Local LLM UI. Chat with any model, from your own computer."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2318181b'/%3E%3Cg fill='none' stroke='%23fafafa' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10 12l5 4-5 4'/%3E%3Cpath d='M17 21h6'/%3E%3C/g%3E%3C/svg%3E"
+    />
+    <style>
+      /* VOICE   calm, exact, plain verbs: the app's own STE voice
    IDEA    the app's empty chat, centred: the page is the composer
    PICTURE a full-width app window that types a question and streams a reply
    COLOUR  Neutral theme: #fafafa page, #222 ink, teal #0f6e73 only on links, send, open chat
    TYPE    Inter (optical sizes) 600 for display, JetBrains Mono for code; LAYOUT centred hero, 768px reading column below */
-@font-face{font-family:"Inter Variable";src:url(fonts/inter-latin-opsz-normal.woff2) format("woff2");font-weight:100 900;font-display:swap}
-@font-face{font-family:"JetBrains Mono Variable";src:url(fonts/jetbrains-mono-latin-wght-normal.woff2) format("woff2");font-weight:100 800;font-display:swap}
-:root{color-scheme:light dark;--bg:light-dark(#fafafa,#111);--ink:light-dark(#222,#e0e0e0);--card:light-dark(#fff,#1a1a1a);--side:light-dark(#f5f5f5,#161616);--muted:light-dark(#5f6368,#a3a3a3);--line:light-dark(#e5e5e5,#2a2a2a);--input:light-dark(#d4d4d4,#383838);--tint:light-dark(#0f6e73,#5ec4c0);--on-tint:light-dark(#fff,#111);--soft:light-dark(#f0f0f0,#262626);--sans:"Inter Variable",Inter,ui-sans-serif,system-ui,sans-serif;--mono:"JetBrains Mono Variable","JetBrains Mono",ui-monospace,Menlo,Consolas,monospace}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html{scroll-padding-top:72px}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 var(--sans);overflow-x:clip;-webkit-font-smoothing:antialiased}
-a{color:var(--tint)}a:focus-visible,button:focus-visible{outline:3px solid var(--tint);outline-offset:3px;border-radius:6px}
-code,pre{font-family:var(--mono);font-variant-ligatures:none}
-.wrap{max-width:1240px;margin:0 auto;padding-inline:max(5vw,16px)}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-.top{display:flex;align-items:center;justify-content:space-between;height:64px}
-.brand{display:flex;gap:10px;white-space:nowrap;align-items:center;min-height:44px;font-weight:600;color:var(--ink);text-decoration:none}
-.mark{width:28px;height:28px;border-radius:7px;background:light-dark(#18181b,#fafafa);display:grid;place-items:center}
-.mark svg{width:16px;stroke:light-dark(#fafafa,#18181b)}
-.nav{display:flex;gap:4px}.nav a{color:var(--muted);text-decoration:none;font-size:14px;padding:0 12px;min-height:44px;display:inline-flex;align-items:center;border-radius:8px}.nav a:hover{color:var(--ink);background:var(--soft)}
-@media(max-width:480px){.nav a:first-child{display:none}.nav a{padding:0 8px}}
-.hero{text-align:center;padding-block:clamp(32px,6vw,80px) clamp(24px,3.5vw,44px)}
-.hero h1{font-size:clamp(40px,6.6vw,84px);line-height:1;font-weight:600;letter-spacing:-.01em;margin:0 auto;max-width:13ch;text-wrap:balance;font-optical-sizing:auto}
-.hero p{font-size:clamp(17px,1.6vw,20px);color:var(--muted);max-width:44ch;margin:24px auto 0;text-wrap:pretty}
-.cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:32px}
-.btn{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 22px;border-radius:999px;font:600 15px var(--sans);text-decoration:none;border:1px solid var(--input);color:var(--ink);background:var(--card)}
-.btn.primary{background:var(--tint);border-color:var(--tint);color:var(--on-tint)}
-.hero .meta{margin-top:18px;font-size:14px;color:var(--muted)}
-.stage{padding-bottom:clamp(48px,8vw,112px)}
-.win{max-width:1080px;margin:0 auto;border:1px solid var(--line);border-radius:14px;background:var(--card);box-shadow:0 1px 2px rgb(0 0 0/.04),0 24px 60px -24px light-dark(rgb(15 40 40/.22),rgb(0 0 0/.6));overflow:hidden}
-.bar{display:flex;align-items:center;gap:8px;height:40px;padding:0 14px;border-bottom:1px solid var(--line);font-size:13px;color:var(--muted)}
-.bar i{width:11px;height:11px;border-radius:50%;background:var(--line)}.bar span{margin-left:10px;font-family:var(--mono);font-size:12px}
-.app{display:grid;grid-template-columns:220px minmax(0,1fr);height:clamp(440px,52vw,560px)}
-.side{background:var(--side);border-right:1px solid var(--line);padding:14px 10px;font-size:13px}
-.newc{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:8px 10px;margin-bottom:14px}
-.grp{color:var(--muted);padding:6px 8px;font-size:12px}
-.row{display:flex;justify-content:space-between;padding:7px 8px;border-radius:7px;white-space:nowrap;overflow:hidden}.row small{color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
-.row.on{background:color-mix(in srgb,var(--tint) 12%,var(--side));color:var(--tint)}
-.chat{position:relative;display:flex;flex-direction:column;overflow:hidden}
-.feed{flex:1;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:28px clamp(16px,4vw,56px) 0;max-width:720px;width:100%;margin:0 auto;font-size:15px;line-height:1.65}
-.hello{position:absolute;inset:0 0 260px;display:grid;place-items:center;font-size:clamp(20px,2.4vw,26px);font-weight:600;transition:opacity .4s}
-.q{margin-left:auto;width:fit-content;max-width:80%;background:var(--soft);padding:10px 14px;border-radius:14px}
-.work{margin:18px 0 6px;font-size:13px;color:var(--muted);display:flex;flex-direction:column;gap:2px}
-.work b{font-weight:500;color:var(--ink)}
-.ans p{margin:.6em 0;text-wrap:pretty}
-.use{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;margin-top:10px}
-.comp{margin:12px auto 18px;width:min(640px,calc(100% - 32px));border:2px solid var(--tint);border-radius:16px;background:var(--card);padding:12px 14px 10px;transition:transform .7s cubic-bezier(.2,.7,.2,1)}
-.comp .txt{min-height:44px;font-size:15px}.comp .txt.ph{color:var(--muted)}
-.caret{display:inline-block;width:2px;height:1.1em;background:var(--tint);vertical-align:-3px;animation:blink 1s steps(1) infinite}
-@keyframes blink{50%{opacity:0}}
-.tools{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);flex-wrap:wrap}
-.chip{border-radius:999px;padding:4px 10px;background:var(--soft);color:var(--ink);white-space:nowrap}.chip.t{background:color-mix(in srgb,var(--tint) 12%,var(--card));color:var(--tint)}
-.send{margin-left:auto;width:30px;height:30px;border-radius:50%;background:var(--tint);display:grid;place-items:center}.send svg{width:14px;stroke:var(--on-tint)}
-.replay{display:block;margin:16px auto 0;font:500 13px var(--sans);color:var(--muted);background:none;border:0;padding:12px;cursor:pointer;min-height:44px}
-.sample{text-align:center;font-size:12px;color:var(--muted);margin:0}
-@media(max-width:760px){.app{grid-template-columns:minmax(0,1fr)}.side{display:none}.tools .hide{display:none}}
-.band{border-top:1px solid var(--line);padding-block:clamp(56px,8vw,112px)}
-.band h2{font-size:clamp(30px,4vw,48px);line-height:1.05;font-weight:600;letter-spacing:-.01em;margin:0 0 16px;text-wrap:balance;max-width:18ch}
-.lede{color:var(--muted);font-size:18px;max-width:58ch;margin:0;text-wrap:pretty}
-.prov{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,56px);margin-top:48px}
-.prov h3{font-size:14px;font-weight:500;color:var(--muted);margin:0 0 14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
-.prov ul{list-style:none;margin:0;padding:0;font-size:clamp(22px,2.4vw,30px);font-weight:600;line-height:1.35}
-.prov li small{display:block;font-size:14px;font-weight:400;color:var(--muted);margin:2px 0 12px;line-height:1.45}
-@media(max-width:760px){.prov{grid-template-columns:minmax(0,1fr)}}
-.feat{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:clamp(24px,5vw,80px)}
-.feat .sticky{position:sticky;top:32px;align-self:start}
-.list{margin:0}
-.list div{display:grid;grid-template-columns:minmax(0,13em) minmax(0,1fr);gap:8px 32px;padding:22px 0;border-bottom:1px solid var(--line)}
-.list div:first-child{border-top:1px solid var(--line)}
-.list dt{font-weight:600}.list dd{margin:0;color:var(--muted);max-width:62ch;text-wrap:pretty}
-.list code{font-size:.875em;color:var(--ink);background:var(--soft);padding:1px 5px;border-radius:4px}
-kbd{font:500 .8em var(--sans);border:1px solid var(--input);border-bottom-width:2px;border-radius:5px;padding:0 5px;color:var(--ink)}
-@media(max-width:900px){.feat{grid-template-columns:minmax(0,1fr)}.feat .sticky{position:static}.list div{grid-template-columns:minmax(0,1fr)}}
-.steps{list-style:none;counter-reset:s;margin:48px 0 0;padding:0;display:grid;gap:28px;max-width:768px}
-.steps li{counter-increment:s;display:grid;grid-template-columns:48px minmax(0,1fr);gap:0 16px}
-.steps li::before{content:counter(s);font-size:28px;font-weight:600;color:var(--tint);line-height:1.2;font-variant-numeric:tabular-nums}
-.steps p{margin:0 0 10px;font-weight:500}
-.code{position:relative;background:var(--card);border:1px solid var(--line);border-radius:10px}
-.code pre{margin:0;padding:14px 92px 14px 16px;font-size:13.5px;line-height:1.6;overflow-x:auto}
-.copy{position:absolute;top:3px;right:3px;height:44px;padding:0 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 13px var(--sans);cursor:pointer}
-.note{color:var(--muted);font-size:15px;max-width:62ch;margin-top:32px}
-.foot{border-top:1px solid var(--line);padding-block:32px 48px;display:flex;flex-wrap:wrap;gap:12px 28px;justify-content:space-between;font-size:14px;color:var(--muted)}
-.foot nav{display:flex;flex-wrap:wrap;gap:0 20px}.foot nav a{display:inline-flex;align-items:center;min-height:44px}.foot a{color:var(--muted)}.foot a:hover{color:var(--ink)}
-</style>
-<script src="main.js" defer></script>
-</head>
-<body>
-
-<header class="wrap top">
-  <a class="brand" href="#"><span class="mark"><svg aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5"/></svg></span>Local LLM UI</a>
-  <nav class="nav" aria-label="Main"><a href="#features">Features</a><a href="#install">Install</a><a href="https://github.com/praveenc/local-llm-ui">GitHub</a></nav>
-</header>
-<main>
-
-<section class="wrap hero">
-  <h1>Chat with any model, from your own computer.</h1>
-  <p>Local LLM UI is an open-source chat app for local and cloud language models. It runs on your machine, and your chats stay there.</p>
-  <div class="cta"><a class="btn primary" href="#install">Install in three steps</a><a class="btn" href="https://github.com/praveenc/local-llm-ui">View on GitHub</a></div>
-  <p class="meta">Version __VERSION__, MIT license. Needs Node.js 22.12 or later.</p>
-</section>
-
-<section class="wrap stage" aria-label="The app at work">
-  <div class="win" role="img" aria-label="Local LLM UI: an empty chat. A question is typed, sent, and answered while the reply streams, with the thinking time, a web search, and the usage under it.">
-    <div class="bar"><i></i><i></i><i></i><span>localhost:5173</span></div>
-    <div class="app">
-      <aside class="side" aria-hidden="true">
-        <div class="newc">＋ New Conversation</div>
-        <div class="grp">Today</div>
-        <div class="row on" id="cur"><span>New chat</span><small>Now</small></div>
-        <div class="row"><span>Trip notes for Lisbon</span><small>9:26</small></div>
-        <div class="grp">Yesterday</div>
-        <div class="row"><span>Regex for log lines</span><small>Tue</small></div>
-        <div class="row"><span>Bedrock cost check</span><small>Tue</small></div>
-      </aside>
-      <div class="chat" aria-hidden="true">
-        <div class="hello" id="hello">What can I help with?</div>
-        <div class="feed" id="feed"></div>
-        <div class="comp" id="comp">
-          <div class="txt ph" id="txt">What would you like to know?</div>
-          <div class="tools"><span class="chip">qwen3:8b · Ollama</span><span class="chip hide">Thinking High</span><span class="chip t">Search</span><span class="send"><svg viewBox="0 0 16 16" fill="none" stroke-width="2" stroke-linecap="round"><path d="M8 13V3M4 7l4-4 4 4"/></svg></span></div>
+      @font-face {
+        font-family: 'Inter Variable';
+        src: url(fonts/inter-latin-opsz-normal.woff2) format('woff2');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'JetBrains Mono Variable';
+        src: url(fonts/jetbrains-mono-latin-wght-normal.woff2) format('woff2');
+        font-weight: 100 800;
+        font-display: swap;
+      }
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fafafa, #111);
+        --ink: light-dark(#222, #e0e0e0);
+        --card: light-dark(#fff, #1a1a1a);
+        --side: light-dark(#f5f5f5, #161616);
+        --muted: light-dark(#5f6368, #a3a3a3);
+        --line: light-dark(#e5e5e5, #2a2a2a);
+        --input: light-dark(#d4d4d4, #383838);
+        --tint: light-dark(#0f6e73, #5ec4c0);
+        --on-tint: light-dark(#fff, #111);
+        --soft: light-dark(#f0f0f0, #262626);
+        --sans: 'Inter Variable', Inter, ui-sans-serif, system-ui, sans-serif;
+        --mono:
+          'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, Menlo, Consolas, monospace;
+      }
+      :root[data-theme='light'] {
+        color-scheme: light;
+      }
+      :root[data-theme='dark'] {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        min-width: 0;
+      }
+      html {
+        scroll-padding-top: 72px;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16px/1.6 var(--sans);
+        overflow-x: clip;
+        -webkit-font-smoothing: antialiased;
+      }
+      a {
+        color: var(--tint);
+      }
+      a:focus-visible,
+      button:focus-visible {
+        outline: 3px solid var(--tint);
+        outline-offset: 3px;
+        border-radius: 6px;
+      }
+      code,
+      pre {
+        font-family: var(--mono);
+        font-variant-ligatures: none;
+      }
+      .wrap {
+        max-width: 1240px;
+        margin: 0 auto;
+        padding-inline: max(5vw, 16px);
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          animation: none !important;
+          transition: none !important;
+        }
+      }
+      .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        height: 64px;
+      }
+      .brand {
+        display: flex;
+        gap: 10px;
+        white-space: nowrap;
+        align-items: center;
+        min-height: 44px;
+        font-weight: 600;
+        color: var(--ink);
+        text-decoration: none;
+      }
+      .mark {
+        width: 28px;
+        height: 28px;
+        border-radius: 7px;
+        background: light-dark(#18181b, #fafafa);
+        display: grid;
+        place-items: center;
+      }
+      .mark svg {
+        width: 16px;
+        stroke: light-dark(#fafafa, #18181b);
+      }
+      .nav {
+        display: flex;
+        gap: 4px;
+      }
+      .nav a {
+        color: var(--muted);
+        text-decoration: none;
+        font-size: 14px;
+        padding: 0 12px;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        border-radius: 8px;
+      }
+      .nav a:hover {
+        color: var(--ink);
+        background: var(--soft);
+      }
+      @media (max-width: 480px) {
+        .nav a:first-child {
+          display: none;
+        }
+        .nav a {
+          padding: 0 8px;
+        }
+      }
+      .hero {
+        text-align: center;
+        padding-block: clamp(32px, 6vw, 80px) clamp(24px, 3.5vw, 44px);
+      }
+      .hero h1 {
+        font-size: clamp(40px, 6.6vw, 84px);
+        line-height: 1;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0 auto;
+        max-width: 13ch;
+        text-wrap: balance;
+        font-optical-sizing: auto;
+      }
+      .hero p {
+        font-size: clamp(17px, 1.6vw, 20px);
+        color: var(--muted);
+        max-width: 44ch;
+        margin: 24px auto 0;
+        text-wrap: pretty;
+      }
+      .cta {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 32px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        height: 48px;
+        padding: 0 22px;
+        border-radius: 999px;
+        font: 600 15px var(--sans);
+        text-decoration: none;
+        border: 1px solid var(--input);
+        color: var(--ink);
+        background: var(--card);
+      }
+      .btn.primary {
+        background: var(--tint);
+        border-color: var(--tint);
+        color: var(--on-tint);
+      }
+      .hero .meta {
+        margin-top: 18px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .stage {
+        padding-bottom: clamp(48px, 8vw, 112px);
+      }
+      .win {
+        max-width: 1080px;
+        margin: 0 auto;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--card);
+        box-shadow:
+          0 1px 2px rgb(0 0 0/0.04),
+          0 24px 60px -24px light-dark(rgb(15 40 40/0.22), rgb(0 0 0/0.6));
+        overflow: hidden;
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        height: 40px;
+        padding: 0 14px;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .bar i {
+        width: 11px;
+        height: 11px;
+        border-radius: 50%;
+        background: var(--line);
+      }
+      .bar span {
+        margin-left: 10px;
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+      .app {
+        display: grid;
+        grid-template-columns: 220px minmax(0, 1fr);
+        height: clamp(440px, 52vw, 560px);
+      }
+      .side {
+        background: var(--side);
+        border-right: 1px solid var(--line);
+        padding: 14px 10px;
+        font-size: 13px;
+      }
+      .newc {
+        border: 1px solid var(--line);
+        background: var(--card);
+        border-radius: 8px;
+        padding: 8px 10px;
+        margin-bottom: 14px;
+      }
+      .grp {
+        color: var(--muted);
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        padding: 7px 8px;
+        border-radius: 7px;
+        white-space: nowrap;
+        overflow: hidden;
+      }
+      .row small {
+        color: var(--muted);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+      .row.on {
+        background: color-mix(in srgb, var(--tint) 12%, var(--side));
+        color: var(--tint);
+      }
+      .chat {
+        position: relative;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      .feed {
+        flex: 1;
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+        justify-content: flex-end;
+        padding: 28px clamp(16px, 4vw, 56px) 0;
+        max-width: 720px;
+        width: 100%;
+        margin: 0 auto;
+        font-size: 15px;
+        line-height: 1.65;
+      }
+      .hello {
+        position: absolute;
+        inset: 0 0 260px;
+        display: grid;
+        place-items: center;
+        font-size: clamp(20px, 2.4vw, 26px);
+        font-weight: 600;
+        transition: opacity 0.4s;
+      }
+      .q {
+        margin-left: auto;
+        width: fit-content;
+        max-width: 80%;
+        background: var(--soft);
+        padding: 10px 14px;
+        border-radius: 14px;
+      }
+      .work {
+        margin: 18px 0 6px;
+        font-size: 13px;
+        color: var(--muted);
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .work b {
+        font-weight: 500;
+        color: var(--ink);
+      }
+      .ans p {
+        margin: 0.6em 0;
+        text-wrap: pretty;
+      }
+      .use {
+        font-size: 12px;
+        color: var(--muted);
+        font-variant-numeric: tabular-nums;
+        margin-top: 10px;
+      }
+      .comp {
+        margin: 12px auto 18px;
+        width: min(640px, calc(100% - 32px));
+        border: 2px solid var(--tint);
+        border-radius: 16px;
+        background: var(--card);
+        padding: 12px 14px 10px;
+        transition: transform 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+      }
+      .comp .txt {
+        min-height: 44px;
+        font-size: 15px;
+      }
+      .comp .txt.ph {
+        color: var(--muted);
+      }
+      .caret {
+        display: inline-block;
+        width: 2px;
+        height: 1.1em;
+        background: var(--tint);
+        vertical-align: -3px;
+        animation: blink 1s steps(1) infinite;
+      }
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      .tools {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        color: var(--muted);
+        flex-wrap: wrap;
+      }
+      .chip {
+        border-radius: 999px;
+        padding: 4px 10px;
+        background: var(--soft);
+        color: var(--ink);
+        white-space: nowrap;
+      }
+      .chip.t {
+        background: color-mix(in srgb, var(--tint) 12%, var(--card));
+        color: var(--tint);
+      }
+      .send {
+        margin-left: auto;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--tint);
+        display: grid;
+        place-items: center;
+      }
+      .send svg {
+        width: 14px;
+        stroke: var(--on-tint);
+      }
+      .replay {
+        display: block;
+        margin: 16px auto 0;
+        font: 500 13px var(--sans);
+        color: var(--muted);
+        background: none;
+        border: 0;
+        padding: 12px;
+        cursor: pointer;
+        min-height: 44px;
+      }
+      .sample {
+        text-align: center;
+        font-size: 12px;
+        color: var(--muted);
+        margin: 0;
+      }
+      @media (max-width: 760px) {
+        .app {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .side {
+          display: none;
+        }
+        .tools .hide {
+          display: none;
+        }
+      }
+      .band {
+        border-top: 1px solid var(--line);
+        padding-block: clamp(56px, 8vw, 112px);
+      }
+      .band h2 {
+        font-size: clamp(30px, 4vw, 48px);
+        line-height: 1.05;
+        font-weight: 600;
+        letter-spacing: -0.01em;
+        margin: 0 0 16px;
+        text-wrap: balance;
+        max-width: 18ch;
+      }
+      .lede {
+        color: var(--muted);
+        font-size: 18px;
+        max-width: 58ch;
+        margin: 0;
+        text-wrap: pretty;
+      }
+      .prov {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: clamp(24px, 4vw, 56px);
+        margin-top: 48px;
+      }
+      .prov h3 {
+        font-size: 14px;
+        font-weight: 500;
+        color: var(--muted);
+        margin: 0 0 14px;
+        padding-bottom: 12px;
+        border-bottom: 1px solid var(--line);
+      }
+      .prov ul {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        font-size: clamp(22px, 2.4vw, 30px);
+        font-weight: 600;
+        line-height: 1.35;
+      }
+      .prov li small {
+        display: block;
+        font-size: 14px;
+        font-weight: 400;
+        color: var(--muted);
+        margin: 2px 0 12px;
+        line-height: 1.45;
+      }
+      @media (max-width: 760px) {
+        .prov {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .feat {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+        gap: clamp(24px, 5vw, 80px);
+      }
+      .feat .sticky {
+        position: sticky;
+        top: 32px;
+        align-self: start;
+      }
+      .list {
+        margin: 0;
+      }
+      .list div {
+        display: grid;
+        grid-template-columns: minmax(0, 13em) minmax(0, 1fr);
+        gap: 8px 32px;
+        padding: 22px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      .list div:first-child {
+        border-top: 1px solid var(--line);
+      }
+      .list dt {
+        font-weight: 600;
+      }
+      .list dd {
+        margin: 0;
+        color: var(--muted);
+        max-width: 62ch;
+        text-wrap: pretty;
+      }
+      .list code {
+        font-size: 0.875em;
+        color: var(--ink);
+        background: var(--soft);
+        padding: 1px 5px;
+        border-radius: 4px;
+      }
+      kbd {
+        font: 500 0.8em var(--sans);
+        border: 1px solid var(--input);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        padding: 0 5px;
+        color: var(--ink);
+      }
+      @media (max-width: 900px) {
+        .feat {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .feat .sticky {
+          position: static;
+        }
+        .list div {
+          grid-template-columns: minmax(0, 1fr);
+        }
+      }
+      .steps {
+        list-style: none;
+        counter-reset: s;
+        margin: 48px 0 0;
+        padding: 0;
+        display: grid;
+        gap: 28px;
+        max-width: 768px;
+      }
+      .steps li {
+        counter-increment: s;
+        display: grid;
+        grid-template-columns: 48px minmax(0, 1fr);
+        gap: 0 16px;
+      }
+      .steps li::before {
+        content: counter(s);
+        font-size: 28px;
+        font-weight: 600;
+        color: var(--tint);
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+      }
+      .steps p {
+        margin: 0 0 10px;
+        font-weight: 500;
+      }
+      .code {
+        position: relative;
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+      }
+      .code pre {
+        margin: 0;
+        padding: 14px 92px 14px 16px;
+        font-size: 13.5px;
+        line-height: 1.6;
+        overflow-x: auto;
+      }
+      .copy {
+        position: absolute;
+        top: 3px;
+        right: 3px;
+        height: 44px;
+        padding: 0 12px;
+        border-radius: 7px;
+        border: 1px solid var(--line);
+        background: var(--bg);
+        color: var(--ink);
+        font: 500 13px var(--sans);
+        cursor: pointer;
+      }
+      .note {
+        color: var(--muted);
+        font-size: 15px;
+        max-width: 62ch;
+        margin-top: 32px;
+      }
+      .foot {
+        border-top: 1px solid var(--line);
+        padding-block: 32px 48px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px 28px;
+        justify-content: space-between;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .foot nav {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 20px;
+      }
+      .foot nav a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+      }
+      .foot a {
+        color: var(--muted);
+      }
+      .foot a:hover {
+        color: var(--ink);
+      }
+    </style>
+    <script src="main.js" defer></script>
+  </head>
+  <body>
+    <header class="wrap top">
+      <a class="brand" href="#"
+        ><span class="mark"
+          ><svg
+            aria-hidden="true"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke-width="1.8"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 4.5l3.5 3.5L3 11.5M8.5 12h4.5" /></svg></span
+        >Local LLM UI</a
+      >
+      <nav class="nav" aria-label="Main">
+        <a href="#features">Features</a><a href="#install">Install</a
+        ><a href="https://github.com/praveenc/local-llm-ui">GitHub</a>
+      </nav>
+    </header>
+    <main>
+      <section class="wrap hero">
+        <h1>Chat with any model, from your own computer.</h1>
+        <p>
+          Local LLM UI is an open-source chat app for local and cloud language models. It runs on
+          your machine, and your chats stay there.
+        </p>
+        <div class="cta">
+          <a class="btn primary" href="#install">Install in three steps</a
+          ><a class="btn" href="https://github.com/praveenc/local-llm-ui">View on GitHub</a>
         </div>
-      </div>
-    </div>
-  </div>
-  <button class="replay" id="replay" type="button">Play again</button>
-  <p class="sample">Sample chat. The reply text is from the 2.1.0 changelog.</p>
-</section>
+        <p class="meta">Version __VERSION__, MIT license. Needs Node.js 22.12 or later.</p>
+      </section>
 
-<section class="wrap band" id="providers">
-  <h2>Many providers, one model list.</h2>
-  <p class="lede">Turn on only the providers that you use. Every model shows in one searchable picker. Press ⌘K, or Ctrl+K, to open it.</p>
-  <div class="prov">
-    <div><h3>On your computer</h3><ul><li>Ollama</li><li>LM Studio</li><li>Splash<small>Apple silicon, M3 or later</small></li></ul></div>
-    <div><h3>In the cloud</h3><ul><li>OpenRouter</li><li>Amazon Bedrock</li><li>Bedrock Mantle</li><li>Anthropic</li><li>Groq</li><li>Cerebras</li></ul></div>
-    <div><h3>Agent</h3><ul><li>Kiro<small>Through the Kiro CLI on your computer. Pick the agent, its options, and the folder. Continue the sessions that you started in the terminal.</small></li></ul></div>
-  </div>
-</section>
+      <section class="wrap stage" aria-label="The app at work">
+        <div
+          class="win"
+          role="img"
+          aria-label="Local LLM UI: an empty chat. A question is typed, sent, and answered while the reply streams, with the thinking time, a web search, and the usage under it."
+        >
+          <div class="bar"><i></i><i></i><i></i><span>localhost:5173</span></div>
+          <div class="app">
+            <aside class="side" aria-hidden="true">
+              <div class="newc">＋ New Conversation</div>
+              <div class="grp">Today</div>
+              <div class="row on" id="cur"><span>New chat</span><small>Now</small></div>
+              <div class="row"><span>Trip notes for Lisbon</span><small>9:26</small></div>
+              <div class="grp">Yesterday</div>
+              <div class="row"><span>Regex for log lines</span><small>Tue</small></div>
+              <div class="row"><span>Bedrock cost check</span><small>Tue</small></div>
+            </aside>
+            <div class="chat" aria-hidden="true">
+              <div class="hello" id="hello">What can I help with?</div>
+              <div class="feed" id="feed"></div>
+              <div class="comp" id="comp">
+                <div class="txt ph" id="txt">What would you like to know?</div>
+                <div class="tools">
+                  <span class="chip">qwen3:8b · Ollama</span
+                  ><span class="chip hide">Thinking High</span><span class="chip t">Search</span
+                  ><span class="send"
+                    ><svg viewBox="0 0 16 16" fill="none" stroke-width="2" stroke-linecap="round">
+                      <path d="M8 13V3M4 7l4-4 4 4" /></svg
+                  ></span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <button class="replay" id="replay" type="button">Play again</button>
+        <p class="sample">Sample chat. The reply text is from the 2.1.0 changelog.</p>
+      </section>
 
-<section class="wrap band" id="features">
-  <div class="feat">
-    <div class="sticky"><h2>The answer comes first.</h2><p class="lede">Controls step back. The model's work stays one click away.</p></div>
-    <dl class="list">
-      <div><dt>Streaming answers</dt><dd>See the reply as it streams, and what the model did before it answered: thinking, web searches, and tool calls. Set the thinking effort from Off to XHigh.</dd></div>
-      <div><dt>Usage and cost</dt><dd>See the tokens, time, and cost of each reply, or the Kiro credits, and how full the context window is. A model with no known price says so. A chat with only local models shows Free.</dd></div>
-      <div><dt>Web search and MCP</dt><dd>Let the model search with Brave Search, Exa, or Tavily. Connect Model Context Protocol servers, and import the ones that you already set up in Claude Code, Cursor, Kiro, and other tools.</dd></div>
-      <div><dt>Questions in the chat</dt><dd>The model can stop, ask you multiple-choice questions, and go on with your answers.</dd></div>
-      <div><dt>Files and images</dt><dd>Attach images, PDFs, and text files to the models that can read them.</dd></div>
-      <div><dt>Your instructions</dt><dd>Write them once in Preferences, and the model gets them in every chat.</dd></div>
-      <div><dt>Your workflow</dt><dd>Search and rename chats. Save prompts, then type <kbd>/</kbd> to use one. Select text in a reply and use Quote and Ask. Pick one of four color themes, each with a light and a dark variant.</dd></div>
-      <div><dt>Private by default</dt><dd>Chats live in a SQLite file in <code>~/.local-llm-ui/data/</code>. There is no account. The server listens only on your computer, on <code>127.0.0.1</code> and <code>::1</code>.</dd></div>
-    </dl>
-  </div>
-</section>
+      <section class="wrap band" id="providers">
+        <h2>Many providers, one model list.</h2>
+        <p class="lede">
+          Turn on only the providers that you use. Every model shows in one searchable picker. Press
+          ⌘K, or Ctrl+K, to open it.
+        </p>
+        <div class="prov">
+          <div>
+            <h3>On your computer</h3>
+            <ul>
+              <li>Ollama</li>
+              <li>LM Studio</li>
+              <li>Splash<small>Apple silicon, M3 or later</small></li>
+            </ul>
+          </div>
+          <div>
+            <h3>In the cloud</h3>
+            <ul>
+              <li>OpenRouter</li>
+              <li>Amazon Bedrock</li>
+              <li>Bedrock Mantle</li>
+              <li>Anthropic</li>
+              <li>Groq</li>
+              <li>Cerebras</li>
+            </ul>
+          </div>
+          <div>
+            <h3>Agent</h3>
+            <ul>
+              <li>
+                Kiro<small
+                  >Through the Kiro CLI on your computer. Pick the agent, its options, and the
+                  folder. Continue the sessions that you started in the terminal.</small
+                >
+              </li>
+            </ul>
+          </div>
+        </div>
+      </section>
 
-<section class="wrap band" id="install">
-  <h2>Install in three steps.</h2>
-  <p class="lede">You need Node.js 22.12 or later and one model provider. For a free local start, install Ollama.</p>
-  <ol class="steps">
-    <li><div><p>Get the code and install the dependencies.</p><div class="code"><pre><code>git clone https://github.com/praveenc/local-llm-ui.git
+      <section class="wrap band" id="features">
+        <div class="feat">
+          <div class="sticky">
+            <h2>The answer comes first.</h2>
+            <p class="lede">Controls step back. The model's work stays one click away.</p>
+          </div>
+          <dl class="list">
+            <div>
+              <dt>Streaming answers</dt>
+              <dd>
+                See the reply as it streams, and what the model did before it answered: thinking,
+                web searches, and tool calls. Set the thinking effort from Off to XHigh.
+              </dd>
+            </div>
+            <div>
+              <dt>Usage and cost</dt>
+              <dd>
+                See the tokens, time, and cost of each reply, or the Kiro credits, and how full the
+                context window is. A model with no known price says so. A chat with only local
+                models shows Free.
+              </dd>
+            </div>
+            <div>
+              <dt>Web search and MCP</dt>
+              <dd>
+                Let the model search with Brave Search, Exa, or Tavily. Connect Model Context
+                Protocol servers, and import the ones that you already set up in Claude Code,
+                Cursor, Kiro, and other tools.
+              </dd>
+            </div>
+            <div>
+              <dt>Questions in the chat</dt>
+              <dd>
+                The model can stop, ask you multiple-choice questions, and go on with your answers.
+              </dd>
+            </div>
+            <div>
+              <dt>Files and images</dt>
+              <dd>Attach images, PDFs, and text files to the models that can read them.</dd>
+            </div>
+            <div>
+              <dt>Your instructions</dt>
+              <dd>Write them once in Preferences, and the model gets them in every chat.</dd>
+            </div>
+            <div>
+              <dt>Your workflow</dt>
+              <dd>
+                Search and rename chats. Save prompts, then type <kbd>/</kbd> to use one. Select
+                text in a reply and use Quote and Ask. Pick one of four color themes, each with a
+                light and a dark variant.
+              </dd>
+            </div>
+            <div>
+              <dt>Private by default</dt>
+              <dd>
+                Chats live in a SQLite file in <code>~/.local-llm-ui/data/</code>. There is no
+                account. The server listens only on your computer, on <code>127.0.0.1</code> and
+                <code>::1</code>.
+              </dd>
+            </div>
+          </dl>
+        </div>
+      </section>
+
+      <section class="wrap band" id="install">
+        <h2>Install in three steps.</h2>
+        <p class="lede">
+          You need Node.js 22.12 or later and one model provider. For a free local start, install
+          Ollama.
+        </p>
+        <ol class="steps">
+          <li>
+            <div>
+              <p>Get the code and install the dependencies.</p>
+              <div class="code">
+                <pre><code>git clone https://github.com/praveenc/local-llm-ui.git
 cd local-llm-ui
-npm install</code></pre><button class="copy" type="button">Copy</button></div></div></li>
-    <li><div><p>Start the app.</p><div class="code"><pre><code>npm run dev</code></pre><button class="copy" type="button">Copy</button></div></div></li>
-    <li><div><p>Open the app, turn on your providers, and pick a model.</p><div class="code"><pre><code>http://localhost:5173</code></pre><button class="copy" type="button">Copy</button></div></div></li>
-  </ol>
-  <p class="note">To run without the dev server, run <code>npm run build</code> one time and after each update, then <code>npm start</code>. See the <a href="https://github.com/praveenc/local-llm-ui#readme">README</a> and the <a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/providers.md">provider guide</a>.</p>
-</section>
-</main>
-<footer class="wrap foot">
-  <span>Local LLM UI is open source under the MIT License.</span>
-  <nav aria-label="Footer"><a href="https://github.com/praveenc/local-llm-ui">GitHub</a><a href="https://github.com/praveenc/local-llm-ui/tree/main/docs">Docs</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/CHANGELOG.md">Changelog</a><a href="https://github.com/praveenc/local-llm-ui/blob/main/CONTRIBUTING.md">Contribute</a></nav>
-</footer>
-
-</body>
+npm install</code></pre>
+                <button class="copy" type="button">Copy</button>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p>Start the app.</p>
+              <div class="code">
+                <pre><code>npm run dev</code></pre>
+                <button class="copy" type="button">Copy</button>
+              </div>
+            </div>
+          </li>
+          <li>
+            <div>
+              <p>Open the app, turn on your providers, and pick a model.</p>
+              <div class="code">
+                <pre><code>http://localhost:5173</code></pre>
+                <button class="copy" type="button">Copy</button>
+              </div>
+            </div>
+          </li>
+        </ol>
+        <p class="note">
+          To run without the dev server, run <code>npm run build</code> one time and after each
+          update, then <code>npm start</code>. See the
+          <a href="https://github.com/praveenc/local-llm-ui#readme">README</a> and the
+          <a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/providers.md"
+            >provider guide</a
+          >.
+        </p>
+      </section>
+    </main>
+    <footer class="wrap foot">
+      <span>Local LLM UI is open source under the MIT License.</span>
+      <nav aria-label="Footer">
+        <a href="https://github.com/praveenc/local-llm-ui">GitHub</a
+        ><a href="https://github.com/praveenc/local-llm-ui/tree/main/docs">Docs</a
+        ><a href="https://github.com/praveenc/local-llm-ui/blob/main/docs/CHANGELOG.md">Changelog</a
+        ><a href="https://github.com/praveenc/local-llm-ui/blob/main/CONTRIBUTING.md">Contribute</a>
+      </nav>
+    </footer>
+  </body>
 </html>

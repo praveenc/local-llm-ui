@@ -47,18 +47,18 @@
     "e2e": "playwright test",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "format": "prettier --write \"{src,server,e2e,scripts,bin}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
-    "format:check": "prettier --check \"{src,server,e2e,scripts,bin}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,md}\" \"*.{ts,js,json}\"",
+    "format": "prettier --write \"{src,server,e2e,scripts,bin,site}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,html}\" \"*.{ts,js,json,html}\"",
+    "format:check": "prettier --check \"{src,server,e2e,scripts,bin,site}/**/*.{ts,tsx,js,mjs,jsx,json,css,scss,html}\" \"*.{ts,js,json,html}\"",
     "preview": "vite preview",
     "demo:svg": "node scripts/make-demo-svg.mjs",
     "prepare": "husky"
   },
   "lint-staged": {
-    "*.{ts,tsx,js,jsx}": [
+    "*.{ts,tsx}": [
       "eslint --fix",
       "prettier --write"
     ],
-    "*.{mjs,json,css,scss,md}": [
+    "*.{js,jsx,mjs,json,css,scss,html}": [
       "prettier --write"
     ]
   },
