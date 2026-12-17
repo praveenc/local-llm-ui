@@ -273,7 +273,7 @@ describe('useChat streaming', () => {
     ['groq', 'X-Api-Key', 'Groq'],
     ['anthropic', 'X-Api-Key', 'Anthropic'],
     ['bedrock-mantle', 'X-Mantle-Api-Key', 'Bedrock Mantle'],
-  ])('%s: sends the key of the preferences, and needs one', async (provider, header, name) => {
+  ])('%s: sends the trimmed key of the preferences, and needs one', async (provider, header, name) => {
     localStorage.clear();
     const fetchMock = vi.fn(async () => ({
       ok: true,
@@ -294,7 +294,8 @@ describe('useChat streaming', () => {
     const field = { groq: 'groqApiKey', anthropic: 'anthropicApiKey' }[provider];
     localStorage.setItem(
       'local-llm-ui-preferences',
-      JSON.stringify({ [field ?? 'bedrockMantleApiKey']: 'pref-key' })
+      // A pasted key can end with a space or a line break
+      JSON.stringify({ [field ?? 'bedrockMantleApiKey']: ' pref-key\n' })
     );
     await act(async () => {
       await result.current.sendMessage('hello');

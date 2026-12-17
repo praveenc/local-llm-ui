@@ -570,7 +570,7 @@ export function useChat({
 
           // Build provider-specific request. A provider with a key needs its key.
           const keyField = PROVIDER_API_KEY_FIELDS[provider];
-          const apiKey = keyField ? prefs[keyField] : undefined;
+          const apiKey = keyField ? prefs[keyField]?.trim() : undefined;
           if (keyField && !apiKey) {
             throw new Error(
               `${PROVIDER_NAMES[provider]} API key is required. Please configure it in preferences.`
