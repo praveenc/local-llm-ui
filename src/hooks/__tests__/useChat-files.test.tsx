@@ -528,7 +528,7 @@ describe('regenerate and retry that cannot send', () => {
 
 describe('an earlier message over the limits of one message', () => {
   type ReadChatRequest = (
-    req: AsyncIterable<string>,
+    req: AsyncIterable<string> & { headers: Record<string, string> },
     res: unknown
   ) => Promise<{ messages: SentMessage[] } | null>;
   // The server's own check, on the body that the hook built (a path, so the browser tsconfig
@@ -595,9 +595,12 @@ describe('an earlier message over the limits of one message', () => {
       },
     };
     const checked = await readChatRequest(
-      (async function* () {
-        yield rawBodies[0];
-      })(),
+      Object.assign(
+        (async function* () {
+          yield rawBodies[0];
+        })(),
+        { headers: {} }
+      ),
       res
     );
     expect(sent).toEqual([]);
@@ -671,9 +674,12 @@ describe('an earlier message over the limits of one message', () => {
       },
     };
     const checked = await readChatRequest(
-      (async function* () {
-        yield rawBodies[0];
-      })(),
+      Object.assign(
+        (async function* () {
+          yield rawBodies[0];
+        })(),
+        { headers: {} }
+      ),
       res
     );
     expect(sent).toEqual([]);

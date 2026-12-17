@@ -95,7 +95,7 @@ describe('Anthropic chat proxy', () => {
     const reply = await post(createAnthropicProxy(), PATH, bad, KEY);
     expect(reply.status).toBe(400);
     expect(reply.headers.get('content-type')).toBe('application/json');
-    expect(reply.headers.get('cache-control')).toBeNull();
+    expect(reply.headers.get('cache-control')).toBe('no-store');
     expect(mcpSpy).not.toHaveBeenCalled();
   });
 

@@ -72,7 +72,7 @@ describe('OpenRouter chat proxy', () => {
       400,
       { error: 'At least one non-empty message is required' },
     ]);
-    expect(reply.headers.get('cache-control')).toBeNull();
+    expect(reply.headers.get('cache-control')).toBe('no-store');
     expect(mcpSpy).not.toHaveBeenCalled();
   });
 
