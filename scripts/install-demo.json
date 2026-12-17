@@ -29,7 +29,7 @@
     },
     {
       "type": "out",
-      "text": "> local-llm-ui@1.5.0 dev",
+      "text": "> local-llm-ui@2.1.0 dev",
       "delay": 360
     },
     {
