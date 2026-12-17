@@ -71,7 +71,7 @@ interface KiroStatusSource {
 
 export type KiroProxy = Connect.NextHandleFunction & {
   /** Stops a running sign-in and the shared Kiro process, for the end of the server */
-  close(): void;
+  close(): Promise<void>;
 };
 
 export interface KiroProxyOptions {
@@ -255,7 +255,7 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
     try {
       if (pathname === '/api/kiro/status') {
         if (req.method !== 'GET' && req.method !== 'HEAD') {
-          sendJson(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
+          sendJson(res, 405, { error: 'Method not allowed' }, { Allow: 'GET, HEAD' });
           return;
         }
         const status = await getReader().read(url.searchParams.get('refresh') === '1');
@@ -423,10 +423,10 @@ export function createKiroProxy(options: KiroProxyOptions = {}): KiroProxy {
   };
 
   return Object.assign(proxy, {
-    close: () => {
+    close: async () => {
       login?.close();
       // Only the app's shared agent, once this proxy used it; an injected one belongs to its caller
-      if (usedSharedAgent) void shutdownKiroAgent().catch(() => undefined);
+      if (usedSharedAgent) await shutdownKiroAgent().catch(() => undefined);
     },
   });
 }

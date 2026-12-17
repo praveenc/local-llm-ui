@@ -57,8 +57,8 @@ export function runKiro(
           reject(new Error(`timed out after ${options.timeoutMs / 1000} s`));
           return;
         }
-        if (typeof error.code === 'number') {
-          resolve(result(error.code));
+        if (typeof error.code === 'number' || error.signal) {
+          resolve(result(typeof error.code === 'number' ? error.code : null));
           return;
         }
         // Spawn error (ENOENT, EACCES) or output over maxBuffer. Only the code: the message of a
