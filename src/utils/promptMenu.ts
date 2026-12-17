@@ -23,17 +23,25 @@ export const slashPromptQuery = (value: string): string | null => {
   return match ? match[1] : null;
 };
 
+/** True when the text has every word of the query, with no regard to case */
+export const hasEveryWord = (text: string, query: string): boolean => {
+  const lower = text.toLowerCase();
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .filter(Boolean)
+    .every((word) => lower.includes(word));
+};
+
 /**
  * The prompts whose name or category has every word of the query. Names that start with the
  * query come first; the order is otherwise the order of the list (newest first).
  */
 export function matchSavedPrompts<T extends MenuPrompt>(prompts: readonly T[], query: string): T[] {
-  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return prompts.slice(0, PROMPT_MENU_LIMIT);
-  const matches = prompts.filter((prompt) => {
-    const text = `${prompt.name} ${prompt.category}`.toLowerCase();
-    return words.every((word) => text.includes(word));
-  });
+  if (!query.trim()) return prompts.slice(0, PROMPT_MENU_LIMIT);
+  const matches = prompts.filter((prompt) =>
+    hasEveryWord(`${prompt.name} ${prompt.category}`, query)
+  );
   const start = query.trim().toLowerCase();
   const startsWith = (prompt: T) => prompt.name.toLowerCase().startsWith(start);
   return [...matches.filter(startsWith), ...matches.filter((prompt) => !startsWith(prompt))].slice(

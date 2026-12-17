@@ -23,7 +23,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 
 import type { SavedPrompt } from '../../db';
-import { promptPreview } from '../../utils/promptMenu';
+import { hasEveryWord, promptPreview } from '../../utils/promptMenu';
 import { composerIconButton } from './composerStyles';
 
 interface SavedPromptsButtonProps {
@@ -34,15 +34,6 @@ interface SavedPromptsButtonProps {
   onManage: () => void;
   disabled?: boolean;
 }
-
-const promptMatches = (keywords: string[], search: string): boolean => {
-  const text = keywords.join(' ').toLowerCase();
-  return search
-    .toLowerCase()
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => text.includes(word));
-};
 
 export function SavedPromptsButton({
   prompts,
@@ -76,7 +67,9 @@ export function SavedPromptsButton({
       <PopoverContent side="top" align="end" className="z-[1100] w-80 p-0">
         {/* The same filter as the "/" menu: every word in the name or the category, not the id */}
         <Command
-          filter={(_value, search, keywords) => (promptMatches(keywords ?? [], search) ? 1 : 0)}
+          filter={(_value, search, keywords) =>
+            hasEveryWord((keywords ?? []).join(' '), search) ? 1 : 0
+          }
         >
           {prompts.length > 0 && <CommandInput placeholder="Search prompts..." />}
           <CommandList className="max-h-72">
