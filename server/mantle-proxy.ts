@@ -53,8 +53,18 @@ export async function handleMantleRequest(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url || '', 'http://localhost');
-  const pathname = url.pathname;
+  const { pathname } = new URL(req.url || '', 'http://localhost');
+  // The route and its method first: an unknown path is a 404, not a missing key
+  const method =
+    pathname === '/api/mantle/models' ? 'GET' : pathname === '/api/mantle/chat' ? 'POST' : null;
+  if (!method) {
+    sendJsonError(res, 404, 'Not found');
+    return;
+  }
+  if (req.method !== method) {
+    sendJson(res, 405, { error: 'Method not allowed' }, { Allow: method });
+    return;
+  }
 
   // Extract API key and region from headers
   const apiKey = req.headers['x-mantle-api-key'] as string | undefined;
@@ -81,36 +91,36 @@ export async function handleMantleRequest(
   }
 
   try {
-    if (pathname === '/api/mantle/models') {
-      await handleListModels(res, apiKey, region);
-    } else if (pathname === '/api/mantle/chat') {
-      await handleChat(req, res, apiKey, region);
-    } else {
-      sendJsonError(res, 404, 'Not found');
-    }
+    if (method === 'GET') await handleListModels(res, apiKey, region);
+    else await handleChat(req, res, apiKey, region);
   } catch (error) {
     // The browser left and the upstream call stopped: nothing to report
     if (isAbortAfterClientLeft(error, res)) return;
     console.error('Mantle proxy error:', errorForLog(error));
-    const err = error as Error;
+    const err = error as Error | null;
 
     // The chat stream has started, so the status and headers are sent
-    if (endStreamWithError(res, err.message || 'The model stream failed.')) return;
+    if (endStreamWithError(res, err?.message || 'The model stream failed.')) return;
 
     // Pass the upstream status on, so a 429 or a 404 does not look like a server fault
-    const statusCode = error instanceof UpstreamError ? error.status : 500;
+    const timedOut = err?.name === 'TimeoutError';
+    const statusCode = error instanceof UpstreamError ? error.status : timedOut ? 504 : 500;
     let errorMessage =
-      error instanceof UpstreamError ? capErrorText(err.message) : 'Internal server error';
-    if (statusCode === 401) {
+      error instanceof UpstreamError ? capErrorText(error.message) : 'Internal server error';
+    if (timedOut) {
+      errorMessage = 'Bedrock Mantle did not answer in time';
+    } else if (statusCode === 401) {
       errorMessage = 'Invalid Bedrock Mantle API key. Please check your API key in preferences.';
     } else if (statusCode === 403) {
       errorMessage = 'Access denied. Your API key may not have access to this resource.';
     }
 
+    // The stream headers can be set but not sent yet
+    res.removeHeader('Connection');
     sendJson(res, statusCode, {
       error: errorMessage,
-      errorType: err.name,
-      errorDetail: capErrorText(err.message ?? ''),
+      errorType: err?.name,
+      errorDetail: capErrorText(err?.message ?? ''),
     });
   }
 }
@@ -136,20 +146,16 @@ async function handleListModels(
     throw new UpstreamError(response.status, `${response.status}: ${errorText}`);
   }
 
-  const data = (await response.json()) as {
-    data?: Array<{ id: string; owned_by?: string; created?: number }>;
-  };
+  const data = (await response.json()) as { data?: Array<{ id: string; owned_by?: string }> };
 
   // Transform OpenAI models format to our format with friendly names
-  const models = (data.data || []).map(
-    (model: { id: string; owned_by?: string; created?: number }) => ({
-      modelId: model.id,
-      modelName: formatModelName(model.id),
-      provider: 'bedrock-mantle',
-      modelFamily: getModelFamily(model.id),
-      ownedBy: model.owned_by,
-    })
-  );
+  const models = (data.data || []).map((model) => ({
+    modelId: model.id,
+    modelName: formatModelName(model.id),
+    provider: 'bedrock-mantle',
+    modelFamily: getModelFamily(model.id),
+    ownedBy: model.owned_by,
+  }));
 
   sendJson(res, 200, { models });
 }
@@ -274,6 +280,7 @@ async function handleChat(
 
   // Stop the upstream call when the browser closes the connection
   const signal = abortOnClose(res);
+  const startTime = Date.now();
   const response = await fetch(`${baseUrl}/chat/completions`, {
     method: 'POST',
     signal,
@@ -306,9 +313,8 @@ async function handleChat(
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-
-      buffer += decoder.decode(value, { stream: true });
+      // At the end, flush the decoder and parse the last line, which can have no newline
+      buffer += done ? `${decoder.decode()}\n` : decoder.decode(value, { stream: true });
       const lines = buffer.split('\n');
       buffer = lines.pop() || '';
 
@@ -336,18 +342,22 @@ async function handleChat(
             // Usage is in the final chunk. Mantle has no tool loop: the reply is one model call.
             const usage = openAIUsage(parsed.usage);
             if (usage) {
-              res.write(`data: ${JSON.stringify({ metadata: { usage } })}\n\n`);
+              const latencyMs = Date.now() - startTime;
+              res.write(`data: ${JSON.stringify({ metadata: { usage, latencyMs } })}\n\n`);
             }
           } catch {
             // Skip malformed JSON
           }
         }
       }
+      if (done) break;
     }
   } finally {
     signal.removeEventListener('abort', cancel);
     reader.releaseLock();
   }
+  // The browser left: the cancel ended the read, and no one can get [DONE]
+  if (signal.aborted) return;
 
   res.write('data: [DONE]\n\n');
   res.end();

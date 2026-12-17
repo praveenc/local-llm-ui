@@ -8,7 +8,7 @@ import { errorForLog, sendJson } from './security.ts';
  * `/v1/models` lists only the models that are loaded. No SDK: `@lmstudio/sdk` needs zod 3, which
  * has an advisory with no fix (#272).
  */
-const LMSTUDIO_MODELS_URL = 'http://127.0.0.1:1234/api/v1/models';
+const LMSTUDIO_MODELS_URL = 'http://localhost:1234/api/v1/models';
 const REQUEST_TIMEOUT_MS = 5000;
 const NOT_CONNECTED = 'LM Studio is not connected. Start LM Studio and enable its local server.';
 
@@ -43,13 +43,21 @@ export async function handleLMStudioRequest(
     sendJson(res, 404, { error: 'Not found' });
     return;
   }
+  if (req.method !== 'GET') {
+    sendJson(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
+    return;
+  }
 
   let response: Response;
   try {
     response = await fetch(LMSTUDIO_MODELS_URL, {
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
     });
-  } catch {
+  } catch (error) {
+    if ((error as { name?: unknown } | null)?.name === 'TimeoutError') {
+      sendJson(res, 504, { error: 'LM Studio did not answer the model list in time.' });
+      return;
+    }
     console.warn('[LMStudio] Model discovery unavailable — local server is not connected.');
     sendJson(res, 503, { error: NOT_CONNECTED, errorType: 'ConnectionError' });
     return;
@@ -57,10 +65,12 @@ export async function handleLMStudioRequest(
 
   // An LM Studio with no REST API: an empty list makes the browser use `/v1/models` (loaded only)
   if (response.status === 404) {
+    await response.body?.cancel();
     sendJson(res, 200, { models: [] });
     return;
   }
   if (!response.ok) {
+    await response.body?.cancel();
     console.warn(`[LMStudio] Model list failed: HTTP ${response.status}`);
     sendJson(res, 502, { error: `LM Studio answered the model list with HTTP ${response.status}` });
     return;

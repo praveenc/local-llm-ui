@@ -89,6 +89,54 @@ describe('OpenRouter chat proxy', () => {
     ]);
   });
 
+  it('checks the model id before it reads the files', async () => {
+    const reply = await post(
+      createOpenRouterAISDKProxy(),
+      PATH,
+      {
+        model: 'a b',
+        messages: [
+          {
+            role: 'user',
+            content: 'Hi',
+            files: [{ name: 'x.docx', format: 'docx', bytes: 'AA==' }],
+          },
+        ],
+      },
+      KEY
+    );
+    expect(JSON.parse(reply.body)).toEqual({ error: 'Invalid model ID format' });
+  });
+
+  it.each([
+    ['a raw value that is not a string', { a: 1 }, 'X: Bad'],
+    ['a raw text with 403 in a number', 'max 4030 tokens', 'X: Bad'],
+    [
+      'a raw text with a 403 status',
+      'HTTP 403 Forbidden',
+      'X provider blocked the request (403). Try a different model.',
+    ],
+  ])('reads a provider error with %s', async (_name, raw, text) => {
+    mockModel.current = errorPartModel(
+      Object.assign(new Error('Bad request'), {
+        responseBody: JSON.stringify({
+          error: { message: 'Bad', metadata: { provider_name: 'X', raw } },
+        }),
+      })
+    );
+    const reply = await post(
+      createOpenRouterAISDKProxy(),
+      PATH,
+      { model: 'a/b', messages: [{ role: 'user', content: 'Hi' }] },
+      KEY
+    );
+    expect(
+      events(reply.body)
+        .filter((p) => 'error' in p)
+        .map((p) => p.error)
+    ).toEqual([text]);
+  });
+
   it('cuts a 5,000-character stream error to 500 characters', async () => {
     // getSafeErrorMessage reads OpenRouter's JSON in responseBody, not the error message
     const error = Object.assign(new Error('Bad request'), {
@@ -187,6 +235,15 @@ describe('OpenRouter models route', () => {
     const reply = await getModels();
     expect(reply.status).toBe(500);
     expect(reply.body.error).toBe('e'.repeat(500));
+  });
+
+  it('answers 504 when OpenRouter does not answer in time', async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => undefined);
+    stubOpenRouter(async () => {
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    });
+    const reply = await getModels();
+    expect([reply.status, reply.body.error]).toEqual([504, 'OpenRouter did not answer in time.']);
   });
 });
 

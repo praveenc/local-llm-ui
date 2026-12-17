@@ -94,77 +94,88 @@ function errorText(error: unknown): string {
   return typeof body === 'string' ? `${error.message} ${body}` : error.message;
 }
 
+/**
+ * The status and a clear text for a credential, IAM, or validation (400) error. Undefined for
+ * other errors. `error` can be any thrown value.
+ */
+function friendlyBedrockError(error: unknown): { status: number; message?: string } | undefined {
+  const err = (typeof error === 'object' && error !== null ? error : {}) as {
+    name?: string;
+    message?: string;
+    statusCode?: number;
+    data?: { message?: string };
+    responseBody?: string;
+  };
+  if (
+    err.name === 'CredentialsProviderError' ||
+    err.message?.includes('CredentialsProviderError') ||
+    err.message?.includes('Could not load credentials')
+  ) {
+    return {
+      status: 401,
+      message: 'AWS credentials not found. Please configure AWS credentials in your environment.',
+    };
+  }
+  if (err.name === 'AccessDeniedException' || err.message?.includes('Access Denied')) {
+    return { status: 403, message: 'Access denied to Amazon Bedrock. Check IAM permissions.' };
+  }
+  if (err.statusCode === 400) {
+    // Surface Bedrock validation errors (e.g. unsupported MIME type) with the actual message
+    let bodyMessage: unknown;
+    try {
+      bodyMessage = err.responseBody ? JSON.parse(err.responseBody).message : undefined;
+    } catch {
+      // Not JSON: no message from the body
+    }
+    const message = err.data?.message || bodyMessage;
+    return { status: 400, message: typeof message === 'string' ? message : undefined };
+  }
+  return undefined;
+}
+
+/** The text of an error part in the stream: the clear text when there is one */
+const bedrockStreamError = (error: unknown): string =>
+  friendlyBedrockError(error)?.message ?? streamErrorMessage(error);
+
 export async function handleBedrockAISDKRequest(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url || '', 'http://localhost');
-  const pathname = url.pathname;
+  const { pathname } = new URL(req.url || '', 'http://localhost');
+  const route =
+    pathname === '/api/bedrock-aisdk/chat'
+      ? handleChat
+      : pathname === '/api/bedrock-aisdk/mcp-status'
+        ? handleMCPStatus
+        : undefined;
+  if (!route) {
+    sendJsonError(res, 404, 'Not found');
+    return;
+  }
+  if (req.method !== 'POST') {
+    sendJson(res, 405, { error: 'Method not allowed' }, { Allow: 'POST' });
+    return;
+  }
 
   try {
-    if (pathname === '/api/bedrock-aisdk/chat') {
-      await handleChat(req, res);
-    } else if (pathname === '/api/bedrock-aisdk/mcp-status') {
-      await handleMCPStatus(req, res);
-    } else {
-      sendJsonError(res, 404, 'Not found');
-    }
+    await route(req, res);
   } catch (error) {
     // The browser left and the call stopped: not a proxy error, and no one to answer
     if (isAbortAfterClientLeft(error, res)) return;
     console.error('Bedrock AI SDK proxy error:', errorForLog(error));
-    const err = error as Error;
 
     // The stream has started: the status and headers are sent, so report the error in SSE format
-    if (endStreamWithError(res, streamErrorMessage(error))) return;
+    if (endStreamWithError(res, bedrockStreamError(error))) return;
 
-    let errorMessage = 'Internal server error';
-    let statusCode = 500;
-
-    if (
-      err.name === 'CredentialsProviderError' ||
-      err.message?.includes('CredentialsProviderError') ||
-      err.message?.includes('Could not load credentials')
-    ) {
-      errorMessage =
-        'AWS credentials not found. Please configure AWS credentials in your environment.';
-      statusCode = 401;
-    } else if (err.name === 'AccessDeniedException' || err.message?.includes('Access Denied')) {
-      errorMessage = 'Access denied to Amazon Bedrock. Check IAM permissions.';
-      statusCode = 403;
-    } else if ('statusCode' in err && (err as { statusCode?: number }).statusCode === 400) {
-      // Surface Bedrock validation errors (e.g. unsupported MIME type) with the actual message
-      const apiErr = err as {
-        statusCode: number;
-        data?: { message?: string };
-        responseBody?: string;
-      };
-      const bedrockMessage =
-        apiErr.data?.message ||
-        (apiErr.responseBody
-          ? (() => {
-              try {
-                return JSON.parse(apiErr.responseBody!).message;
-              } catch {
-                return undefined;
-              }
-            })()
-          : undefined);
-      if (bedrockMessage) {
-        errorMessage = bedrockMessage;
-      }
-      statusCode = 400;
-    }
-
-    res.statusCode = statusCode;
-    res.setHeader('Content-Type', 'application/json');
-    res.end(
-      JSON.stringify({
-        error: capErrorText(errorMessage),
-        errorType: err.name,
-        errorDetail: capErrorText(err.message ?? ''),
-      })
-    );
+    const friendly = friendlyBedrockError(error);
+    const err = error as { name?: unknown; message?: unknown } | null;
+    // The stream headers can be set but not sent yet
+    res.removeHeader('Connection');
+    sendJson(res, friendly?.status ?? 500, {
+      error: capErrorText(friendly?.message ?? 'Internal server error'),
+      errorType: err?.name,
+      errorDetail: capErrorText(typeof err?.message === 'string' ? err.message : ''),
+    });
   }
 }
 
@@ -175,11 +186,6 @@ const MCP_STATUS_BODY_LIMIT = 256 * 1024;
  * Handle MCP server status check — returns per-server connectivity and tool list.
  */
 async function handleMCPStatus(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (req.method !== 'POST') {
-    sendJsonError(res, 405, 'Method not allowed');
-    return;
-  }
-
   const body = await readBodyWithLimit(req, res, MCP_STATUS_BODY_LIMIT);
   if (body === null) return; // 413 already sent
 
@@ -303,7 +309,7 @@ async function handleChat(req: IncomingMessage, res: ServerResponse): Promise<vo
           retryWith = fallbackReasoningLevel(reasoning, errorText(part.error));
           if (retryWith) break;
         }
-        writeStreamPart(res, part);
+        writeStreamPart(res, part, bedrockStreamError);
         // Only an error before any output can be retried
         if (part.type !== 'error' && part.type !== 'start' && part.type !== 'start-step') {
           canRetry = false;

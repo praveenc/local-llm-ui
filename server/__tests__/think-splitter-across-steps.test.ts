@@ -25,12 +25,12 @@ const usage = {
 };
 
 /** Step 1 writes `first` and calls a tool. Step 2 writes `second`. */
-function twoStepModel(first: string, second: string) {
+function twoStepModel(first: string, second: string, textEnd = true) {
   let calls = 0;
   const text = (delta: string) => [
     { type: 'text-start' as const, id: 't' },
     { type: 'text-delta' as const, id: 't', delta },
-    { type: 'text-end' as const, id: 't' },
+    ...(textEnd ? [{ type: 'text-end' as const, id: 't' }] : []),
   ];
   return new MockLanguageModelV4({
     doStream: async () => ({
@@ -95,6 +95,13 @@ describe.each([
         .join('');
       // On main "<" is held back (it could start "<think>") until step 2 and appears after the tool call
       expect(beforeCall).toBe('if x <');
+    });
+
+    it('keeps held-back text of a step that has no text-end part', async () => {
+      mockModel.current = twoStepModel('if x <', 'Done.', false);
+      const sse = await chat(create, path);
+      // Without the flush at the step end, the new splitter drops the held "<"
+      expect(sse.map((e) => e.content ?? '').join('')).toBe('if x <Done.');
     });
 
     it('starts step 2 as answer text after an unclosed <think> in step 1', async () => {

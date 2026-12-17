@@ -150,6 +150,29 @@ describe('searchWeb', () => {
     ]);
   });
 
+  it('uses the Exa text when the highlights are empty', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, { results: [{ url: 'https://example.com/d', highlights: [], text: 'Page text' }] })
+    );
+    const output = await searchWeb([{ provider: 'exa', apiKey: 'e-key' }], 'test');
+    expect(output.results[0].content).toBe('Page text');
+  });
+
+  it('tries the next provider when one answers 200 with a body that is not JSON', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response('<html>maintenance</html>', { status: 200 }))
+      .mockResolvedValueOnce(json(200, TAVILY_OK));
+    const output = await searchWeb(
+      [
+        { provider: 'brave', apiKey: 'b' },
+        { provider: 'tavily', apiKey: 't' },
+      ],
+      'test'
+    );
+    expect(output.provider).toBe('tavily');
+    expect(output.issues?.map((i) => [i.provider, i.kind])).toEqual([['brave', 'other']]);
+  });
+
   it('calls Tavily with a bearer token', async () => {
     fetchMock.mockResolvedValueOnce(json(200, TAVILY_OK));
 
@@ -252,6 +275,7 @@ describe('toIssue', () => {
     ['tavily', err(429, undefined, 60), 'rate-limited', 'Try again in 60 s.'],
     ['brave', err(429, 'QUOTA_LIMITED'), 'quota', 'monthly quota is used up. It resets on 1 Jan.'],
     ['brave', err(402, 'CREDIT_EXHAUSTED'), 'quota', 'add credit in the Brave Search dashboard'],
+    ['exa', err(402, 'CREDIT_EXHAUSTED'), 'quota', 'add credit in the Exa dashboard'],
     ['brave', err(402, 'USAGE_LIMIT_EXCEEDED'), 'quota', 'limit that you set is reached'],
     ['exa', err(402, 'NO_MORE_CREDITS'), 'quota', 'free credits renew on 1 Jan.'],
     ['exa', err(402, 'API_KEY_BUDGET_EXCEEDED'), 'quota', 'spending limit of this API key'],

@@ -92,6 +92,24 @@ describe('Ollama chat proxy after the browser left', () => {
   });
 });
 
+describe('Ollama chat proxy when the browser leaves during the MCP start', () => {
+  it('does not call the model', async () => {
+    const model = textModel(['Hi']);
+    mockModel.current = model;
+    mcpSpy.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      return { tools: {}, cleanup: async () => undefined };
+    });
+    await postAndLeaveEarly(createOllamaAISDKProxy(), PATH, {
+      ...{ model: 'llama3.2:3b', messages: [{ role: 'user', content: 'Hello' }] },
+      mcpServers: [MCP_SERVER],
+    });
+    expect(model.doStreamCalls).toHaveLength(0);
+    mockModel.current = undefined;
+    mcpSpy.mockClear();
+  });
+});
+
 describe('Ollama chat proxy when Ollama is not running', () => {
   afterEach(() => {
     mockModel.current = undefined;

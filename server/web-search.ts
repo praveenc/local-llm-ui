@@ -225,7 +225,7 @@ const searchExa: Searcher = async (apiKey, query, timeRange, signal) => {
   return toResults(body?.results, (r) => ({
     title: r.title,
     url: r.url,
-    content: r.highlights ?? [r.text],
+    content: r.highlights?.length ? r.highlights : [r.text],
     publishedDate: r.publishedDate,
   }));
 };
@@ -321,6 +321,8 @@ async function requestJson(
       retryAfterSeconds(response.headers)
     );
   }
+  // A 200 that is not JSON is a failure, so that the next provider gets the query
+  if (body === undefined) throw new SearchError(response.status, undefined, 'not valid JSON');
   return body;
 }
 
@@ -418,9 +420,8 @@ export function toIssue(provider: WebSearchProvider, error: unknown): WebSearchI
   }
 
   const { status, code, retryAfter } = error;
-  const reset = nextMonthlyReset();
   if (status === 429 && code === 'QUOTA_LIMITED') {
-    return issue('quota', `The monthly quota is used up. It resets on ${reset}.`);
+    return issue('quota', `The monthly quota is used up. It resets on ${nextMonthlyReset()}.`);
   }
   if (status === 429) {
     const wait = retryAfter ? `in ${retryAfter} s` : 'in a moment';
@@ -432,12 +433,12 @@ export function toIssue(provider: WebSearchProvider, error: unknown): WebSearchI
       case 'CREDIT_EXHAUSTED':
         return issue(
           'quota',
-          `The credit is used up. The free credit renews on ${reset}. To search before then, add credit in the Brave Search dashboard.`
+          `The credit is used up. The free credit renews on ${nextMonthlyReset()}. To search before then, add credit in the ${WEB_SEARCH_PROVIDER_LABELS[provider]} dashboard.`
         );
       case 'USAGE_LIMIT_EXCEEDED':
         return issue(
           'quota',
-          `The monthly usage limit that you set is reached. It resets on ${reset}.`
+          `The monthly usage limit that you set is reached. It resets on ${nextMonthlyReset()}.`
         );
       case 'API_KEY_BUDGET_EXCEEDED':
         return issue('quota', 'The spending limit of this API key is reached.');
@@ -445,7 +446,7 @@ export function toIssue(provider: WebSearchProvider, error: unknown): WebSearchI
         return issue('quota', 'The spending limit of the team is reached.');
     }
     if (status === 433) return issue('quota', 'The pay-as-you-go limit is reached.');
-    return issue('quota', `No credits are left. The free credits renew on ${reset}.`);
+    return issue('quota', `No credits are left. The free credits renew on ${nextMonthlyReset()}.`);
   }
   if (status >= 500) {
     return issue('unavailable', `The service is not available (HTTP ${status}). Try again later.`);

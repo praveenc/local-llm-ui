@@ -179,6 +179,44 @@ describe('Bedrock AI SDK proxy errors', () => {
     expect(body.trimEnd().endsWith('data: [DONE]')).toBe(true);
   });
 
+  it('sends the clear text for a credential error part in the stream', async () => {
+    mockModel.current = harness.errorPartModel(
+      Object.assign(new Error('Could not load credentials from any providers'), {
+        name: 'CredentialsProviderError',
+      })
+    );
+    const { body } = await chat();
+    const errors = harness.events(body).filter((e) => 'error' in e);
+    expect(errors.map((e) => e.error)).toEqual([
+      'AWS credentials not found. Please configure AWS credentials in your environment.',
+    ]);
+  });
+
+  it('answers 500 JSON when a step throws a value that is not an object', async () => {
+    mcpSpy.mockImplementationOnce(() => Promise.reject('boom'));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const { status, body, handled } = await chat({
+        mcpServers: [{ id: 's1', name: 'files', type: 'stdio', command: 'npx', enabled: true }],
+      });
+      await expect(handled).resolves.toBeUndefined();
+      expect([status, (JSON.parse(body) as { error: string }).error]).toEqual([
+        500,
+        'Internal server error',
+      ]);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
+  it.each(['/api/bedrock-aisdk/chat', '/api/bedrock-aisdk/mcp-status'])(
+    'answers 405 with Allow: POST for a GET of %s',
+    async (path) => {
+      const reply = await harness.get(handleBedrockAISDKRequest, path);
+      expect([reply.status, reply.headers.get('allow')]).toEqual([405, 'POST']);
+    }
+  );
+
   it('does not send temperature or top_p to the model', async () => {
     mockModel.current = new MockLanguageModelV4({
       doStream: async () => ({

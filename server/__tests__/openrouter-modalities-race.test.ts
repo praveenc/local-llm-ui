@@ -102,3 +102,34 @@ it('uses a fresh list from the models route while an earlier failed fetch backs 
   const next = await pdfProviderOptions('a/pdf', 'key');
   expect(next.openrouter.plugins[0].pdf.engine).toBe('native');
 });
+
+it('backs off when OpenRouter answers 200 with no model list', async () => {
+  const fetchMock = vi.fn(async () => new Response('{}'));
+  vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) =>
+    String(input).startsWith('https://openrouter.ai/') ? fetchMock() : realFetch(input, init)
+  );
+
+  await pdfProviderOptions('a/pdf', 'key');
+  await pdfProviderOptions('a/pdf', 'key');
+
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});
+
+it('stops the list fetch on Stop, with no back-off', async () => {
+  const signals: Array<AbortSignal | null | undefined> = [];
+  vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
+    if (!String(input).startsWith('https://openrouter.ai/')) return realFetch(input, init);
+    signals.push(init?.signal);
+    return init?.signal?.aborted
+      ? Promise.reject(init.signal.reason)
+      : Promise.resolve(new Response(JSON.stringify(LIST)));
+  });
+
+  const stop = new AbortController();
+  stop.abort();
+  await expect(pdfProviderOptions('a/pdf', 'key', stop.signal)).rejects.toThrow();
+  const next = await pdfProviderOptions('a/pdf', 'key');
+
+  expect(signals).toHaveLength(2);
+  expect(next.openrouter.plugins[0].pdf.engine).toBe('native');
+});
