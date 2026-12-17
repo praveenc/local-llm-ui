@@ -141,8 +141,12 @@ export class KiroService {
 
   /** Keeps the option lists that Kiro reported for a session (chat event or open answer) */
   rememberSessionOptions(sessionId: string, snapshot: SessionOptionsSnapshot): void {
+    const old = this.sessionOptions.get(sessionId);
+    const same = JSON.stringify(old) === JSON.stringify(snapshot);
     this.sessionOptions.delete(sessionId);
-    this.sessionOptions.set(sessionId, snapshot);
+    // The same lists keep the old reference, so the controls do not render again
+    this.sessionOptions.set(sessionId, same && old ? old : snapshot);
+    if (same) return;
     if (this.sessionOptions.size > MAX_REMEMBERED_SESSIONS) {
       const oldest = this.sessionOptions.keys().next().value;
       if (oldest !== undefined) this.sessionOptions.delete(oldest);
