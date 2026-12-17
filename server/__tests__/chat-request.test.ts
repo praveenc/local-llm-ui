@@ -67,6 +67,16 @@ describe('readChatRequest', () => {
       '{"model":"m","messages":[{"role":"user","content":"Hi"}],"enableAskUser":"yes"}',
       'enableAskUser must be a boolean',
     ],
+    [
+      'a file on an assistant message',
+      '{"model":"m","messages":[{"role":"assistant","content":"","files":[{"name":"a.png","format":"png","bytes":"AA=="}]}]}',
+      'Invalid messages array',
+    ],
+    [
+      'an MCP server that is not an object',
+      '{"model":"m","messages":[{"role":"user","content":"Hi"}],"mcpServers":[1]}',
+      'mcpServers must be an array of objects',
+    ],
   ])('names the problem for %s', async (_name, body, error) => {
     expect(JSON.parse((await read(body)).text)).toEqual({ error });
   });
@@ -309,6 +319,7 @@ describe('capErrorText and sendJsonError', () => {
       const response = await fetch(`http://127.0.0.1:${(server.address() as AddressInfo).port}/`);
       expect(response.status).toBe(502);
       expect(response.headers.get('content-type')).toBe('application/json');
+      expect(response.headers.get('cache-control')).toBe('no-store');
       expect(((await response.json()) as { error: string }).error).toHaveLength(500);
     } finally {
       server.close();
@@ -317,7 +328,7 @@ describe('capErrorText and sendJsonError', () => {
 });
 
 describe('sendJsonError after startEventStream', () => {
-  it('removes the SSE headers when no byte went out', async () => {
+  it('replaces the SSE headers when no byte went out', async () => {
     const server = createServer((_req, res) => {
       startEventStream(res);
       sendJsonError(res, 500, 'The model call failed');
@@ -340,7 +351,7 @@ describe('sendJsonError after startEventStream', () => {
       });
       expect(reply.status).toBe(500);
       expect(reply.headers['content-type']).toBe('application/json');
-      expect(reply.headers['cache-control']).toBeUndefined();
+      expect(reply.headers['cache-control']).toBe('no-store');
       expect(reply.headers.connection).not.toBe('keep-alive');
       expect(JSON.parse(reply.body)).toEqual({ error: 'The model call failed' });
     } finally {

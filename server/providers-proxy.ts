@@ -20,7 +20,7 @@ import {
 } from '../src/utils/providerSelection.ts';
 import { getProviderSettings } from './provider-settings.ts';
 import type { ProviderSettings } from './provider-settings.ts';
-import { readBodyWithLimit, sendJson } from './security.ts';
+import { isApiPath, readBodyWithLimit, sendJson } from './security.ts';
 
 /**
  * Route prefix → provider. A prefix matches the path itself or the path plus `/…`, so
@@ -71,12 +71,20 @@ export function createProvidersProxy(
   const settings = () => options.settings ?? getProviderSettings();
 
   return async (req, res, next) => {
-    let url: URL;
+    const raw = req.url ?? '/';
+    let url: URL | undefined;
     try {
-      url = new URL(req.url ?? '/', 'http://localhost');
+      url = new URL(raw, 'http://localhost');
     } catch {
-      return next();
+      url = undefined;
     }
+    // The routes match the raw path. A path that the parser changes (`..`, `%2e`, `//`) could
+    // name one route here and another route there, so it does not go past the gate
+    if (url?.pathname !== raw.split('?')[0] && isApiPath(raw)) {
+      sendJson(res, 400, { error: 'Invalid request path' });
+      return;
+    }
+    if (!url) return next();
     const { pathname } = url;
 
     try {

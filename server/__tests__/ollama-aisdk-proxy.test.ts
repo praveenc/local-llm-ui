@@ -70,7 +70,7 @@ describe('Ollama chat proxy', () => {
     });
     expect(reply.status).toBe(401);
     expect(reply.headers.get('content-type')).toBe('application/json');
-    expect(reply.headers.get('cache-control')).toBeNull();
+    expect(reply.headers.get('cache-control')).toBe('no-store');
   });
 });
 

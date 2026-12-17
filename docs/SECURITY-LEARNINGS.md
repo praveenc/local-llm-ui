@@ -248,7 +248,7 @@ env: { ...getSafeEnv(), ...config.env }
 **After** (`server/security.ts: readBodyWithLimit()`, `limitStreamedBody()`):
 - Every route that reads a body or forwards one has a limit. Default limit: **10MB**.
 - The limit counts **bytes**, not characters (`Buffer.byteLength`). The body is decoded once at the end, so a character that is split across two chunks stays whole.
-- Returns `null` and sends `413` JSON (`{"error":"Request body too large"}`) if exceeded.
+- Returns `null` and sends `413` JSON (`{"error":"Request body too large"}`) if exceeded. A declared `Content-Length` over the limit gets the `413` before any byte is read.
 - The chat proxies read the body through `readChatRequest()` (SEC-22), which uses the same limit.
 - Small routes have their own smaller limit, for example 1 KB for `POST /api/kiro/logout`, and 1 KB or 4 KB for the other Kiro routes. Before, logout did not read its body at all (`req.resume()`).
 - The plain proxies `/api/ollama` and `/api/lmstudio` (`server/plain-proxy.ts`) pipe the body to the upstream and never read it into memory. `limitStreamedBody(req, res, PLAIN_PROXY_BODY_LIMIT)` runs before the body is piped, with **16 KB**: a declared `Content-Length` over the limit gets 413 before any byte goes upstream; a chunked body is counted, and at the limit the client gets 413 and the request is destroyed with `ECONNRESET`, so the proxy also destroys its upstream request. The upstream can get at most one socket read (up to 64 KB) past the limit. The app sends these proxies only `GET` requests with no body.
@@ -321,7 +321,7 @@ The standalone server (`server/main.ts`) mounts the same `api.handle` after the 
 `server/kiro/` runs `kiro-cli` on the host (`run.ts`, `status.ts`, `login.ts`, `binary.ts`). The generic ACP code in `server/acp/` starts no program by itself: the Kiro harness (`server/kiro/harness.ts`) gives it the command. The rules:
 
 - **No shell.** `execFile` with fixed arguments (`--version`, `whoami -f json`). No value from a request goes into the arguments.
-- **Known binary.** `LOCAL_LLM_UI_KIRO_CLI`, else `~/.local/bin/kiro-cli`, else `PATH`. The file must be a regular, executable file. A bad `LOCAL_LLM_UI_KIRO_CLI` is an error, not a silent fallback to another binary.
+- **Known binary.** `LOCAL_LLM_UI_KIRO_CLI`, else `~/.local/bin/kiro-cli`, else `PATH`. The file must be a regular, executable file. A bad `LOCAL_LLM_UI_KIRO_CLI` is an error, not a silent fallback to another binary. The error text has no path, because the status and sign-in routes send it to the browser.
 - **Time limits.** 5 s for `--version` and 15 s for `whoami`, then `SIGKILL`. This kills only the direct child. The two short commands end by themselves. The long-running `kiro-cli acp` process for chat must run in its own process group, and a stop must end the whole group.
 - **Environment.** The child gets the environment of the dev server, as in a terminal. Kiro CLI needs `HOME`, `PATH`, and `KIRO_API_KEY` when set.
 - **Account data.** `GET /api/kiro/status` returns the account email. Only the app's own pages can read it (SEC-13). The server does not log it.
@@ -457,7 +457,7 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
 **The field rules** (`checkChatRequest`):
 
 - `model`: a string that is not empty after a trim, at most 256 characters, with no control characters (U+0000 to U+001F, U+007F to U+009F). This rule is loose on purpose: an LM Studio model id can be a path with spaces and parentheses, and an Ollama id has a `:`. OpenRouter keeps its strict pattern `^[a-zA-Z0-9._\-/:@]+$` as an extra check, for OpenRouter only.
-- `messages`: an array of `{ role: 'user' | 'assistant' | 'system', content: string, files? }`. A `tool` role is refused.
+- `messages`: an array of `{ role: 'user' | 'assistant' | 'system', content: string, files? }`. A `tool` role is refused. Only a `user` message can have files. A `system` or `assistant` message with files is refused, because the proxies send only the files of a user message.
 - `files`: at most 25 for each message. Each file is `{ name, format, bytes }`:
   - `name`: 1 to 255 characters, with no control characters and no line or paragraph separators or bidi controls (U+2028, U+2029, U+202A to U+202E, U+2066 to U+2069).
   - `format`: one of `ALLOWED_FORMATS` (`src/utils/attachments.ts`).
@@ -466,13 +466,14 @@ The `sessionOptions` field of `POST /api/kiro/chat` sets the agent and the other
   - The server does not check that the bytes match `format`. A file with the wrong bytes goes to the provider, and the provider refuses it. A text file whose bytes have a NUL or more than 1% replacement characters goes as a "not readable as text" line.
 - After `readChatRequest`, `toModelMessages` (`server/model-messages.ts`) refuses a file kind that the provider cannot take, with a `400` that names the kind and the provider, not the file name. This runs before the key check, the MCP start, and the SSE headers. The Mantle proxy refuses any file, and the Kiro route has no `files` field.
 - A text file goes into the message text as `<file name="NAME">CONTENT</file>`. The name is escaped for an attribute, and `<file` and `</file` in the content (any case) are broken, so a file cannot close its block or open a new one. The content is still the user's own text, so a file that holds a prompt injection reaches the model as text.
+- A tool step that the flatten rule turns into text goes as `<tool_result name="NAME">OUTPUT</tool_result>`. The name is escaped for an attribute, and `<tool_result` and `</tool_result` in the output (any case) are broken, as for a file block.
 - OpenRouter: a request with a PDF always has a `file-parser` plugin. A model with `file` in its `input_modalities` gets `engine: 'native'`. Any other model, an unknown model, and a model list that does not load get `engine: 'cloudflare-ai'` (free). With no plugin, OpenRouter's default for a model without native file input is paid OCR. The model list is public, so its cache is shared by all keys and holds no key. A failed list fetch is remembered for 60 s.
 - Messages with no text and no files are left out. Then at least one message must be left (`At least one non-empty message is required`). A message with files and no text stays.
 - `max_tokens`: a positive integer, if present. SEC-09 still caps it.
-- `enableWebSearch`: a boolean, if present. `mcpServers`: an array, if present (SEC-11 checks each server).
+- `enableWebSearch`: a boolean, if present. `mcpServers`: an array of objects, if present (SEC-11 checks each server).
 - The other fields (`thinkingEffort`, `maxToolSteps`, `provider`) are checked by the helpers that use them.
 
-**Shared helpers**: `readChatRequest`, `startEventStream`, `abortOnClose` (SEC-08 and OWASP LLM10 below), `sendJsonError` (a JSON error with the text capped at 500 characters; it removes the SSE `Cache-Control` and `Connection` headers when no byte went out), `capErrorText`, and `isAbortAfterClientLeft`. See [Shared Security Utilities](#shared-security-utilities).
+**Shared helpers**: `readChatRequest`, `startEventStream`, `abortOnClose` (SEC-08 and OWASP LLM10 below), `sendJsonError` (a JSON error with the text capped at 500 characters and `Cache-Control: no-store`; it removes the SSE `Connection` header when no byte went out), `capErrorText`, and `isAbortAfterClientLeft`. See [Shared Security Utilities](#shared-security-utilities).
 
 **Rule for a new chat proxy**: call `readChatRequest` first, and start nothing (no key use, no MCP server, no SSE header) before it returns a request. `server/__tests__/chat-request.test.ts` tests the rules, and each proxy test posts the same table of bad bodies (`BAD_BODIES` in `server/__tests__/fixtures/chat-proxy-harness.ts`, each with an MCP server in it) and expects `400` with no MCP start.
 
@@ -523,6 +524,12 @@ Splash is a local server. The server reaches it with its own `fetch` and the AI 
 - **No redirect.** The models fetch uses `redirect: 'manual'` and the chat fetch uses `redirect: 'error'`. A redirect could send the key to another host, so a 3xx from the port gets 502.
 - **Bounded model list.** Another program can use the port. The server reads at most 256 KB of `/v1/models`, else 502. `parseSplashModels` refuses a model id over 256 characters or with control characters, and keeps only the efforts that Splash documents.
 
+### SEC-30: Raw and Parsed Request Paths
+
+**Risk**: The provider gate (SEC-25) reads the parsed path (`new URL(req.url)`). Most routes after it match the raw `req.url` with `startsWith`. The parser resolves `.` and `..` segments, also their percent-encoded forms (`%2e`), and it reads `//x` as a host. So `/api/anthropic/chat/../../x` was `/x` for the gate and the Anthropic chat route for the proxy. A provider that the user turned off got the request.
+
+**Rule** (`server/providers-proxy.ts`): when the raw path of an `/api` request (`isApiPath`) is not the same as the parsed path, the gate answers `400` (`Invalid request path`). No route gets the request. Fix this once in the gate, not in each route. The browser never sends such a path, because `fetch` resolves dot segments before it sends.
+
 ## Client-Side Security
 
 ### API Keys in localStorage (Known Limitation)
@@ -543,6 +550,7 @@ The keys are in one place only: the preferences object (`local-llm-ui-preference
 - **Markdown**: Rendered via `Streamdown` which uses `rehype-sanitize` — robust XSS mitigation
 - **Code blocks**: Rendered via Shiki syntax highlighter (trusted processor, not raw HTML)
 - **`dangerouslySetInnerHTML`**: Only used in `code-block.tsx` for Shiki output — NOT for raw LLM content
+- **Web search results**: a tool gives the result URLs. `parseSearchResults` (`src/utils/toolResults.ts`) keeps only `http` and `https` URLs, so a `javascript:` or `data:` URL never becomes a link.
 
 ---
 
@@ -627,7 +635,7 @@ All shared utilities live in `server/security.ts`:
 | `readChatRequest(req, res, options?)` | Body limit, JSON, and the chat field checks; 400/413 JSON and null on a bad body (SEC-22) | All 7 chat proxies |
 | `startEventStream(res)` | Set the SSE headers, right before the stream loop | All 7 chat proxies |
 | `abortOnClose(res)` | An `AbortSignal` that aborts when the browser closes the response before it ends | All 7 chat proxies |
-| `sendJsonError(res, status, message)` | JSON error, text capped at 500 characters | Chat proxies, body limits |
+| `sendJsonError(res, status, message)` | JSON error with `Cache-Control: no-store`, text capped at 500 characters | Chat proxies, body limits |
 | `sendJson(res, status, body, headers?)` | JSON reply with `Cache-Control: no-store` and `Content-Length`; returns the size in bytes | Kiro, MCP import, provider choice, and the Groq/Cerebras/Anthropic model list routes |
 | `capErrorText(text)` | Cut an error text to 500 characters | Every error text sent to the browser |
 | `errorForLog(error)` | The name, message, and status code of an error for a log line, not the object | Every proxy log of an error |
@@ -713,6 +721,7 @@ Items identified but not yet implemented (long-term):
 | 2026-12-06 | Standalone server (SEC-27) | 0 (new server: Host allowlist on every request, loopback only, no automatic port change, one server at a time, static paths stay in `dist/`) | — |
 | 2026-12-06 | SQLite storage routes and served files (SEC-28) | 0 (new routes: same-origin guard and Host check, a body limit and a parser for each op, no path from the browser, files as attachments with a sandbox CSP, 0700 folders and 0600 files) | — |
 | 2026-12-10 | Splash routes and upstream (SEC-29) | 0 (new routes: same-origin guard and provider gate, fixed host, port read once, key per request, fixed error texts) | — |
+| 2026-12-16 | Full project (third audit) | 9 (an `/api` path with `..` passed the provider gate, SEC-30; a search result link took any URL scheme; tool output could close its `<tool_result>` block; a Kiro CLI path error showed the host path; log text kept C1 control characters; files on non-user messages; JSON errors with no `Cache-Control`; `mcpServers` entries not checked as objects; a large declared body read before the 413) | 9 of 9 |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 
 ---
@@ -735,7 +744,7 @@ server/
 ├── private-files.ts        # The app's own folders: ensurePrivateDir and ensurePrivateDirSync (0700, owner check, SEC-21), errorCode
 ├── storage/                # SQLite storage: /api/storage/<op>, files with attachment headers, events; 0700 and 0600 (SEC-28)
 ├── provider-settings.ts    # Provider choice: ~/.local-llm-ui/providers.json, 0600, atomic write, no keys (SEC-25)
-├── providers-proxy.ts      # Provider choice: GET and POST /api/providers, and the gate of the provider routes (SEC-25)
+├── providers-proxy.ts      # Provider choice: GET and POST /api/providers, and the gate of the provider routes (SEC-25); 400 for a changed /api path (SEC-30)
 ├── ask-user.ts             # The ask_user tool and POST /api/ask-user/answer: server id, listed choices, one answer, time limit (SEC-26)
 ├── kiro-proxy.ts           # Kiro routes (uses security.ts)
 ├── acp/                    # Generic ACP layer: agent process, process groups, permissions (no harness names)

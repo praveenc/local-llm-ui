@@ -157,15 +157,19 @@ export function checkApiRequest(req: IncomingMessage): ApiRequestRejection | nul
   return null;
 }
 
-/** Text for one log line: no control characters, at most `max` characters */
+/**
+ * Text for one log line: no C0 or C1 control characters, at most `max` UTF-16 units, and no half
+ * of a surrogate pair at the cut. It stops at `max`, so a long value is not read to its end.
+ */
 function printable(value: string, max: number): string {
-  return [...value]
-    .filter((char) => {
-      const code = char.charCodeAt(0);
-      return code >= 0x20 && code !== 0x7f;
-    })
-    .join('')
-    .slice(0, max);
+  let text = '';
+  for (const char of value) {
+    const code = char.charCodeAt(0);
+    if (code < 0x20 || (code >= 0x7f && code <= 0x9f)) continue;
+    if (text.length + char.length > max) break;
+    text += char;
+  }
+  return text;
 }
 
 /** Text from a request for one log line: no control characters, at most 200 characters, quoted */
@@ -237,6 +241,11 @@ export async function readBodyWithLimit(
   res: ServerResponse,
   maxSize = MAX_BODY_SIZE
 ): Promise<string | null> {
+  // A declared size over the limit gets the 413 before any byte is read
+  if (Number(req.headers['content-length']) > maxSize) {
+    sendJsonError(res, 413, BODY_TOO_LARGE);
+    return null;
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   try {
@@ -328,17 +337,15 @@ export class UpstreamError extends Error {
 }
 
 /**
- * Send a JSON error with a status. The text is cut to MAX_ERROR_LENGTH characters. When
- * `startEventStream` set the SSE headers but no byte went out, those headers are removed, so the
- * JSON reply does not say `no-cache` and `keep-alive`.
+ * Send a JSON error with a status. The text is cut to MAX_ERROR_LENGTH characters. The reply is
+ * never cached, as with sendJson. When `startEventStream` set the SSE headers but no byte went
+ * out, its `Connection: keep-alive` is removed.
  */
 export function sendJsonError(res: ServerResponse, status: number, message: string): void {
-  if (!res.headersSent) {
-    res.removeHeader('Cache-Control');
-    res.removeHeader('Connection');
-  }
+  if (!res.headersSent) res.removeHeader('Connection');
   res.statusCode = status;
   res.setHeader('Content-Type', 'application/json');
+  res.setHeader('Cache-Control', 'no-store');
   res.end(JSON.stringify({ error: capErrorText(message) }));
 }
 
@@ -461,6 +468,8 @@ function isChatMessage(value: unknown): value is ChatRequestMessage {
     typeof value.content === 'string' &&
     (value.files === undefined ||
       (Array.isArray(value.files) &&
+        // The proxies send only the files of a user message (model-messages.ts)
+        (value.files.length === 0 || value.role === 'user') &&
         value.files.length <= MAX_FILES_PER_MESSAGE &&
         value.files.every(isChatFile)))
   );
@@ -498,8 +507,8 @@ function checkChatRequest(body: unknown): ChatRequest | string {
   if (enableAskUser !== undefined && typeof enableAskUser !== 'boolean') {
     return 'enableAskUser must be a boolean';
   }
-  if (mcpServers !== undefined && !Array.isArray(mcpServers)) {
-    return 'mcpServers must be an array';
+  if (mcpServers !== undefined && !(Array.isArray(mcpServers) && mcpServers.every(isRecord))) {
+    return 'mcpServers must be an array of objects';
   }
   const nonEmpty = messages.filter(
     (message) =>

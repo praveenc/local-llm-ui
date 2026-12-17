@@ -125,8 +125,8 @@ describe('Save a message as a prompt', () => {
         category: 'default',
       })
     );
-    // The chat input stays empty
-    expect(messageBox()).toHaveValue('');
+    // The chat input stays empty. The dialog closes after the save, and until then it hides the page
+    await waitFor(() => expect(messageBox()).toHaveValue(''));
   });
 
   it('does not save a text two times: it names the prompt that has it', async () => {

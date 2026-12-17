@@ -91,7 +91,7 @@ describe('Groq and Cerebras chat proxy', () => {
     const reply = await post(createAISDKProxy(), PATH, body());
     expect(reply.status).toBe(401);
     expect(reply.headers.get('content-type')).toBe('application/json');
-    expect(reply.headers.get('cache-control')).toBeNull();
+    expect(reply.headers.get('cache-control')).toBe('no-store');
   });
 
   it('cuts a 5,000-character stream error to 500 characters', async () => {

@@ -76,6 +76,8 @@ function escapeAttribute(text: string): string {
     .replace(/>/g, '&gt;');
 }
 
+const utf8 = new TextDecoder('utf-8');
+
 /** The line for a file that does not decode as text */
 const notReadableLine = (name: string): string =>
   `[File not readable as text: ${quoteFileName(name)}]`;
@@ -85,17 +87,17 @@ const notReadableLine = (name: string): string =>
  * is not text: then the block is a line that says so. Never throws.
  */
 export function textFileBlock(name: string, base64: string): string {
+  const bytes = Buffer.from(base64, 'base64');
+  if (bytes.includes(0)) return notReadableLine(name);
   let text: string;
   try {
-    text = new TextDecoder('utf-8').decode(Buffer.from(base64, 'base64'));
+    text = utf8.decode(bytes);
   } catch {
     return notReadableLine(name);
   }
   let replacements = 0;
   for (const ch of text) if (ch === '\uFFFD') replacements += 1;
-  if (text.includes('\u0000') || (replacements > 0 && replacements > text.length / 100)) {
-    return notReadableLine(name);
-  }
+  if (replacements > 0 && replacements > text.length / 100) return notReadableLine(name);
   // A file cannot close its own block or open a fake one: `</file` and `<file` get a backslash
   const safe = text.replace(/<(?=\/?file)/gi, '<\\');
   return `<file name="${escapeAttribute(name)}">\n${safe}\n</file>`;
@@ -233,7 +235,9 @@ type JSONValue = Extract<ToolResultPart['output'], { type: 'json' }>['value'];
 
 /** A tool step as text, for a model that does not have the tool now (D0-5) */
 function toolResultBlock(toolName: string, output: string): string {
-  return `<tool_result name="${toolName}">${output}</tool_result>`;
+  // As in textFileBlock: the output cannot close its own block or open a fake one
+  const safe = output.replace(/<(?=\/?tool_result)/gi, '<\\');
+  return `<tool_result name="${escapeAttribute(toolName)}">${safe}</tool_result>`;
 }
 
 const outputText = (output: unknown): string =>

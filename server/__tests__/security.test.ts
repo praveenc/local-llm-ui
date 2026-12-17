@@ -54,6 +54,12 @@ describe('errorForLog', () => {
     expect(errorForLog(new Error('x'.repeat(1000)))).toHaveLength(300);
     expect(errorForLog('plain text')).toBe('plain text');
   });
+
+  it('removes C1 control characters and does not cut a character in half', () => {
+    expect(errorForLog(new Error('a\u0085b\u009bc'))).toBe('Error: abc');
+    const text = errorForLog(new Error(`${'x'.repeat(292)}😀`));
+    expect(text).toBe(`Error: ${'x'.repeat(292)}`);
+  });
 });
 
 describe('endStreamWithError', () => {
@@ -267,6 +273,31 @@ describe('readBodyWithLimit', () => {
       client.destroy();
       await expect(read).resolves.toBeNull();
     } finally {
+      server.close();
+    }
+  });
+
+  it('answers 413 for a declared Content-Length over the limit before the body ends', async () => {
+    const server = createServer((req, res) => void readBodyWithLimit(req, res, 10));
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const status = await new Promise<number | undefined>((resolve, reject) => {
+        const client = request(
+          { port, host: '127.0.0.1', method: 'POST', headers: { 'Content-Length': 1000 } },
+          (res) => {
+            res.resume();
+            resolve(res.statusCode);
+            client.destroy();
+          }
+        );
+        client.on('error', reject);
+        // Fewer bytes than the limit; the rest never comes
+        client.write('{}');
+      });
+      expect(status).toBe(413);
+    } finally {
+      server.closeAllConnections();
       server.close();
     }
   });
