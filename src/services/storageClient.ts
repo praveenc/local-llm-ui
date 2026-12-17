@@ -18,9 +18,9 @@ import {
 } from '@/utils/storageApi';
 
 /** Wire args in, wire result out. Throws StorageError. */
-export type StorageTransport = (op: StorageOp, body: unknown) => Promise<unknown>;
+type StorageTransport = (op: StorageOp, body: unknown) => Promise<unknown>;
 /** The bytes of a stored file. Throws StorageError. */
-export type StorageFileReader = (id: string) => Promise<ArrayBuffer>;
+type StorageFileReader = (id: string) => Promise<ArrayBuffer>;
 
 export const storageFileUrl = (id: string) => `/api/storage/files/${encodeURIComponent(id)}`;
 

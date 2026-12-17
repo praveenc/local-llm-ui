@@ -12,7 +12,7 @@ import { queryClient } from '@/lib/query-client';
 import { call, onStorageChange } from '@/services/storageClient';
 import type { StorageChange, StorageChangeKind } from '@/utils/storageApi';
 
-export type StorageQueryKey = readonly ['storage', StorageChangeKind | 'file', ...unknown[]];
+type StorageQueryKey = readonly ['storage', StorageChangeKind | 'file', ...unknown[]];
 
 const seesChange =
   ({ conversationId }: StorageChange) =>

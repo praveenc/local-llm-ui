@@ -20,7 +20,7 @@ const ANTHROPIC_MODELS_FALLBACK = [
 ];
 
 /** The key of the provider, from the preferences (the only store of provider keys) */
-export interface ApiKeyOptions {
+interface ApiKeyOptions {
   apiKey?: string;
 }
 

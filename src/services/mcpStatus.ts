@@ -9,7 +9,7 @@ export interface MCPServerStatus {
   error?: string;
 }
 
-export interface FetchMCPServerStatusOptions {
+interface FetchMCPServerStatusOptions {
   signal?: AbortSignal;
   /**
    * True when `configs` is the full set of servers that the app can use: the server then closes
