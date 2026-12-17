@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Fixed
 
 - The chat input removes the attached files and images when you send the message. Before, they stayed in the input until the reply was complete ([#302])
+- A request path with `..` segments, such as `/api/anthropic/chat/../../x`, no longer goes to a provider that you turned off. Before, these paths went past the provider gate ([#303])
+- Web search results show as links only when their URL is `http` or `https`. Before, a `javascript:` or `data:` URL from a tool showed as a link that you could click ([#303])
+- When `LOCAL_LLM_UI_KIRO_CLI` names a file that cannot run, the Kiro error no longer shows the full host path ([#303])
+- A chat request with files on a system or assistant message now gets a 400. Before, the server dropped the files and sent an empty message to the provider ([#303])
 
 ## [2.1.0] - 2026-12-10
 
@@ -747,6 +751,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#303]: https://github.com/praveenc/local-llm-ui/pull/303
 [#302]: https://github.com/praveenc/local-llm-ui/pull/302
 [#301]: https://github.com/praveenc/local-llm-ui/pull/301
 [#300]: https://github.com/praveenc/local-llm-ui/pull/300
