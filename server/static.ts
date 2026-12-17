@@ -77,7 +77,7 @@ export function createStaticHandler(root: string) {
       return;
     }
     let size = await fileSize(file);
-    if (size === undefined && !path.extname(pathname) && !/^\/api(\/|$)/.test(pathname)) {
+    if (size === undefined && !path.extname(pathname) && !/^\/api(\/|$)/i.test(pathname)) {
       file = path.join(base, 'index.html');
       size = await fileSize(file);
     }

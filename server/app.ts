@@ -59,7 +59,7 @@ export function createLocalApi(opts: { home?: string; storage?: Storage } = {}):
     // The answers to the ask_user tool of the chat proxies (not Kiro or Mantle) (SEC-26)
     async (req, res, next) => {
       const path = (req.url ?? '').split('?')[0];
-      if (path === '/api/ask-user/answer' || path.startsWith('/api/ask-user/answer/')) {
+      if (path === '/api/ask-user/answer') {
         await handleAskUserAnswer(req, res);
       } else {
         next();
