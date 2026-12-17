@@ -424,6 +424,8 @@ export function PreferencesDialog({
                 </p>
                 <RadioGroup
                   aria-labelledby="ask-user-timeout-label"
+                  // The time does nothing while the model cannot ask
+                  disabled={!preferences.askUserEnabled}
                   value={String(preferences.askUserTimeoutMinutes)}
                   onValueChange={(v) => updatePreference('askUserTimeoutMinutes', Number(v))}
                   className="flex flex-wrap gap-4"
@@ -486,7 +488,8 @@ export function PreferencesDialog({
 
             <TabsContent value="display" className="mt-0 space-y-6">
               <div className="space-y-2">
-                <Label>Color theme</Label>
+                {/* The picker has its own name, "Color theme": this is only the visible text */}
+                <p className="text-sm font-medium leading-none">Color theme</p>
                 <ColorThemePicker
                   value={preferences.colorTheme}
                   visualMode={resolvedVisualMode}
