@@ -147,9 +147,50 @@ describe('AskUserPanel', () => {
       act(() => vi.advanceTimersByTime(70_000));
       expect(panel).toHaveTextContent('0:55');
       expect(screen.getByText('Less than 1 minute left to answer')).toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(60_000));
+      expect(panel).toHaveTextContent('0:00');
+      expect(screen.getByText('No time left to answer')).toBeInTheDocument();
+      // The clock stops at 0:00
+      expect(vi.getTimerCount()).toBe(0);
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('says 1 minute at 60 seconds', () => {
+    vi.useFakeTimers({ now: 0 });
+    try {
+      render(<AskUserPanel request={{ ...REQUEST, expiresAt: 60_000 }} />);
+      expect(screen.getByText('1 minute left to answer')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('moves between the checkboxes with the up and down arrows', async () => {
+    const user = userEvent.setup();
+    render(<AskUserPanel request={{ ...REQUEST, questions: [REQUEST.questions[1]] }} />);
+    expect(screen.getByRole('checkbox', { name: /Cost/ })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('checkbox', { name: /Speed/ })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('checkbox', { name: /Other/ })).toHaveFocus();
+    await user.keyboard('{ArrowDown}');
+    expect(screen.getByRole('checkbox', { name: /Other/ })).toHaveFocus();
+    await user.keyboard('{ArrowUp}');
+    expect(screen.getByRole('checkbox', { name: /Speed/ })).toHaveFocus();
+  });
+
+  it('moves the focus to the Other field only when Other is checked', async () => {
+    const user = userEvent.setup();
+    render(<AskUserPanel request={{ ...REQUEST, questions: [REQUEST.questions[1]] }} />);
+    const other = screen.getByRole('checkbox', { name: /Other/ });
+    const field = screen.getByRole('textbox', { name: 'Other answer: Topics' });
+    await user.click(other);
+    expect(field).toHaveFocus();
+    await user.click(other);
+    expect(other).not.toBeChecked();
+    expect(field).not.toHaveFocus();
   });
 
   it('shows no clock without a deadline', () => {
