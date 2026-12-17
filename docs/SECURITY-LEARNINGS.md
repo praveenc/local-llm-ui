@@ -213,7 +213,8 @@ The check removes the trailing dots of the host first. DNS reads `localhost.` as
 **Hardening** (`server/mcp-manager.ts`):
 
 - The AI SDK's `initializationOptions.timeout` limits the start to 15 s. On a timeout or any other failed start, the SDK closes the transport, which ends the child process. (Before Plan 3, a `Promise.race` timer rejected the start and left the child running.)
-- The tool listing has the same 15 s limit (`listTools` with `options.timeout`). A timeout there closes the client.
+- The tool listing has the same 15 s limit (`listTools` with `options.timeout`). A timeout there closes the client. The listing sends no request after the limit, and it fails after 100 pages, so a server that always sends a next cursor cannot loop.
+- When Ctrl+C or a closed terminal ends the dev server, `onProcessEnd` (`server/acp/process-end.ts`) sends SIGTERM to each stdio child that still runs. SIGTERM, not SIGKILL, so that a wrapper such as `npx` passes it on.
 - A child that ignores SIGTERM gets SIGKILL after 2 s.
 - One start for each server id and config. A second request waits for the same start, so two requests cannot start two processes.
 - When a stdio process stops, its client leaves the cache. The next check or chat starts it again. The app never restarts a server by itself.
@@ -231,6 +232,7 @@ The check removes the trailing dots of the host first. DNS reads `localhost.` as
 **Hardening**: `validateConfigStructure()` + `validateMCPConfig()` run before client creation:
 - Checks `id`, `name`, `transport` are strings
 - Validates transport-specific fields: `command`/`args` for stdio, `url` for http/sse
+- `env` and `headers`, when present, must be objects of text values. An array or a number value is refused.
 - Then runs SEC-01/02/03 security checks per transport type
 - The error names only the server and its id: `Invalid MCP config for server "<name>" (<id>)`. Before Plan 3, it put the first 200 characters of the config in the error, with environment values and headers, and the status route returned it.
 

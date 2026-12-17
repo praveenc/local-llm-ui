@@ -11,6 +11,7 @@
 // exit-after-connect: the server exits as soon as it has answered the first request (the
 //                     connect), so it never answers `tools/list`.
 // no-list: the server never answers `tools/list`.
+// cursor-loop: each `tools/list` answer has a next cursor, so the listing never ends.
 // slow-list: the server answers at once, but `tools/list` only after <delayMs>. When the
 //            `tools/list` request comes, it writes <markerFile>.
 import { appendFileSync } from 'node:fs';
@@ -23,6 +24,7 @@ const exitAfterList = process.argv[5] === 'exit-after-list';
 const exitAfterConnect = process.argv[5] === 'exit-after-connect';
 const noList = process.argv[5] === 'no-list';
 const slowList = process.argv[5] === 'slow-list';
+const cursorLoop = process.argv[5] === 'cursor-loop';
 const markerFile = process.argv[6];
 if (pidFile) appendFileSync(pidFile, `${process.pid}\n`);
 const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -72,7 +74,9 @@ function answer({ id, method }) {
       },
     };
   }
-  if (method === 'tools/list') return { result: { ...MODERN_RESULT, tools } };
+  if (method === 'tools/list') {
+    return { result: { ...MODERN_RESULT, tools, ...(cursorLoop && { nextCursor: 'again' }) } };
+  }
   return { error: { code: -32601, message: 'Method not found' } };
 }
 

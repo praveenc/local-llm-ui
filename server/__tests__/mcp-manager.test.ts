@@ -24,6 +24,15 @@ import {
   setMCPKillGraceForTests,
 } from '../mcp-manager';
 
+/** The cleanup that the manager registers for the end of the dev server */
+const processEnd = vi.hoisted(() => ({ cleanups: [] as Array<() => void> }));
+vi.mock('../acp/process-end.ts', () => ({
+  onProcessEnd: (cleanup: () => void) => {
+    processEnd.cleanups.push(cleanup);
+    return () => {};
+  },
+}));
+
 const fixture = (name: string) => fileURLToPath(new URL(`./fixtures/${name}`, import.meta.url));
 const SLOW = fixture('slow-mcp-server.mjs');
 const EXIT = fixture('exit-mcp-server.mjs');
@@ -449,6 +458,85 @@ describe('which clients a check closes', () => {
   }, 10_000);
 });
 
+describe('a check while a chat uses another server', () => {
+  it('with closeOthers, keeps a server that the chat leased during the check', async () => {
+    const listed = stdio('listed', [
+      SLOW,
+      '500',
+      'modern',
+      pidFile('-listed'),
+      'slow-list',
+      join(tempDir, 'listing'),
+    ]);
+    const chatOnly = stdio('chat-only', [SLOW, '0', 'modern', pidFile('-chat')]);
+    const check = getMCPServerStatus([listed], { closeOthers: true });
+    expect(await waitFor(() => existsSync(join(tempDir, 'listing')))).toBe(true);
+
+    // The user turned on a server, and a chat used it while the check ran
+    const chat = await getMCPTools([chatOnly]);
+    await chat.cleanup();
+    await check;
+
+    // The check left the client in the cache, so the next call reuses it
+    await getMCPServerStatus([chatOnly]);
+    expect(readPids(pidFile('-chat'))).toHaveLength(1);
+  }, 10_000);
+});
+
+describe('a check of a list with a null entry', () => {
+  it('reports an error for that entry', async () => {
+    const statuses = await getMCPServerStatus([null as unknown as MCPServerConfig]);
+
+    expect(statuses).toEqual([
+      expect.objectContaining({ name: '', id: '', status: 'error', tools: [] }),
+    ]);
+  });
+});
+
+describe('a server whose tool list never ends', () => {
+  it('fails after 100 pages', async () => {
+    const [status] = await getMCPServerStatus([
+      stdio('loop', [SLOW, '0', 'modern', pidFile(), 'cursor-loop']),
+    ]);
+
+    expect(status.error).toBe('The server sent more than 100 pages of tools.');
+  }, 10_000);
+});
+
+describe('a close of all servers while a new config replaces the old client', () => {
+  it('fails, and leaves no process', async () => {
+    await getMCPServerStatus([stdio('race', [SLOW, '0', 'modern', pidFile('-old')])]);
+    const close = Experimental_StdioMCPTransport.prototype.close;
+    // The close of the old client: a dev server restart starts at that time
+    vi.spyOn(Experimental_StdioMCPTransport.prototype, 'close').mockImplementationOnce(function (
+      this: Experimental_StdioMCPTransport
+    ) {
+      void closeAllMCPClients();
+      return close.call(this);
+    });
+
+    const [status] = await getMCPServerStatus([
+      stdio('race', [SLOW, '0', 'modern', pidFile('-new')]),
+    ]);
+
+    expect(status.error).toBe('The app closed the MCP servers while this server started.');
+    const [newPid] = readPids(pidFile('-new'));
+    expect(await waitFor(() => !isAlive(newPid))).toBe(true);
+  }, 10_000);
+});
+
+describe('the end of the dev server', () => {
+  it('sends SIGTERM to the stdio servers that run', async () => {
+    await getMCPServerStatus([stdio('end', [SLOW, '0', 'modern', pidFile()])]);
+    const [pid] = readPids(pidFile());
+    expect(isAlive(pid)).toBe(true);
+
+    for (const cleanup of processEnd.cleanups) cleanup();
+
+    expect(await waitFor(() => !isAlive(pid))).toBe(true);
+  }, 10_000);
+});
+
 describe('a client that another path closes while it lists its tools', () => {
   const busy = () =>
     stdio('busy', [SLOW, '500', 'modern', pidFile(), 'slow-list', join(tempDir, 'listing')]);
@@ -673,6 +761,22 @@ describe('SEC-11 invalid config', () => {
     expect(status.error).toBe('[MCP Security] Invalid MCP config for server "Bad server" (bad-id)');
     expect(status.error).not.toContain('env-secret-value');
     expect(status.error).not.toContain('header-secret-value');
+  });
+
+  it.each([
+    ['an env that is an array', { env: ['A=1'] }],
+    ['an env value that is not text', { env: { PORT: 1 } }],
+    [
+      'a header value that is not text',
+      { transport: 'http', url: 'https://x.test', headers: { A: 1 } },
+    ],
+  ])('refuses %s', async (_label, fields) => {
+    const config = { ...stdio('typed', [SLOW, '0', 'modern', pidFile()]), ...fields };
+
+    const [status] = await getMCPServerStatus([config as unknown as MCPServerConfig]);
+
+    expect(status.error).toBe('[MCP Security] Invalid MCP config for server "typed" (typed)');
+    expect(readPids(pidFile())).toEqual([]);
   });
 
   it('does not throw for a config with no name or id', async () => {
