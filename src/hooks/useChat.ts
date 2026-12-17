@@ -995,7 +995,9 @@ export function useChat({
                     : { ...rest, result, status: 'complete' }
                 );
                 showAssistantMessage();
-                if (answered) run.update({ waiting: false });
+                // Another ask_user of the same step can still wait for its answer
+                if (answered)
+                  run.update({ waiting: [...toolCalls.values()].some((t) => t.askUser) });
               }
             }
 

@@ -55,6 +55,8 @@ const encoder = new TextEncoder();
 /** One reply stream that the test feeds chunk by chunk */
 interface Stream {
   push(content: string): void;
+  /** Any SSE event */
+  send(event: unknown): void;
   end(): void;
   signal: AbortSignal;
 }
@@ -82,9 +84,11 @@ function mockFetch() {
       queue.push(item);
       wake?.();
     };
+    const send = (event: unknown) =>
+      feed({ done: false, value: encoder.encode(`data: ${JSON.stringify(event)}\n`) });
     streams.push({
-      push: (content) =>
-        feed({ done: false, value: encoder.encode(`data: ${JSON.stringify({ content })}\n`) }),
+      push: (content) => send({ content }),
+      send,
       end: () => feed({ done: true }),
       signal,
     });
@@ -275,6 +279,36 @@ describe('useChat with replies in the background', () => {
       await first;
     });
     expect(streams).toHaveLength(1);
+  });
+
+  it('keeps waiting while a second ask_user of the step is open', async () => {
+    const { result } = renderChat('A');
+    let send!: Promise<void>;
+    act(() => {
+      send = result.current.sendMessage('ask me twice');
+    });
+    await waitFor(() => expect(streams).toHaveLength(1));
+    const question = {
+      header: 'Format',
+      question: 'Which?',
+      options: [{ label: 'X' }, { label: 'Y' }],
+    };
+    act(() => {
+      streams[0].send({ askUser: { requestId: 'r1', toolCallId: 't1', questions: [question] } });
+      streams[0].send({ askUser: { requestId: 'r2', toolCallId: 't2', questions: [question] } });
+    });
+    await waitFor(() => expect(replyStore.activity().get('A')).toBe('waiting'));
+    act(() => streams[0].send({ toolResult: { id: 't1', result: { answers: [] } } }));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    });
+    expect(replyStore.activity().get('A')).toBe('waiting');
+    act(() => streams[0].send({ toolResult: { id: 't2', result: { answers: [] } } }));
+    await waitFor(() => expect(replyStore.activity().get('A')).toBe('replying'));
+    act(() => streams[0].end());
+    await act(async () => {
+      await send;
+    });
   });
 
   it('starts an empty new chat during a reply, and the reply ends in its own chat', async () => {
