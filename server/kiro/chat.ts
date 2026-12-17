@@ -228,7 +228,7 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
     if (controller.signal.aborted) return;
     const failed = kiroStatusError(status);
     if (failed) {
-      sendJson(res, failed.code, { error: failed.error });
+      sendJson(res, failed.status, failed.body);
       return;
     }
 
@@ -403,9 +403,8 @@ export function createKiroChatHandler(options: KiroChatHandlerOptions) {
       console.warn(
         `[kiro] chat failed: ${error instanceof Error ? `${error.name}: ${error.message}` : 'unknown error'}`
       );
-      if (!endStreamWithError(res, errorText(error))) {
-        sendJson(res, 500, { error: errorText(error) });
-      }
+      // The headers went out before the first await of the try: the error goes in the stream
+      endStreamWithError(res, errorText(error));
     } finally {
       for (const ping of pings) clearInterval(ping);
       pings.clear();

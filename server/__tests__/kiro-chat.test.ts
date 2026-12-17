@@ -541,7 +541,7 @@ describe('POST /api/kiro/chat', () => {
     const signedOut = await chat(c, { ...base, prompt: 'x' });
     expect(signedOut).toMatchObject({
       status: 401,
-      json: { error: 'Sign in to Kiro in Preferences → Providers.' },
+      json: { error: 'Sign in to Kiro in Preferences → Providers.', code: 'signed-out' },
     });
     c.status.current = SIGNED_IN;
     expect(await chat(c, '{nope')).toMatchObject({

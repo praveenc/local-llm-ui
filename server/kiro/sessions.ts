@@ -9,7 +9,8 @@
  *   other fields (for example `customAgents`, most of the 14 MB list) are dropped at once. The
  *   browser gets the last part of the folder path only, never the full path. Never-used
  *   sessions ("New Session") are left out. The parsed list is kept for 60 s and dropped when
- *   Kiro reports a change (`_kiro/sessions/changed`, also after each app reply).
+ *   Kiro reports a change (`_kiro/sessions/changed`, also after each app reply) and when the
+ *   signed-in account changes.
  * - Open takes a session id only: it must be in Kiro's list, and the load uses the folder from
  *   that list, never one from the browser. The replay is read only and ends with session/close.
  *   The response is at most KIRO_IMPORT_MAX_BYTES of JSON, with the session's agent and options.
@@ -49,7 +50,7 @@ import type {
   KiroSessionsResponse,
 } from '../../src/utils/kiroSessions.ts';
 import type { KiroStatus } from '../../src/utils/kiroStatus.ts';
-import type { ListSessionsResult } from '../acp/types.ts';
+import type { ConfigOption, ListSessionsResult } from '../acp/types.ts';
 import { readBodyWithLimit, sendJson } from '../security.ts';
 import { KiroBusyError, KiroSignedOutError } from './agent.ts';
 import type { KiroAgent } from './agent.ts';
@@ -116,16 +117,17 @@ function toEntry(value: unknown): Entry | undefined {
   };
 }
 
-/** The status check of the chat and sessions routes; a reply when Kiro cannot be used */
-export function kiroStatusError(status: KiroStatus): { code: number; error: string } | undefined {
-  if (status.state === 'not-installed') return { code: 503, error: 'Kiro CLI is not installed.' };
+/** The status check of the chat and sessions routes; the reply when Kiro cannot be used */
+export function kiroStatusError(
+  status: KiroStatus
+): { status: number; body: { error: string; code?: string } } | undefined {
+  const unavailable = (error: string) => ({ status: 503, body: { error } });
+  if (status.state === 'not-installed') return unavailable('Kiro CLI is not installed.');
   if (status.state === 'unsupported') {
-    return { code: 503, error: `Kiro CLI ${status.version} is not supported. Install Kiro CLI 3.` };
+    return unavailable(`Kiro CLI ${status.version} is not supported. Install Kiro CLI 3.`);
   }
-  if (status.state === 'error') {
-    return { code: 503, error: `Could not check Kiro CLI: ${status.message}` };
-  }
-  if (status.state !== 'signed-in') return { code: 401, error: SIGN_IN.error };
+  if (status.state === 'error') return unavailable(`Could not check Kiro CLI: ${status.message}`);
+  if (status.state !== 'signed-in') return { status: 401, body: SIGN_IN };
   return undefined;
 }
 
@@ -139,7 +141,9 @@ export function listKiroFolder(
   ms: number,
   signal?: AbortSignal
 ): Promise<ListSessionsResult | undefined> {
+  if (signal?.aborted) return Promise.resolve(undefined);
   let timer: NodeJS.Timeout | undefined;
+  let onAbort: (() => void) | undefined;
   const read = Promise.resolve()
     .then(() => agent.listSessions({ cwd }))
     .catch((error: unknown) => {
@@ -151,10 +155,13 @@ export function listKiroFolder(
   const late = new Promise<undefined>((resolve) => {
     timer = setTimeout(() => resolve(undefined), ms);
     timer.unref();
-    if (signal?.aborted) resolve(undefined);
-    else signal?.addEventListener('abort', () => resolve(undefined), { once: true });
+    onAbort = () => resolve(undefined);
+    signal?.addEventListener('abort', onAbort, { once: true });
   });
-  return Promise.race([read, late]).finally(() => clearTimeout(timer));
+  return Promise.race([read, late]).finally(() => {
+    clearTimeout(timer);
+    if (onAbort) signal?.removeEventListener('abort', onAbort);
+  });
 }
 
 /** The session's `updatedAt` in a list, as an ISO time like the list route keeps it (K11) */
@@ -183,6 +190,8 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
   let loadingAt = 0;
   /** Counts the drops: a list that started before a drop is not kept */
   let generation = 0;
+  /** The account of the cached list. Never logged. */
+  let account: string | undefined;
 
   agent.onAgentNotification((method) => {
     if (method !== '_kiro/sessions/changed') return;
@@ -191,8 +200,10 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
   });
 
   /** Kiro's list, parsed and newest first, from the cache when it is fresh */
+  const fresh = () => cached !== undefined && now() - cached.at < ttlMs;
+
   function entries(): Promise<Entry[]> {
-    if (cached && now() - cached.at < ttlMs) return Promise.resolve(cached.entries);
+    if (cached && fresh()) return Promise.resolve(cached.entries);
     // A list that started before a change notice can miss the new session: start a new one
     if (!loading || loadingAt !== generation) {
       const started = Date.now();
@@ -240,8 +251,9 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
 
   /** The session from Kiro's full list (cached up to 60 s), or undefined */
   async function listedEntry(sessionId: string): Promise<Entry | undefined> {
+    const fromCache = fresh();
     let entry = (await entries()).find((e) => e.sessionId === sessionId);
-    if (!entry && cached) {
+    if (!entry && fromCache) {
       // A session made after the cached list
       cached = undefined;
       entry = (await entries()).find((e) => e.sessionId === sessionId);
@@ -263,9 +275,20 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
   }
 
   async function checkStatus(res: ServerResponse): Promise<boolean> {
-    const failed = kiroStatusError(await statusReader.read());
+    const status = await statusReader.read();
+    // Another account, or none, has other sessions: drop the list of the old account
+    const key =
+      status.state === 'signed-in'
+        ? `${status.account.type}:${status.account.email ?? ''}`
+        : undefined;
+    if (key !== account) {
+      account = key;
+      cached = undefined;
+      generation += 1;
+    }
+    const failed = kiroStatusError(status);
     if (!failed) return true;
-    sendJson(res, failed.code, failed.code === 401 ? SIGN_IN : { error: failed.error });
+    sendJson(res, failed.status, failed.body);
     return false;
   }
 
@@ -359,20 +382,21 @@ export function createKiroSessionsHandler(options: KiroSessionsHandlerOptions) {
       }
       const collector = createKiroReplayCollector(skipTurns);
       // A config_option_update during the load is newer than the load answer's options
-      let latestOptions: unknown;
+      let latestOptions: ConfigOption[] | undefined;
       const load = await agent.replaySession(sessionId, entry.cwd, (update) => {
         if (update.sessionUpdate === 'config_option_update') {
           const options = (update as { configOptions?: unknown }).configOptions;
-          if (Array.isArray(options)) latestOptions = options;
+          if (Array.isArray(options)) latestOptions = options as ConfigOption[];
         }
         collector.onUpdate(update);
       });
       // The browser left during the replay: nobody reads the answer
       if (res.destroyed) return;
       // The session's agent and options (K9): their size comes off the size of the turns
-      const sessionOptions = kiroSessionOptions(latestOptions ?? load.configOptions);
+      const configOptions = latestOptions ?? load.configOptions;
+      const sessionOptions = kiroSessionOptions(configOptions);
       const result = collector.finish(
-        load,
+        { ...load, configOptions },
         KIRO_IMPORT_MAX_BYTES - Buffer.byteLength(JSON.stringify(sessionOptions), 'utf8')
       );
       const title = asRecord(load._meta)?.title;

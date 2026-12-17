@@ -19,6 +19,7 @@ import {
   KIRO_SESSION_NOT_FOUND,
   KIRO_SESSION_OPEN_FAILED,
   createKiroSessionsHandler,
+  listKiroFolder,
 } from '../kiro/sessions.ts';
 import type { KiroSessionsAgent } from '../kiro/sessions.ts';
 import { checkApiRequest } from '../security.ts';
@@ -582,6 +583,65 @@ describe('createKiroSessionsHandler', () => {
     expect(res.status).toBe(200);
     expect(res.json.title).toBe('Newer one');
     expect(agent.replaySession).toHaveBeenCalledWith(OLDER, '/work/project', expect.any(Function));
+  });
+
+  it('lists once for an id that a fresh list does not have', async () => {
+    const { agent } = stub();
+    const url = await handlerUrl(agent);
+    expect((await post(url, '/open', { sessionId: OLDER })).status).toBe(404);
+    expect(agent.listSessions).toHaveBeenCalledTimes(1);
+  });
+
+  it('drops the cached list when the account changes or signs out', async () => {
+    const { agent } = stub();
+    const status: { current: KiroStatus } = { current: SIGNED_IN };
+    const handler = createKiroSessionsHandler({
+      agent,
+      statusReader: { read: async () => status.current },
+    });
+    const url = await serve((req, res) => void handler.list(req, res));
+    await post(url, '/list', {});
+    await post(url, '/list', {});
+    expect(agent.listSessions).toHaveBeenCalledTimes(1);
+    status.current = { ...SIGNED_IN, account: { type: 'builder-id', email: 'other@example.com' } };
+    await post(url, '/list', {});
+    expect(agent.listSessions).toHaveBeenCalledTimes(2);
+    status.current = { state: 'signed-out', path: '~/x', version: '3.6.1' };
+    expect((await post(url, '/list', {})).status).toBe(401);
+    status.current = { ...SIGNED_IN, account: { type: 'builder-id', email: 'other@example.com' } };
+    await post(url, '/list', {});
+    expect(agent.listSessions).toHaveBeenCalledTimes(3);
+  });
+
+  it('takes the model from a config_option_update during the replay', async () => {
+    const model = (currentValue: string) => [
+      {
+        id: 'model',
+        name: 'Model',
+        type: 'select',
+        currentValue,
+        options: [
+          { value: 'old-model', name: 'Old' },
+          { value: 'new-model', name: 'New' },
+        ],
+      },
+    ];
+    const { agent } = stub({
+      replaySession: vi.fn(async (_id: string, _cwd: string, onUpdate) => {
+        onUpdate({ sessionUpdate: 'config_option_update', configOptions: model('new-model') });
+        return { configOptions: model('old-model') };
+      }) as unknown as KiroSessionsAgent['replaySession'],
+    });
+    const res = await post(await handlerUrl(agent), '/open', { sessionId: USED });
+    expect(res.json.model).toEqual({ id: 'new-model', name: 'New' });
+  });
+
+  it('starts no folder list when the signal has aborted', async () => {
+    const { agent } = stub();
+    const controller = new AbortController();
+    controller.abort();
+    expect(await listKiroFolder(agent, '/work/project', 1000, controller.signal)).toBeUndefined();
+    expect(agent.listSessions).not.toHaveBeenCalled();
   });
 
   describe('with ifUpdatedAfter (K11 B4)', () => {
