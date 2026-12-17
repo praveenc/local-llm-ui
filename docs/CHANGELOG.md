@@ -39,6 +39,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - After an import that skips a message, the chat shows the correct message count ([#305])
 - Attached files over the size limit now give a "too large" error. Before, the error said "not valid" ([#305])
 - A download that stops early no longer leaves the file open on the server ([#305])
+- Ollama: the **Off** thinking effort no longer turns thinking on for qwen, deepseek, or r1 models. Each chat turn no longer asks Ollama for the model details again ([#306])
+- Bedrock Mantle: the last line of a reply is no longer lost, and the usage now shows the latency. An unknown route gives 404, not a "key required" error ([#306])
+- Amazon Bedrock: credential, IAM, and validation errors in a chat now show the clear text, not the raw AWS text. Amazon Nova models now show the family Amazon Nova, not Amazon Titan ([#306])
+- A reply with only `<think>` text now shows the no-answer notice. Text at the end of a tool step is no longer lost ([#306])
+- OpenRouter: a model list time-out now gives a clear message. A provider error that contains a number such as 4030 no longer shows "blocked (403)" ([#306])
+- Web search: a provider that answers with a page that is not JSON now passes the search to the next provider. Before, the search gave no results. Exa results with no highlights now show the page text. The credit message names the dashboard of the correct provider ([#306])
+- The model lists of Bedrock Mantle, OpenRouter, LM Studio, and Splash now answer a time-out with a "did not answer in time" message, not a "not connected" or server error ([#306])
+- A usage report with no token counts no longer shows 0 tokens ([#306])
 
 ## [2.1.0] - 2026-12-10
 
@@ -764,6 +772,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#306]: https://github.com/praveenc/local-llm-ui/pull/306
 [#305]: https://github.com/praveenc/local-llm-ui/pull/305
 [#304]: https://github.com/praveenc/local-llm-ui/pull/304
 [#303]: https://github.com/praveenc/local-llm-ui/pull/303
