@@ -26,7 +26,7 @@ export type MessageFeedback = 'helpful' | 'not-helpful';
 
 /**
  * A file of a user message, as the message row keeps it (D-C). The bytes are in the
- * `attachments` table under the same `id`; `kept` is false when they could not be stored.
+ * server's `files` table under the same `id`; `kept` is false when they could not be stored.
  */
 export interface MessageAttachment {
   id: string;
@@ -37,8 +37,7 @@ export interface MessageAttachment {
 }
 
 /**
- * The bytes of one attached file (schema version 4). `data` is an ArrayBuffer: IndexedDB stores
- * it as it is, and the test database (`fake-indexeddb`) cannot clone a Blob.
+ * The bytes of one attached file. The server keeps them in its `files` table.
  */
 export interface StoredAttachment {
   id: string;
@@ -89,12 +88,12 @@ export interface Message {
   attachments?: MessageAttachment[];
   /**
    * An assistant reply: how many files of earlier messages went as a text line, not as bytes,
-   * because the request had no room for them (D-E). Not indexed, so no schema version.
+   * because the request had no room for them (D-E).
    */
   filesNotResent?: number;
   /**
    * An assistant reply that did not end well: the user stopped it, or it failed after some
-   * output. It holds what arrived before that, and no usage. Not indexed, so no schema version.
+   * output. It holds what arrived before that, and no usage.
    */
   endedAs?: ReplyEnd;
   /** Set when the user rates the message; absent until then */
@@ -102,10 +101,10 @@ export interface Message {
   /**
    * The message in stream order: text, thinking, tool calls with their full results, and files
    * (design 0001, D0-1). `content` and `toolCalls` are still written (D0-2). A row without parts
-   * gets derived parts (`legacyParts`). Not indexed, so no schema version.
+   * gets derived parts (`legacyParts`).
    */
   parts?: StoredPart[];
-  /** The format of `parts`. Not indexed, so no schema version. */
+  /** The format of `parts` */
   partsVersion?: 1;
 }
 
@@ -123,7 +122,7 @@ export interface Conversation {
   models: string[];
   /**
    * The Kiro session of this chat and how many of its messages the session has seen (D12).
-   * `kiro.sessionId` is indexed (schema version 3), so an imported session finds its chat.
+   * The server finds the chat of an imported session by `kiro.sessionId`.
    */
   kiro?: KiroConversationSession;
   /** The user renamed the chat, so Kiro's title does not replace it */
@@ -133,7 +132,7 @@ export interface Conversation {
   /**
    * The agent and option picks that no Kiro reply has applied yet (K9, D27), so a reload keeps
    * them. Not under `kiro`: a chat has no `kiro` before its first Kiro reply, and
-   * `setKiroSession` rewrites it. Not indexed, so no schema version.
+   * `setKiroSession` rewrites it.
    */
   kiroPicks?: SessionOptionValues;
 }
