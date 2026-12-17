@@ -4,11 +4,13 @@
  * `EventSource` for each tab, plus the writes of this tab at once.
  */
 import {
+  STORAGE_ERROR_STATUS,
   STORAGE_OPS,
   type StorageArgs,
   type StorageChange,
   type StorageChangeKind,
   StorageError,
+  type StorageErrorCode,
   type StorageOp,
   type StorageResult,
   parseStorageChange,
@@ -26,9 +28,15 @@ const UNAVAILABLE = 'The local server does not answer. Start the app again.';
 
 async function errorOf(response: Response): Promise<StorageError> {
   const body = parseStorageErrorBody(await response.json().catch(() => null));
-  return body
-    ? new StorageError(body.code, body.error)
-    : new StorageError('unavailable', `The local server answered with status ${response.status}`);
+  if (body) return new StorageError(body.code, body.error);
+  // The guard and the body limit (413) send no code: take it from the status
+  const code = (Object.keys(STORAGE_ERROR_STATUS) as StorageErrorCode[]).find(
+    (c) => STORAGE_ERROR_STATUS[c] === response.status
+  );
+  return new StorageError(
+    code ?? 'unavailable',
+    `The local server answered with status ${response.status}`
+  );
 }
 
 async function send(url: string, init?: RequestInit): Promise<Response> {

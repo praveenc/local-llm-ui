@@ -1,7 +1,8 @@
 /**
  * The storage routes (design 0002, D2-3, D2-7, SEC-28), after the same-origin guard (SEC-13):
  * - `POST /api/storage/<op>`: the body is read with the op's limit and checked by its parser
- *   before any database work (SEC-07, SEC-22). Errors are `{ error, code }` (D2-13).
+ *   before any database work (SEC-07, SEC-22). Errors are `{ error, code }` (D2-13). The guard
+ *   and the body limit send `{ error }` only; the client takes the code from the status.
  * - `GET /api/storage/files/<id>`: the bytes of a file, never run as a page of the app.
  * - `GET /api/storage/events`: the change feed (SSE), with `: ping` every 15 s.
  */
@@ -39,7 +40,7 @@ const sendError = (res: ServerResponse, error: StorageError) =>
   sendJson(res, STORAGE_ERROR_STATUS[error.code], { error: error.message, code: error.code });
 
 const notAllowed = (res: ServerResponse, allow: string) =>
-  sendJson(res, 405, { error: 'Method not allowed' }, { Allow: allow });
+  sendJson(res, 405, { error: 'Method not allowed', code: 'invalid' }, { Allow: allow });
 
 function serveFile(storage: Storage, res: ServerResponse, rawId: string): void {
   let id = '';
@@ -122,7 +123,7 @@ export function createStorageRoutes(storage: Storage): StorageRoutes {
     }
     const parsed = spec.parse(body);
     if (!parsed.ok) {
-      sendError(res, new StorageError('invalid', parsed.error));
+      sendError(res, new StorageError(parsed.tooLarge ? 'too-large' : 'invalid', parsed.error));
       return;
     }
     try {

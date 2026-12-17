@@ -166,7 +166,7 @@ export function base64ToBytes(text: string): Uint8Array<ArrayBuffer> | null {
 
 // --- field checks ---
 
-export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
+export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string; tooLarge?: true };
 
 /** A failed field check; `field` names the field, never its value */
 class Invalid extends Error {
@@ -187,7 +187,9 @@ function parsed<T>(read: () => T): Parsed<T> {
   try {
     return { ok: true, value: read() };
   } catch (err) {
-    if (err instanceof Invalid) return { ok: false, error: err.message };
+    if (err instanceof Invalid) {
+      return { ok: false, error: err.message, ...(err.tooLarge && { tooLarge: true as const }) };
+    }
     throw err;
   }
 }

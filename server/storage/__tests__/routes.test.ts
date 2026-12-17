@@ -119,8 +119,34 @@ describe('POST /api/storage/<op>', () => {
   it('refuses another method with 405 and an unknown op with 404', async () => {
     const get = await fetch(`${base}/api/storage/conversations.listActive`, { headers: SAME });
     expect([get.status, get.headers.get('allow')]).toEqual([405, 'POST']);
+    expect(await get.json()).toEqual({ error: 'Method not allowed', code: 'invalid' });
     expect((await post('conversations.drop', {})).status).toBe(404);
     expect((await post('toString', {})).status).toBe(404);
+  });
+
+  it('answers files over the limit of a message with 413 too-large', async () => {
+    const reply = await post('messages.add', {
+      input: {
+        conversationId: 'c1',
+        role: 'user',
+        content: 'x',
+        createdAt: Date.now(),
+        provider: 'bedrock',
+        modelId: 'm',
+        modelName: 'M',
+      },
+      files: [
+        {
+          name: 'a.pdf',
+          format: 'pdf',
+          mediaType: 'application/pdf',
+          size: 1,
+          data: b64('x'.repeat(5 * 1024 * 1024)),
+        },
+      ],
+    });
+    expect(reply.status).toBe(413);
+    expect(await reply.json()).toMatchObject({ code: 'too-large' });
   });
 
   it.each([

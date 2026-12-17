@@ -294,11 +294,13 @@ describe('argument parsers', () => {
     expect(overTheWire('messages.add', { input, files: many })).toEqual({
       ok: false,
       error: 'files is too large',
+      tooLarge: true,
     });
     const big = { ...small, data: new ArrayBuffer(MAX_FILE_BYTES + 1) };
     expect(overTheWire('messages.add', { input, files: [big] })).toEqual({
       ok: false,
       error: 'files.data is too large',
+      tooLarge: true,
     });
   });
 

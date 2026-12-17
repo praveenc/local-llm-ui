@@ -28,7 +28,7 @@ function inProcess(storage: Storage) {
   return async (op: StorageOp, body: unknown): Promise<unknown> => {
     const spec = STORAGE_OPS[op];
     const parsed = spec.parse(roundTrip(body));
-    if (!parsed.ok) throw new StorageError('invalid', parsed.error);
+    if (!parsed.ok) throw new StorageError(parsed.tooLarge ? 'too-large' : 'invalid', parsed.error);
     // The parsed args and the result types of one op belong together
     const result = storage.handle(op, parsed.value as never);
     return roundTrip((spec.result.toWire as (value: unknown) => unknown)(result));
