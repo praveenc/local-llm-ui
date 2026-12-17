@@ -23,14 +23,19 @@ const ollama = createOllama({
   baseURL: OLLAMA_API,
 });
 
+type OllamaThinking = { supported: boolean; thinking?: OllamaThinkingInfo };
+
+/** The /api/show answers per model, so that each chat turn does not ask Ollama again */
+const SHOW_CACHE_TTL_MS = 5 * 60 * 1000;
+const showCache = new Map<string, { at: number; info: OllamaThinking }>();
+
 /**
  * The model's thinking controls from Ollama /api/show. Models without the "thinking"
  * capability reject a `think` value, so `supported` is false for them and when the lookup fails.
  */
-async function getOllamaThinking(
-  model: string,
-  abortSignal: AbortSignal
-): Promise<{ supported: boolean; thinking?: OllamaThinkingInfo }> {
+async function getOllamaThinking(model: string, abortSignal: AbortSignal): Promise<OllamaThinking> {
+  const cached = showCache.get(model);
+  if (cached && Date.now() - cached.at < SHOW_CACHE_TTL_MS) return cached.info;
   try {
     const response = await fetch(`${OLLAMA_API}/show`, {
       method: 'POST',
@@ -39,23 +44,31 @@ async function getOllamaThinking(
       // Stop ends the lookup, and Ollama gets 10 s to answer
       signal: AbortSignal.any([abortSignal, AbortSignal.timeout(SHOW_TIMEOUT_MS)]),
     });
-    if (!response.ok) return { supported: false };
+    if (!response.ok) {
+      await response.body?.cancel();
+      return { supported: false };
+    }
     const data = (await response.json()) as {
       capabilities?: string[];
       thinking?: OllamaThinkingInfo;
     };
-    return { supported: data.capabilities?.includes('thinking') ?? false, thinking: data.thinking };
+    const info = {
+      supported: data.capabilities?.includes('thinking') ?? false,
+      thinking: data.thinking,
+    };
+    showCache.set(model, { at: Date.now(), info });
+    return info;
   } catch {
     return { supported: false };
   }
 }
 
 /**
- * A fetch that sets `think` in the Ollama request body. The AI SDK Ollama provider accepts only
- * true/false, but models such as gpt-oss take a level name ("low", "medium", "high").
+ * A fetch that sets a level name ("low", "medium", "high") as `think` in the Ollama request
+ * body, for models such as gpt-oss. The AI SDK Ollama provider accepts only true/false.
  */
 const fetchWithThink =
-  (think: boolean | string): typeof fetch =>
+  (think: string): typeof fetch =>
   (input, init) => {
     if (typeof init?.body === 'string') {
       const body = JSON.parse(init.body) as Record<string, unknown>;
@@ -101,14 +114,18 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
     await runChatStream(res, request, messages, webSearchProviders, {
       logPrefix: 'Ollama AI SDK Proxy error:',
       call: async (abortSignal) => {
-        // Thinking effort chosen in the chat input. Without one ("Default"), keep the old rule:
-        // turn thinking on for model names that suggest a thinking model.
+        // Thinking effort chosen in the chat input
         let think: boolean | string | undefined;
         if (request.thinkingEffort !== undefined && request.thinkingEffort !== 'default') {
           const info = await getOllamaThinking(request.model, abortSignal);
           if (info.supported) think = ollamaThinkValue(request.thinkingEffort, info.thinking);
         }
-        if (think !== undefined) {
+        // No value from the effort: keep the old rule, thinking on for names that suggest a
+        // thinking model. Never when the user chose Off.
+        if (think === undefined && isThinkingModel && request.thinkingEffort !== 'off') {
+          think = true;
+        }
+        if (typeof think === 'string') {
           return {
             model: createOllama({ baseURL: OLLAMA_API, fetch: fetchWithThink(think) })(
               request.model
@@ -117,8 +134,7 @@ export function createOllamaAISDKProxy(): Connect.NextHandleFunction {
         }
         return {
           model: ollama(request.model),
-          // Enable thinking for supported models
-          ...(isThinkingModel && { providerOptions: { ollama: { think: true } } }),
+          ...(think !== undefined && { providerOptions: { ollama: { think } } }),
         };
       },
       errorMessage: ollamaErrorMessage,

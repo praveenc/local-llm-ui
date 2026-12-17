@@ -94,3 +94,47 @@ it('answers when Ollama never answers the /api/show lookup (time-out)', async ()
       .join('')
   ).toBe('Hi');
 });
+
+/** Ollama answers /api/show with `answer`; returns the number of /api/show calls */
+function stubShow(answer: () => Response) {
+  const calls = { count: 0 };
+  vi.stubGlobal('fetch', (input: string | URL | Request, init?: RequestInit) => {
+    if (!String(input).endsWith('/api/show')) return realFetch(input, init);
+    calls.count += 1;
+    return Promise.resolve(answer());
+  });
+  return calls;
+}
+
+const chat = (model: string, thinkingEffort: string) =>
+  post(createOllamaAISDKProxy(), '/api/ollama-aisdk/chat', {
+    model,
+    thinkingEffort,
+    messages: [{ role: 'user', content: 'Hello' }],
+  });
+
+it('does not turn thinking on for a thinking model name when the user chose Off', async () => {
+  const model = textModel(['Hi']);
+  mockModel.current = model;
+  stubShow(() => new Response('no such model', { status: 500 }));
+
+  await chat('qwen3:8b', 'off');
+
+  expect(model.doStreamCalls[0].providerOptions?.ollama?.think).not.toBe(true);
+});
+
+it('asks Ollama /api/show one time for two chat turns with the same model', async () => {
+  const model = textModel(['Hi']);
+  mockModel.current = model;
+  const show = stubShow(() => Response.json({ capabilities: ['thinking'] }));
+
+  await chat('cached-thinker:1b', 'high');
+  await chat('cached-thinker:1b', 'low');
+
+  expect(show.count).toBe(1);
+  // On/off thinking goes as a provider option, not through a body rewrite
+  expect(model.doStreamCalls.map((call) => call.providerOptions?.ollama?.think)).toEqual([
+    true,
+    true,
+  ]);
+});
