@@ -60,7 +60,7 @@ local-llm-ui/
 │   ├── utils/          # Utility functions
 │   └── main.tsx        # Entry point
 ├── public/             # Static assets
-└── server/             # Dev server routes (/api), registered in vite.config.ts
+└── server/             # Local server routes (/api), registered in server/app.ts
 ```
 
 ### Coding Agents
@@ -187,9 +187,9 @@ chore(deps): update dependencies
 
 1. Push your changes to your fork
 2. Open a pull request against the `main` branch
-3. Fill out the pull request template completely
+3. Use the [pull request template](#pull-request-template) below in the description
 4. Link related issues using keywords (e.g., "Fixes #123")
-5. Wait for the **Check** workflow. It runs lint, the Prettier check, the tests, and the build
+5. Wait for the **Check** workflow. It runs lint, the Prettier check, the tests, the build, and the **verify** job (the browser scenarios and the diff report)
 6. Request review from maintainers
 
 ### Pull Request Template
@@ -253,7 +253,7 @@ If applicable, add screenshots
 **Environment:**
 - OS: [e.g., macOS 14.0]
 - Browser: [e.g., Chrome 120]
-- Node version: [e.g., 18.17.0]
+- Node version: [e.g., 22.12.0]
 - AI Provider: [e.g., Ollama 0.1.17]
 
 **Additional context**
@@ -306,7 +306,7 @@ npm run dev
 npm run build
 ```
 
-Always run the app with `npm run dev`. The provider proxies run inside the Vite development server. `npm run preview` serves only the static files, so chats do not work there.
+Run the app with `npm run dev` while you work. The `local-api` plugin in `vite.config.ts` mounts the `/api` routes in the development server and in `npm run preview`. To test the production build as users run it, use `npm run build && npm start`.
 
 ## Questions?
 
@@ -320,7 +320,6 @@ If you have questions:
 ## Recognition
 
 Contributors will be recognized in:
-- README.md acknowledgments
 - Release notes
 - GitHub contributors page
 
