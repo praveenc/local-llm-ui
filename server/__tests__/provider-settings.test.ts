@@ -279,4 +279,30 @@ describe('the providers route and gate', () => {
     expect((await fetch(`${c.base}/api/kiro/status`)).status).toBe(200);
     expect((await fetch(`${c.base}/api/ollama/api/tags`)).status).toBe(403);
   });
+
+  it('answers 400 for an /api path with dot segments, so it cannot pass the gate', async () => {
+    const c = await setup();
+    await c.post(JSON.stringify({ enabled: ['groq'] }));
+    // fetch() resolves `..` itself, so send the raw path
+    const statusOf = (path: string) =>
+      new Promise<number>((resolve, reject) => {
+        const req = request(`${c.base}/`, { path }, (res) => {
+          res.resume();
+          resolve(res.statusCode ?? 0);
+        });
+        req.on('error', reject);
+        req.end();
+      });
+    for (const path of [
+      '/api/anthropic/chat/../../x',
+      '/api/ollama/a/../../api/tags',
+      '/api/ollama/a/%2e%2e/%2E%2E/api/tags',
+      '/api/./kiro/status',
+      '//api/kiro/status',
+    ]) {
+      expect([path, await statusOf(path)]).toEqual([path, 400]);
+    }
+    expect(await statusOf('/api/aisdk/models?provider=groq&x=../..')).toBe(200);
+    expect(await statusOf('/assets/../index.html')).toBe(200);
+  });
 });
