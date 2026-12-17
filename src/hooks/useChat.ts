@@ -739,18 +739,6 @@ export function useChat({
             .filter((p): p is ToolCallPart => p.type === 'tool-call')
             .map(toStoredToolCall);
           if (!fullContent && !fullReasoning && partialToolCalls.length === 0) return undefined;
-          // A chat that was deleted while the reply ran gets no message
-          if (!(await getConversation(currentConversationId))) return undefined;
-          const ended = new Map(partialToolCalls.map((tc) => [tc.toolCallId, tc]));
-          const shownParts = parts.map((p) =>
-            p.type === 'tool-call' && p.status === 'pending'
-              ? {
-                  ...p,
-                  status: ended.get(p.toolCallId)?.status ?? 'error',
-                  result: ended.get(p.toolCallId)?.result,
-                }
-              : p
-          );
           const partialReasoningMs = fullReasoning && reasoningMs > 0 ? reasoningMs : undefined;
           endOpenToolCalls(replyParts);
           const saved = await addMessage({
@@ -771,13 +759,15 @@ export function useChat({
             }),
             endedAs,
           });
+          // A chat that was deleted while the reply ran gets no message
           if (!saved) return undefined;
           // The shown reply as stored: its id (so a rating finds the row) and its mark. Through
           // the store, not the run: a send right after a stop has its own entry with this reply.
           const shown: UIMessage = {
             ...assistantMessage,
             id: saved.id,
-            parts: shownParts,
+            // flushOnAbort ran first: no tool call in the parts is pending
+            parts,
             ...(partialReasoningMs && { reasoningMs: partialReasoningMs }),
             endedAs,
           };
@@ -1039,16 +1029,9 @@ export function useChat({
           }
         }
         if (fullReasoning && reasoningMs > 0) assistantMessage.reasoningMs = reasoningMs;
-        flushAssistantMessage();
-
         // Show the reply's usage; the context meter and the cost are read from the messages
-        if (usageData) {
-          const usage = usageData;
-          assistantMessage.usage = usage;
-          run.setMessages((prev) =>
-            prev.map((m) => (m.id === assistantMessage.id ? { ...m, usage } : m))
-          );
-        }
+        if (usageData) assistantMessage.usage = usageData;
+        flushAssistantMessage();
 
         // Persist assistant message to DB - include reasoning in <think> tags
         endOpenToolCalls(replyParts);
