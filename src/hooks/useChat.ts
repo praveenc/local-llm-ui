@@ -459,6 +459,12 @@ export function useChat({
         if (wasActive) void notifyReply(currentConversationId, 'failed');
         return;
       }
+      // Stopped during the Kiro check: store and send nothing
+      if (run.signal.aborted) {
+        run.end('stopped');
+        run.finish();
+        return;
+      }
 
       // Every path below ends the run: done, failed, or stopped
       try {

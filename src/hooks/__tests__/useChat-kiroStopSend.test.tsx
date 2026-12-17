@@ -44,13 +44,17 @@ vi.mock('../index', () => ({
 
 vi.mock('../../services', () => ({ mantleService: { getApiKey: () => '', getRegion: () => '' } }));
 // The real check, watched: a send that a Stop ends during the wait must not call it
-const prepareKiroSend = vi.hoisted(() => ({ calls: 0 }));
+const prepareKiroSend = vi.hoisted(() => ({
+  calls: 0,
+  hold: undefined as Promise<void> | undefined,
+}));
 vi.mock('../../services/kiroSyncs', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../services/kiroSyncs')>();
   return {
     ...actual,
-    prepareKiroSend: (...args: Parameters<typeof actual.prepareKiroSend>) => {
+    prepareKiroSend: async (...args: Parameters<typeof actual.prepareKiroSend>) => {
       prepareKiroSend.calls++;
+      await prepareKiroSend.hold;
       return actual.prepareKiroSend(...args);
     },
   };
@@ -115,6 +119,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   replyStore.clear();
   prepareKiroSend.calls = 0;
+  prepareKiroSend.hold = undefined;
   db.conversation = { id: 'conv-1', kiro: { sessionId: SESSION, seenMessages: 2 } } as Conversation;
   db.messages = [dbMessage(1, 'user', 'a'), dbMessage(2, 'assistant', 'b')];
   gate.wait = new Promise<void>((resolve) => {
@@ -269,6 +274,28 @@ describe('useChat: Stop, then send, in a Kiro chat', () => {
     expect(prepareKiroSend.calls).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(mutations.getConversation).toHaveBeenCalledTimes(1);
+    expect(replyStore.isRunning('conv-1')).toBe(false);
+  });
+
+  it('stores and sends nothing when Stop comes during the Kiro check', async () => {
+    const fetchMock = mockFetch([]);
+    let endCheck = () => {};
+    prepareKiroSend.hold = new Promise<void>((resolve) => {
+      endCheck = resolve;
+    });
+    const { result } = renderKiroChat();
+    let send!: Promise<void>;
+    act(() => {
+      send = result.current.sendMessage('c');
+    });
+    await waitFor(() => expect(prepareKiroSend.calls).toBe(1));
+    act(() => result.current.stopGeneration());
+    await act(async () => {
+      endCheck();
+      await send;
+    });
+    expect(mutations.addMessage).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
     expect(replyStore.isRunning('conv-1')).toBe(false);
   });
 
