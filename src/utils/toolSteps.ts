@@ -24,7 +24,7 @@ const STORAGE_KEY = 'local-llm-ui-max-tool-steps';
 export function loadMaxToolSteps(): number {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
-    return stored === null ? DEFAULT_TOOL_STEPS : clampToolSteps(Number(stored));
+    return stored ? clampToolSteps(Number(stored)) : DEFAULT_TOOL_STEPS;
   } catch {
     return DEFAULT_TOOL_STEPS;
   }

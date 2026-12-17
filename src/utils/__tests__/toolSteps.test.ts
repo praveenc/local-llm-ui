@@ -42,5 +42,7 @@ describe('loadMaxToolSteps and saveMaxToolSteps', () => {
   it('ignores a malformed value', () => {
     localStorage.setItem('local-llm-ui-max-tool-steps', 'abc');
     expect(loadMaxToolSteps()).toBe(DEFAULT_TOOL_STEPS);
+    localStorage.setItem('local-llm-ui-max-tool-steps', '');
+    expect(loadMaxToolSteps()).toBe(DEFAULT_TOOL_STEPS);
   });
 });
