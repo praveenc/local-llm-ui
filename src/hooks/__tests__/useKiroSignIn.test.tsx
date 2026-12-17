@@ -210,6 +210,16 @@ describe('useKiroSignIn', () => {
     expect(service.cancelLogin).not.toHaveBeenCalled();
   });
 
+  it('asks the server to stop this run when the component goes away', async () => {
+    open.mockReturnValue(null);
+    const login = controlledLogin();
+    const { result, unmount } = renderHook(() => useKiroSignIn(), { wrapper });
+    act(() => result.current.start({ method: 'builder-id' }));
+    await login.send({ state: 'started', runId: 'run-8' });
+    unmount();
+    expect(service.cancelLogin).toHaveBeenCalledWith('run-8');
+  });
+
   it('opens the device page of the Region for an Identity Center sign-in', async () => {
     const popup = fakePopup();
     open.mockReturnValue(popup);
