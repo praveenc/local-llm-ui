@@ -32,7 +32,10 @@ describe('OllamaService.getModels', () => {
   });
 
   it('gives no models when the body has no model list', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) }));
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
+    );
     expect(await new OllamaService('/ollama').getModels()).toEqual([]);
   });
 

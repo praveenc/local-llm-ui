@@ -72,7 +72,10 @@ describe('the pre-paint script of index.html', () => {
     vi.stubGlobal('matchMedia', () => ({ matches: true }));
     localStorage.setItem('local-llm-ui-preferences', 'null');
     if (!document.querySelector('meta[name="color-scheme"]')) {
-      document.head.insertAdjacentHTML('beforeend', '<meta name="color-scheme" content="light dark">');
+      document.head.insertAdjacentHTML(
+        'beforeend',
+        '<meta name="color-scheme" content="light dark">'
+      );
     }
     new Function(script)();
     expect(document.documentElement.dataset.theme).toBe(DEFAULT_COLOR_THEME);
