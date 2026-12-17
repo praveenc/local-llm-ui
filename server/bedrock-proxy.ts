@@ -8,20 +8,11 @@ import type { IncomingMessage, ServerResponse } from 'http';
 
 import { capErrorText, errorForLog, sendJson, sendJsonError } from './security.ts';
 
-interface InferenceProfileModel {
-  modelArn?: string;
-  modelName?: string;
-}
-
 interface InferenceProfileSummary {
   inferenceProfileId?: string;
   inferenceProfileName?: string;
-  status?: string;
   type?: string;
-  description?: string;
-  models?: InferenceProfileModel[];
-  createdAt?: Date;
-  lastUpdatedAt?: Date;
+  models?: Array<{ modelArn?: string }>;
 }
 
 // Initialize clients with credentials from environment
@@ -35,15 +26,18 @@ export async function handleBedrockRequest(
   req: IncomingMessage,
   res: ServerResponse
 ): Promise<void> {
-  const url = new URL(req.url || '', 'http://localhost');
-  const pathname = url.pathname;
+  const { pathname } = new URL(req.url || '', 'http://localhost');
+  if (pathname !== '/api/bedrock/models') {
+    sendJsonError(res, 404, 'Not found');
+    return;
+  }
+  if (req.method !== 'GET') {
+    sendJson(res, 405, { error: 'Method not allowed' }, { Allow: 'GET' });
+    return;
+  }
 
   try {
-    if (pathname === '/api/bedrock/models') {
-      await handleListModels(res);
-    } else {
-      sendJsonError(res, 404, 'Not found');
-    }
+    await handleListModels(res);
   } catch (error) {
     const err = error as Error;
 
@@ -76,7 +70,7 @@ export async function handleBedrockRequest(
 }
 
 async function handleListModels(res: ServerResponse): Promise<void> {
-  let allProfiles: InferenceProfileSummary[] = [];
+  const allProfiles: InferenceProfileSummary[] = [];
   let nextToken: string | undefined;
 
   // Paginate through all inference profiles
@@ -90,7 +84,7 @@ async function handleListModels(res: ServerResponse): Promise<void> {
     const command = new ListInferenceProfilesCommand(listProfilesInput);
     const response = await bedrockClient.send(command);
 
-    allProfiles = allProfiles.concat(response.inferenceProfileSummaries || []);
+    allProfiles.push(...(response.inferenceProfileSummaries ?? []));
     nextToken = response.nextToken;
   } while (nextToken);
 
@@ -135,8 +129,10 @@ async function handleListModels(res: ServerResponse): Promise<void> {
       modelFamily = 'Meta Llama';
     } else if (lowerName.includes('mistral') || modelArn.includes('mistral')) {
       modelFamily = 'Mistral AI';
-    } else if (lowerName.includes('titan') || modelArn.includes('amazon')) {
+    } else if (lowerName.includes('titan')) {
       modelFamily = 'Amazon Titan';
+    } else if (lowerName.includes('nova') || modelArn.includes('amazon')) {
+      modelFamily = 'Amazon Nova';
     } else if (lowerName.includes('jamba') || modelArn.includes('ai21')) {
       modelFamily = 'AI21 Labs';
     } else if (lowerName.includes('command') || modelArn.includes('cohere')) {
@@ -152,11 +148,9 @@ async function handleListModels(res: ServerResponse): Promise<void> {
     };
   });
 
-  const uniqueModels = Array.from(
+  const allModels = Array.from(
     new Map(mappedModels.map((model) => [model.modelId, model])).values()
   );
-
-  const allModels = uniqueModels;
 
   // Sort models: Anthropic first, then alphabetically by name
   allModels.sort((a, b) => {
