@@ -47,6 +47,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Web search: a provider that answers with a page that is not JSON now passes the search to the next provider. Before, the search gave no results. Exa results with no highlights now show the page text. The credit message names the dashboard of the correct provider ([#306])
 - The model lists of Bedrock Mantle, OpenRouter, LM Studio, and Splash now answer a time-out with a "did not answer in time" message, not a "not connected" or server error ([#306])
 - A usage report with no token counts no longer shows 0 tokens ([#306])
+- The Kiro session list no longer shows the sessions of the previous account for up to 60 seconds after a sign-out or an account change ([#307])
+- An imported Kiro session shows the model that the session uses now. Before, it could show the model from before a change ([#307])
+- **Sign out** of Kiro works right after a cancelled or failed sign-in. Before, it said that a sign-in was still running ([#307])
+- The server now waits for Kiro CLI to stop when it shuts down ([#307])
 
 ## [2.1.0] - 2026-12-10
 
@@ -772,6 +776,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#307]: https://github.com/praveenc/local-llm-ui/pull/307
 [#306]: https://github.com/praveenc/local-llm-ui/pull/306
 [#305]: https://github.com/praveenc/local-llm-ui/pull/305
 [#304]: https://github.com/praveenc/local-llm-ui/pull/304
