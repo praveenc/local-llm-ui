@@ -26,6 +26,20 @@ describe('SavePromptModal', () => {
     expect(name).toHaveFocus();
   });
 
+  it('stays open on Escape while it saves', async () => {
+    const onDismiss = vi.fn();
+    let finish: () => void = () => {};
+    const onSave = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+    render(<SavePromptModal visible onDismiss={onDismiss} onSave={onSave} promptContent="Hello" />);
+    fireEvent.change(screen.getByLabelText('Prompt Name'), { target: { value: 'Greeting' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(onDismiss).not.toHaveBeenCalled();
+    finish();
+    await waitFor(() => expect(onDismiss).toHaveBeenCalledTimes(1));
+  });
+
   it('describes the category field with its hint', () => {
     renderModal();
     expect(screen.getByLabelText('Category')).toHaveAccessibleDescription(/Organize your prompts/);
