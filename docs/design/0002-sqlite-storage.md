@@ -1,6 +1,6 @@
 # Design 0002: Local SQLite storage (v2.0)
 
-**Status:** Proposed
+**Status:** Implemented in 2.0.0
 **Base:** `main` at v1.10.0 (`ff27b85`)
 **Scope:** Roadmap item 2.
 - Move chats, messages, attached files, and saved prompts from IndexedDB in the browser to SQLite (`better-sqlite3`) behind the local server.
@@ -37,9 +37,9 @@
 | D2-5 | **Live queries become TanStack Query + a change feed.**<br>• `useStorageQuery(key, fn)` (`staleTime: Infinity`, `gcTime` 5 min, `retry: false`).<br>• Each committed write publishes `{ v: 1, kind, conversationId? }` (`kind`: `conversations` \| `messages` \| `prompts`) on `GET /api/storage/events` (SSE, `: ping` every 15 s).<br>• Each tab opens one `EventSource` and invalidates by key prefix.<br>• The writing tab also invalidates at once, so it does not wait for the feed. | TanStack Query is already a dependency. The feed keeps the "other tab changed it" behavior. |
 | D2-6 | **Hook semantics stay the same:**<br>• `undefined` means "not loaded yet";<br>• `useConversation` returns messages only with their attachments, and a result carries its conversation id, so an old chat never shows for a new id;<br>• `useSavedPrompts` keeps one stable empty list. | Many tests and render optimizations depend on these semantics (#238, the 1.9.2 render work). |
 | D2-7 | **Attachment bytes are served over GET.** `useConversation` fetches each file once (`['storage','file',id]`, `staleTime: Infinity`) and fills `StoredAttachment.data`.<br>The file reply has:<br>• `Content-Type` from the stored media type;<br>• `X-Content-Type-Options: nosniff`;<br>• `Content-Security-Policy: sandbox; default-src 'none'`;<br>• `Cache-Control: private, max-age=31536000, immutable`;<br>• `Content-Disposition: attachment` for any type that is not an image on the allowlist.<br>Uploads go in the `messages.add` body as base64 (body limit 11 MB = 7.5 MB raw × 4/3 + JSON). | The UI code stays as it is. A stored HTML or SVG file must never run as a script on the app's origin. |
-| D2-8 | **Schema** is section 3. Migrations use `PRAGMA user_version`, with one function per version in `server/storage/migrations.ts`, each in a transaction. When `user_version > 0` and a migration is due, take `db.backup()` first to `data/backups/app-v<from>-<UTC stamp>.db`, and keep the 3 newest. | Item 4 (auto-update) relies on safe migrations. |
-| D2-9 | **One-time IndexedDB import** (section 4):<br>• the browser reads Dexie and sends batches to `POST /api/storage/import.batch`;<br>• inserts are idempotent (`INSERT OR IGNORE` by id);<br>• the server checks the counts;<br>• the browser sets `localStorage['local-llm-ui-storage-import'] = { v: 1, doneAt, counts }`;<br>• IndexedDB stays as it is, read-only, until 2.1. | No data loss, and the import can be repeated. 2.1 offers **Delete the old browser copy** and removes Dexie. |
-| D2-10 | **Dependencies:**<br>• **add** `better-sqlite3` (and `@types/better-sqlite3` as a dev dependency);<br>• **remove** `dexie-react-hooks`;<br>• **keep** `dexie` (import only, until 2.1) and `fake-indexeddb` (import tests);<br>• `allowScripts` gets `"better-sqlite3": true`;<br>• AGENTS.md: replace "There is no postinstall step" with the install-script note and what to do when no prebuilt binary exists (Python and a C++ toolchain, or `npm rebuild better-sqlite3`). | |
+| D2-8 | **Schema** is section 3. Migrations use `PRAGMA user_version`, with one function per version in `server/storage/migrations.ts`, each in a transaction. When `user_version > 0` and a migration is due, take a copy with `VACUUM INTO` first to `data/backups/app-v<from>-<UTC stamp>.db`, and keep the 3 newest. `VACUUM INTO` is synchronous; `db.backup()` returns a promise. | Item 4 (auto-update) relies on safe migrations. |
+| D2-9 | **One-time IndexedDB import** (section 4):<br>• the browser reads Dexie and sends batches to `POST /api/storage/import.batch`;<br>• inserts are idempotent (`INSERT OR IGNORE` by id);<br>• the server checks the counts;<br>• the browser sets `localStorage['local-llm-ui-storage-import'] = { v: 1, doneAt, counts }`;<br>• IndexedDB stays as it is, read-only, until a later version. | No data loss, and the import can be repeated. A later version offers **Delete the old browser copy** and removes Dexie. 2.1.0 did not do this. |
+| D2-10 | **Dependencies:**<br>• **add** `better-sqlite3` (and `@types/better-sqlite3` as a dev dependency);<br>• **remove** `dexie-react-hooks`;<br>• **keep** `dexie` (import only, until a later version) and `fake-indexeddb` (import tests);<br>• `allowScripts` gets `"better-sqlite3": true`;<br>• AGENTS.md: replace "There is no postinstall step" with the install-script note and what to do when no prebuilt binary exists (Python and a C++ toolchain, or `npm rebuild better-sqlite3`). | |
 | D2-11 | **Tests use real SQLite in memory.** `src/test/storageHarness.ts` creates `createStorage({ memory: true })` and sets an **in-process transport** on `storageClient`. The transport calls the same op handlers with the same parsers, but skips HTTP. Change events go straight to the client bus.<br>The 34 test files move from `fake-indexeddb` + `db.*` seeding to the harness and the service methods.<br>Server route tests use a real HTTP server with a temporary home (the AGENTS.md pattern). | Tests run the real SQL, so there is no second fake database to keep in sync. |
 | D2-12 | **Kiro:** `conversation.kiro` maps to `external_sessions` (kind `kiro`). `findConversationByKiroSession` uses the unique index. `useKiroSessions` asks `kiro.sessionIds`. | Ready for pi sessions later (kind `pi`). |
 | D2-13 | **Errors:** a storage op failure is JSON `{ error, code }` with no SQL, no path, and no value. `code` is `not-found`, `conflict`, `too-large`, `invalid`, or `unavailable`. The client throws `StorageError(code, message)`. The existing toasts (1.9.2) show it. | SEC rules on error text. |
@@ -102,6 +102,7 @@ CREATE TABLE messages (
 );
 CREATE INDEX messages_created ON messages(created_at);
 CREATE INDEX messages_provider_created ON messages(provider, created_at);
+CREATE INDEX messages_parent ON messages(parent_id);
 
 CREATE TABLE files (                         -- the bytes are on disk (D2-1)
   id TEXT PRIMARY KEY,                       -- = MessageAttachment.id
@@ -113,6 +114,7 @@ CREATE TABLE files (                         -- the bytes are on disk (D2-1)
   sha256 TEXT NOT NULL
 );
 CREATE INDEX files_conversation ON files(conversation_id);
+CREATE INDEX files_message ON files(message_id);
 
 CREATE TABLE saved_prompts (/* one column for each field of SavedPrompt in src/db/types.ts;
   created_at and updated_at as INTEGER */);
