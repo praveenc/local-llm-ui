@@ -233,7 +233,9 @@ type JSONValue = Extract<ToolResultPart['output'], { type: 'json' }>['value'];
 
 /** A tool step as text, for a model that does not have the tool now (D0-5) */
 function toolResultBlock(toolName: string, output: string): string {
-  return `<tool_result name="${toolName}">${output}</tool_result>`;
+  // As in textFileBlock: the output cannot close its own block or open a fake one
+  const safe = output.replace(/<(?=\/?tool_result)/gi, '<\\');
+  return `<tool_result name="${escapeAttribute(toolName)}">${safe}</tool_result>`;
 }
 
 const outputText = (output: unknown): string =>
