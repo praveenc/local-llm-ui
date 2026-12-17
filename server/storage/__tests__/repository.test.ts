@@ -388,6 +388,29 @@ describe('Kiro fields of a conversation', () => {
     call('conversations.setTitleFromKiro', { id: empty.id, title: 'Kiro' });
     expect(get(empty.id)?.title).toBe('New Conversation');
   });
+
+  it('setTitleFromKiro replaces a title from a later message when the first has only files', () => {
+    const { id } = create();
+    add(id, '', [file('a.png', 'png', 'image/png', PNG)]);
+    add(id, 'hello there');
+    expect(get(id)?.title).toBe('hello there');
+    call('conversations.setTitleFromKiro', { id, title: 'Kiro' });
+    expect(get(id)?.title).toBe('Kiro');
+  });
+
+  it('keeps an external session of another kind when a chat without Kiro changes', () => {
+    const data = useHome();
+    const { id } = create();
+    const raw = new Database(join(data, 'app.db'));
+    raw
+      .prepare(
+        "INSERT INTO external_sessions (conversation_id, kind, session_id, state) VALUES (?, 'pi', 's1', '{}')"
+      )
+      .run(id);
+    call('conversations.rename', { id, title: 'Renamed' });
+    expect(raw.prepare('SELECT kind FROM external_sessions').all()).toEqual([{ kind: 'pi' }]);
+    raw.close();
+  });
 });
 
 describe('Kiro import and sync', () => {
@@ -635,6 +658,17 @@ describe('import', () => {
       { table: 'messages', reason: 'invalid' },
       { table: 'files', reason: 'orphan' },
     ]);
+  });
+
+  it('counts the stored messages of a chat, also when a message is skipped', () => {
+    const result = call('import.batch', {
+      conversations: [{ ...conversation, messageCount: 2 }],
+      messages: [row, { ...row, id: 'm3' }],
+      files: [],
+      prompts: [],
+    });
+    expect(result.skipped).toEqual([{ table: 'messages', reason: 'invalid' }]);
+    expect(get('c1')?.messageCount).toBe(1);
   });
 
   it('stores one large file through import.file', () => {
