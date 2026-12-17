@@ -68,6 +68,10 @@ export function openAIUsage(value: unknown): MessageUsage | undefined {
     prompt_tokens_details?: { cached_tokens?: unknown };
     completion_tokens_details?: { reasoning_tokens?: unknown };
   };
+  // An object with no token counts is no usage, not a usage of 0 tokens
+  if (typeof u.prompt_tokens !== 'number' && typeof u.completion_tokens !== 'number') {
+    return undefined;
+  }
   return parseMessageUsage({
     steps: [
       {

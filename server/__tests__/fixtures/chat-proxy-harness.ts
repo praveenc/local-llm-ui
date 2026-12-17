@@ -31,19 +31,33 @@ async function listen(handler: Handler) {
 }
 
 /** POST a body as written (a string is sent as it is, anything else as JSON) */
-export async function post(
+export function post(
   handler: Handler,
   path: string,
   body: unknown,
   headers: Record<string, string> = {}
 ): Promise<Reply> {
+  return send(handler, path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...headers },
+    body: typeof body === 'string' ? body : JSON.stringify(body),
+  });
+}
+
+/** Send a request with no body (GET by default) */
+export function get(
+  handler: Handler,
+  path: string,
+  headers: Record<string, string> = {},
+  method = 'GET'
+): Promise<Reply> {
+  return send(handler, path, { method, headers });
+}
+
+async function send(handler: Handler, path: string, init: RequestInit): Promise<Reply> {
   const { server, base } = await listen(handler);
   try {
-    const response = await fetch(`${base}${path}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...headers },
-      body: typeof body === 'string' ? body : JSON.stringify(body),
-    });
+    const response = await fetch(`${base}${path}`, init);
     return { status: response.status, headers: response.headers, body: await response.text() };
   } finally {
     server.closeAllConnections();

@@ -131,5 +131,7 @@ describe('openAIUsage', () => {
 
   it('is undefined for a missing usage object', () => {
     expect(openAIUsage(undefined)).toBeUndefined();
+    expect(openAIUsage({})).toBeUndefined();
+    expect(openAIUsage({ prompt_tokens: null, completion_tokens: null })).toBeUndefined();
   });
 });

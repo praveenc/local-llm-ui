@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { createServer } from 'http';
+import { ServerResponse, createServer } from 'http';
 import type { AddressInfo } from 'net';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -120,6 +120,50 @@ describe('Mantle chat proxy', () => {
     expect(reply.body.trimEnd().endsWith('data: [DONE]')).toBe(true);
   });
 
+  it('reads the last upstream line when it has no newline, and sends the latency', async () => {
+    stubUpstream(
+      () =>
+        new Response(
+          'data: {"choices":[{"delta":{"content":"Hi"}}]}\n\n' +
+            'data: {"choices":[],"usage":{"prompt_tokens":3,"completion_tokens":5}}'
+        )
+    );
+    const reply = await harness.post(
+      handleMantleRequest,
+      '/api/mantle/chat',
+      MANTLE_BODY,
+      MANTLE_HEADERS
+    );
+    const metadata = harness.events(reply.body).find((e) => 'metadata' in e)?.metadata as
+      { usage: { inputTokens: number }; latencyMs: number } | undefined;
+    expect(metadata?.usage.inputTokens).toBe(3);
+    expect(metadata?.latencyMs).toEqual(expect.any(Number));
+  });
+
+  it('answers 404 for an unknown path before it checks the key, and 405 for a wrong method', async () => {
+    stubUpstream(() => new Response('{}'));
+    const unknown = await harness.get(handleMantleRequest, '/api/mantle/other');
+    expect(unknown.status).toBe(404);
+    const getChat = await harness.get(handleMantleRequest, '/api/mantle/chat', MANTLE_HEADERS);
+    expect([getChat.status, getChat.headers.get('allow')]).toEqual([405, 'POST']);
+    const postModels = await harness.post(handleMantleRequest, '/api/mantle/models', {});
+    expect([postModels.status, postModels.headers.get('allow')]).toEqual([405, 'GET']);
+  });
+
+  it('answers 504 when the model list times out', async () => {
+    stubUpstream(() => {
+      throw new DOMException('The operation timed out.', 'TimeoutError');
+    });
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    try {
+      const reply = await harness.get(handleMantleRequest, '/api/mantle/models', MANTLE_HEADERS);
+      expect(reply.status).toBe(504);
+      expect((JSON.parse(reply.body) as { error: string }).error).toMatch(/did not answer in time/);
+    } finally {
+      errors.mockRestore();
+    }
+  });
+
   it('sends a leading system message first, as a system message', async () => {
     const calls = stubUpstream(() => new Response('data: [DONE]\n\n'));
     await harness.post(
@@ -183,6 +227,7 @@ describe('Mantle chat proxy', () => {
       })
     );
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const writes = vi.spyOn(ServerResponse.prototype, 'write');
     try {
       await harness.postAndLeave(
         handleMantleRequest,
@@ -196,7 +241,10 @@ describe('Mantle chat proxy', () => {
       await new Promise((resolve) => setTimeout(resolve, 200));
       expect(pulls).toBe(pullsAfter);
       expect(errors).not.toHaveBeenCalled();
+      // No [DONE] to a browser that has left
+      expect(writes.mock.calls.map(([chunk]) => chunk)).not.toContain('data: [DONE]\n\n');
     } finally {
+      writes.mockRestore();
       errors.mockRestore();
     }
   });
@@ -237,12 +285,7 @@ describe('Mantle chat proxy', () => {
       );
       expect(chat.status).toBe(status);
       expect((JSON.parse(chat.body) as { error: string }).error).toBe(error);
-      const models = await harness.post(
-        handleMantleRequest,
-        '/api/mantle/models',
-        {},
-        MANTLE_HEADERS
-      );
+      const models = await harness.get(handleMantleRequest, '/api/mantle/models', MANTLE_HEADERS);
       expect(models.status).toBe(status);
     } finally {
       errors.mockRestore();
