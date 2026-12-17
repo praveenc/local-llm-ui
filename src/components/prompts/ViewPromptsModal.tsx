@@ -259,14 +259,23 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
                   {paginatedPrompts.length === 0 ? (
                     <TableRow>
                       <TableCell colSpan={4} className="h-32 text-center">
-                        <div className="flex flex-col items-center gap-2">
-                          <p className="font-medium">No saved prompts</p>
-                          <p className="text-sm text-muted-foreground">
-                            Click the bookmark under one of your messages, or click + in the chat
-                            input and then Save as prompt. To add prompts from Markdown or text
-                            files, click Import.
-                          </p>
-                        </div>
+                        {prompts.length > 0 ? (
+                          <div className="flex flex-col items-center gap-2">
+                            <p className="font-medium">No prompts match</p>
+                            <p className="text-sm text-muted-foreground">
+                              Change the search text or the category.
+                            </p>
+                          </div>
+                        ) : (
+                          <div className="flex flex-col items-center gap-2">
+                            <p className="font-medium">No saved prompts</p>
+                            <p className="text-sm text-muted-foreground">
+                              Click the bookmark under one of your messages, or click + in the chat
+                              input and then Save text as prompt. To add prompts from Markdown or
+                              text files, click Import.
+                            </p>
+                          </div>
+                        )}
                       </TableCell>
                     </TableRow>
                   ) : (
