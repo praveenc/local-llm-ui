@@ -33,8 +33,13 @@ export interface SavedPromptMenuState {
   dismiss: () => void;
   /** Give it to the message box, before its own key handler */
   onKeyDown: (event: KeyboardEvent<HTMLTextAreaElement>) => void;
-  /** ARIA attributes for the message box while the menu is open */
+  /**
+   * ARIA attributes for the message box. A textarea cannot take the combobox role, so the
+   * textbox says that it has a list (aria-haspopup, aria-autocomplete) and points to it.
+   */
   inputProps: {
+    'aria-autocomplete'?: 'list';
+    'aria-haspopup'?: 'listbox';
     'aria-controls'?: string;
     'aria-activedescendant'?: string;
   };
@@ -71,7 +76,8 @@ export function useSavedPromptMenu({
   const dismiss = () => setDismissed(true);
 
   const onKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (!open || event.nativeEvent.isComposing) return;
+    // keyCode 229 covers Safari, which clears isComposing before this keydown
+    if (!open || event.nativeEvent.isComposing || event.keyCode === 229) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
@@ -97,6 +103,9 @@ export function useSavedPromptMenu({
     pick,
     dismiss,
     onKeyDown,
-    inputProps: open ? { 'aria-controls': listId, 'aria-activedescendant': optionId(active) } : {},
+    inputProps: {
+      ...(prompts.length > 0 && { 'aria-autocomplete': 'list', 'aria-haspopup': 'listbox' }),
+      ...(open && { 'aria-controls': listId, 'aria-activedescendant': optionId(active) }),
+    },
   };
 }

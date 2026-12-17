@@ -159,6 +159,8 @@ describe('The "/" menu of the message box', () => {
       expect.stringContaining('Table reading'),
     ]);
     expect(messageBox()).toHaveAttribute('aria-activedescendant', options[0].id);
+    expect(messageBox()).toHaveAttribute('aria-haspopup', 'listbox');
+    expect(messageBox()).toHaveAttribute('aria-autocomplete', 'list');
     expect(screen.getByText(/^2 saved prompts\. Use the Up and Down/)).toHaveAttribute(
       'role',
       'status'
@@ -200,6 +202,15 @@ describe('The "/" menu of the message box', () => {
     expect(menu()).toBeInTheDocument();
   });
 
+  it('ignores Enter while an input method composes text', () => {
+    renderChat();
+    type('/');
+    // Safari: isComposing is already false, but keyCode is 229
+    fireEvent.keyDown(messageBox(), { key: 'Enter', keyCode: 229 });
+    expect(messageBox()).toHaveValue('/');
+    expect(menu()).toBeInTheDocument();
+  });
+
   it('uses a prompt on a click', () => {
     renderChat();
     type('/');
@@ -213,6 +224,7 @@ describe('The "/" menu of the message box', () => {
     type('/');
     expect(menu()).not.toBeInTheDocument();
     expect(messageBox()).not.toHaveAttribute('aria-controls');
+    expect(messageBox()).not.toHaveAttribute('aria-haspopup');
   });
 });
 
