@@ -338,6 +338,8 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
       // A process of the group (a wrapper's child) must not keep the device flow open
       if (run.killTimer) clearTimeout(run.killTimer);
       endGroup(child);
+      // A cancel from now on must not signal the gone group or start a new kill timer
+      run.child = undefined;
       if (run.finished) return;
       if (spawnFailed) return finish({ state: 'error', message: 'Could not start Kiro CLI' });
       if (result.code !== 0) {
@@ -432,6 +434,8 @@ export function createKiroLogin(options: KiroLoginOptions): KiroLogin {
     isSigningOut: () => signingOut,
 
     async logout() {
+      // A run that sent its end event ends in a moment: wait for it, as start() does
+      if (active?.finished) await waitForEnd(active);
       if (active) throw new KiroLoginBusyError('A sign-in is running. Cancel it first.');
       if (signingOut) throw new KiroLoginBusyError(LOGOUT_BUSY_MESSAGE);
       // Taken before the first await, so a sign-in cannot start in between

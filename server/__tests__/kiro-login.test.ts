@@ -716,6 +716,43 @@ describe('kiro login', () => {
     expect(run.events.at(-1)).toEqual({ state: 'error', message: 'Sign-in cancelled' });
   });
 
+  it('signals no exited group when a cancel comes during the status read after the exit', async () => {
+    const s = await setup();
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    s.reader.readFresh.mockImplementation(async () => {
+      await gate;
+      return SIGNED_IN;
+    });
+    const login = newLogin(s);
+    const run = begin(login);
+    const pid = await readPid(s.pidFile);
+    pids.push(pid);
+    await until(() => run.has('code') || undefined);
+    await writeFile(s.approve, '');
+    await until(() => s.reader.readFresh.mock.calls.length > 0 || undefined);
+    const kill = vi.spyOn(process, 'kill');
+    expect(login.cancel()).toBe(true);
+    release();
+    await run.finished;
+    expect(kill).not.toHaveBeenCalledWith(-pid, 'SIGTERM');
+    // kiro-cli signed in before the cancel: the run says so
+    expect(run.events.at(-1)).toEqual({ state: 'done', status: SIGNED_IN });
+  });
+
+  it('signs out after a sign-in that ended but still stops its process', async () => {
+    const s = await setup({ FAKE_TERM_DELAY: '500' });
+    const login = newLogin(s);
+    const run = begin(login);
+    pids.push(await readPid(s.pidFile));
+    await until(() => run.has('code') || undefined);
+    expect(login.cancel()).toBe(true);
+    // The run sent its end event; its kiro-cli stops in 500 ms
+    await expect(login.logout()).resolves.toEqual(SIGNED_OUT);
+    await run.finished;
+    expect((await runs(s.log)).at(-1)).toBe('logout');
+  });
+
   it('refuses a sign-in while kiro-cli logout runs, and a second logout', async () => {
     const s = await setup({ FAKE_LOGOUT_DELAY: '400' });
     const login = newLogin(s);
