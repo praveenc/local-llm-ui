@@ -190,7 +190,7 @@ function adapt(name: string, entry: unknown, adapter: Adapter): ImportedServer |
     // Gemini: `httpUrl` is Streamable HTTP, `url` is SSE, and there is no type key
     const httpUrl = own(entry, 'httpUrl');
     url = httpUrl ?? own(entry, 'url');
-    transport = httpUrl !== undefined ? 'http' : 'sse';
+    transport = httpUrl != null ? 'http' : 'sse';
   } else {
     // Old Windsurf wrote `serverUrl`
     url = own(entry, 'url') ?? (adapter === 'windsurf' ? own(entry, 'serverUrl') : undefined);

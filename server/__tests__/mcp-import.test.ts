@@ -75,6 +75,7 @@ describe('scan', () => {
       mcpServers: {
         old: { url: 'https://gemini.example.com/sse' },
         new: { httpUrl: 'https://gemini.example.com/mcp' },
+        nullHttp: { httpUrl: null, url: 'https://gemini.example.com/sse2' },
       },
     });
     await put('.config/devin/mcp_config.json', {
@@ -118,6 +119,7 @@ describe('scan', () => {
     expect(serverOf(fileOf(files, 'cursor'), 'remote').transport).toBe('http');
     expect(serverOf(fileOf(files, 'gemini'), 'old').transport).toBe('sse');
     expect(serverOf(fileOf(files, 'gemini'), 'new').transport).toBe('http');
+    expect(serverOf(fileOf(files, 'gemini'), 'nullHttp').transport).toBe('sse');
     expect(serverOf(fileOf(files, 'devin'), 'dv').transport).toBe('sse');
     expect(serverOf(fileOf(files, 'devin'), 'dvs')).toMatchObject({
       transport: 'http',
