@@ -189,15 +189,13 @@ export function ConversationList({
                       )}
                     >
                       {editingId === conv.id ? (
-                        <>
-                          <EditableTitleInput
-                            value={conv.title}
-                            onSave={(title) => updateConversationTitle(conv.id, title)}
-                            onEnd={() => setEditingId(null)}
-                            className="h-6 text-sm"
-                            aria-label="Conversation title"
-                          />
-                        </>
+                        <EditableTitleInput
+                          value={conv.title}
+                          onSave={(title) => updateConversationTitle(conv.id, title)}
+                          onEnd={() => setEditingId(null)}
+                          className="h-6 text-sm"
+                          aria-label="Conversation title"
+                        />
                       ) : (
                         <>
                           {/* The whole title area is one button, so Tab reaches it and Enter opens it */}
