@@ -1,9 +1,11 @@
 /**
- * One standalone server at a time (design 0001, D1-10): `~/.local-llm-ui/server.lock` (0600,
- * created with O_EXCL) holds `{ pid, port, version, startedAt }`. A lock whose process is gone is
- * replaced. The server removes the lock when it stops.
+ * One standalone server at a time (design 0001, D1-10): `~/.local-llm-ui/server.lock` (0600)
+ * holds `{ pid, port, version, startedAt }`. It is written to a temp file, then linked in place,
+ * so it is never half written. A lock whose process is gone is replaced. The server removes the
+ * lock when it stops, but only while the lock holds its own pid.
  */
-import { open, readFile, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { link, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { ensurePrivateDir, errorCode } from './private-files.ts';
@@ -51,21 +53,29 @@ export async function acquireServerLock(
   await ensurePrivateDir(dir, process.getuid?.());
   const file = path.join(dir, 'server.lock');
   const body = JSON.stringify({ pid: process.pid, ...info, startedAt: new Date().toISOString() });
-
-  for (let attempt = 0; ; attempt++) {
-    try {
-      const handle = await open(file, 'wx', 0o600);
+  // The whole lock goes in place at once (link fails when a lock is there), so another process
+  // never reads a lock that is half written, and a failed write leaves no lock
+  const temp = `${file}.${randomUUID()}.tmp`;
+  await writeFile(temp, body, { mode: 0o600, flag: 'wx' });
+  try {
+    for (let attempt = 0; ; attempt++) {
       try {
-        await handle.writeFile(body);
-      } finally {
-        await handle.close();
+        await link(temp, file);
+        return async () => {
+          // Only our own lock: after a stale-lock takeover, another server can hold it
+          if ((await readLock(file))?.pid === process.pid) await rm(file, { force: true });
+        };
+      } catch (error) {
+        if (errorCode(error) !== 'EEXIST') throw error;
+        const other = await readLock(file);
+        if (other && isAlive(other.pid)) throw new ServerLockError(other.port, other.pid);
+        if (attempt > 0) throw error;
+        // shortcut: two servers that replace one stale lock at the same moment can both start;
+        // move to an OS file lock (flock) if this is seen
+        await rm(file, { force: true });
       }
-      return () => rm(file, { force: true });
-    } catch (error) {
-      if (errorCode(error) !== 'EEXIST' || attempt > 0) throw error;
-      const other = await readLock(file);
-      if (other && isAlive(other.pid)) throw new ServerLockError(other.port, other.pid);
-      await rm(file, { force: true });
     }
+  } finally {
+    await rm(temp, { force: true });
   }
 }
