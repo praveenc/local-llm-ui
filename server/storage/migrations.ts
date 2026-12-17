@@ -117,7 +117,7 @@ function readMarker(db: Database.Database): number | undefined {
   const row = db.prepare('SELECT value FROM meta WHERE key = ?').get(MARKER) as
     { value: string } | undefined;
   const value = Number(row?.value);
-  return row && Number.isInteger(value) ? value : undefined;
+  return row && Number.isInteger(value) && value > 0 ? value : undefined;
 }
 
 type SchemaObject = { type: 'table' | 'index'; name: string };
@@ -193,6 +193,9 @@ export function migrate(
 ): void {
   const from = db.pragma('user_version', { simple: true }) as number;
   if (from > migrations.length) return checkNewer(db, from, migrations);
+  // A version that went back (a restore, a dump) must not let this app take a newer database
+  const marker = readMarker(db);
+  if (marker !== undefined && marker > migrations.length) throw newerError(marker);
   if (from === migrations.length) return;
   if (from > 0) backup(from);
   for (let version = from; version < migrations.length; version++) {

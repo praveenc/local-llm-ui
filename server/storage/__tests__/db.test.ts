@@ -121,6 +121,16 @@ describe('migrate', () => {
     expect(db.pragma('user_version', { simple: true })).toBe(1);
   });
 
+  it('refuses a database whose version went back when its marker asks for a newer app', () => {
+    const db = new Database(':memory:');
+    migrate(db, () => undefined);
+    db.prepare("UPDATE meta SET value = '3' WHERE key = 'min_compatible_schema'").run();
+    db.pragma('user_version = 0');
+    expect(() => migrate(db, () => undefined)).toThrow('newer version of Local LLM UI');
+    expect(db.pragma('user_version', { simple: true })).toBe(0);
+    expect(marker(db)).toBe('3');
+  });
+
   it('has markers that never go down and never ask for a schema after their own', () => {
     MIGRATIONS.forEach((migration, index) => {
       expect(migration.minCompatible).toBeLessThanOrEqual(index + 1);
@@ -211,6 +221,15 @@ describe('a database from a newer app', () => {
     expect(() => openDatabase({ home })).toThrow(
       'newer version of Local LLM UI (schema 2), and the column conversations.legacy is missing'
     );
+  });
+
+  it('runs the structure check when the marker is not a schema number', () => {
+    newerDatabase({
+      version: 2,
+      marker: 0,
+      patch: (sql) => sql.map((s) => s.replace(/\n\s*legacy TEXT,/, '')),
+    });
+    expect(() => openDatabase({ home })).toThrow('the column conversations.legacy is missing');
   });
 
   it('refuses a newer database with no marker that has a new required column', () => {
