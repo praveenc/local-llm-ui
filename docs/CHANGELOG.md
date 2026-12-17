@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- The app now opens a chat database from a newer app version when the database is compatible. Before, `npm run dev` and `npm start` stopped with "The chat database is from a newer version of Local LLM UI (schema 2)" for a database from an unreleased branch that only added a table. You had to run SQL by hand. Now each migration records the lowest app schema that can use the database. The app refuses only an incompatible database, and the error gives the reason ([#314])
+
 ## [2.1.1] - 2026-12-17
 
 PR numbers link to GitHub.
@@ -822,6 +828,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#314]: https://github.com/praveenc/local-llm-ui/pull/314
 [#311]: https://github.com/praveenc/local-llm-ui/pull/311
 [#310]: https://github.com/praveenc/local-llm-ui/pull/310
 [#309]: https://github.com/praveenc/local-llm-ui/pull/309
