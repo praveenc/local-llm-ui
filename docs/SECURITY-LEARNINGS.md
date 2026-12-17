@@ -103,12 +103,17 @@ env: { ...getSafeEnv(), ...config.env }
 | `169.254.169.254` | AWS EC2/ECS metadata — credential theft |
 | `169.254.170.2` | ECS task metadata endpoint |
 | `metadata.google.internal` | GCP metadata |
-| `localhost`, `127.x.x.x`, `0.x.x.x`, `[::1]`, `[::]` | Local services. The URL parser makes `http://0/` and `http://2130706433/` into dotted form first |
+| `localhost`, `*.localhost`, `127.x.x.x`, `0.x.x.x` | Local services. RFC 6761 makes every `*.localhost` name resolve to loopback. The URL parser makes `http://0/` and `http://2130706433/` into dotted form first |
 | `10.x.x.x`, `172.16-31.x.x`, `192.168.x.x` | RFC 1918 private IPs |
+| `100.64.x.x` to `100.127.x.x` | Carrier-grade NAT (RFC 6598). Cloud networks and VPNs use it for internal hosts |
 | `169.254.x.x` | Link-local addresses |
-| `[::ffff:…]`, `[fc00::/7]`, `[fe80::/10]` | IPv4-mapped IPv6 (for example `[::ffff:127.0.0.1]`), IPv6 unique local, and IPv6 link-local addresses |
+| `[::/80]`, `[fc00::/7]`, `[fe80::/10]` | IPv6 loopback (`[::1]`), unspecified (`[::]`), IPv4-compatible (`[::127.0.0.1]`), IPv4-mapped (`[::ffff:127.0.0.1]`), unique local, and link-local addresses. The URL parser compresses the zeros, so every address in `::/80` starts with `[::` |
 | Non-http/https schemes | `file://`, `ftp://`, etc. |
-| HTTP redirects | AI SDK 7 MCP transports default to `redirect: 'error'`, so a validated URL cannot redirect to a blocked target |
+| HTTP redirects | AI SDK 7 MCP transports default to `redirect: 'error'`, so a validated URL cannot redirect to a blocked target. The SSE transport also refuses a message endpoint on another origin |
+
+The check removes the trailing dots of the host first. DNS reads `localhost.` as `localhost`, so before this rule a trailing dot went past the check.
+
+**Limit**: the check reads the host name only. It does not resolve the name, so a public name whose DNS answer is a private address (DNS rebinding) still connects. A fix needs a `fetch` with a DNS lookup that checks each address and pins it for the connection.
 
 ### SEC-23: Standalone MCP Server Programs
 
@@ -700,6 +705,7 @@ Items identified but not yet implemented (long-term):
 | CSP/security headers | SEC-12 | Partly done: `securityHeaders` (`server/static.ts`) has `Content-Security-Policy` (`frame-ancestors`, `object-src`, `base-uri`, `img-src`), `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`. `vite.config.ts` sends them on `server` and `preview`, and the standalone server sends them on every static file. Not done: `script-src` and `style-src`, because the dev server and the pre-paint script in `index.html` need inline code. |
 | Human-in-the-loop for MCP tools | LLM06 | Significant UX/architecture work |
 | MCP tool output sandboxing | LLM01 | Requires framework-level support |
+| DNS answer check for MCP URLs | SEC-03 | Needs a custom `fetch` with a DNS lookup that checks and pins each address. The host name check stays the only check now. |
 
 ---
 
@@ -723,6 +729,7 @@ Items identified but not yet implemented (long-term):
 | 2026-12-10 | Splash routes and upstream (SEC-29) | 0 (new routes: same-origin guard and provider gate, fixed host, port read once, key per request, fixed error texts) | — |
 | 2026-12-16 | Full project (third audit) | 9 (an `/api` path with `..` passed the provider gate, SEC-30; a search result link took any URL scheme; tool output could close its `<tool_result>` block; a Kiro CLI path error showed the host path; log text kept C1 control characters; files on non-user messages; JSON errors with no `Cache-Control`; `mcpServers` entries not checked as objects; a large declared body read before the 413) | 9 of 9 |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
+| 2026-12-16 | MCP URL check (SEC-03) | 4 (a trailing dot as in `localhost.`, `*.localhost` names, IPv4-compatible IPv6 such as `[::127.0.0.1]`, and carrier-grade NAT `100.64.0.0/10` went past the check) | 4 of 4; the DNS answer check is deferred |
 
 ---
 

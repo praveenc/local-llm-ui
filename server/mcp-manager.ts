@@ -119,7 +119,8 @@ export function validateUrlSecurity(urlString: string): void {
     throw new Error(`[MCP Security] Only http/https URLs are allowed, got: '${url.protocol}'`);
   }
 
-  const hostname = url.hostname.toLowerCase();
+  // DNS treats `localhost.` as `localhost`: drop the trailing dots before the checks
+  const hostname = url.hostname.toLowerCase().replace(/\.+$/, '');
 
   // Block cloud metadata endpoints (AWS, GCP, Azure)
   const metadataHosts = ['169.254.169.254', '169.254.170.2', 'metadata.google.internal'];
@@ -127,13 +128,8 @@ export function validateUrlSecurity(urlString: string): void {
     throw new Error(`[MCP Security] Cloud metadata endpoints are blocked: '${hostname}'`);
   }
 
-  // Block localhost and loopback
-  if (
-    hostname === 'localhost' ||
-    hostname === '[::1]' ||
-    hostname === '::1' ||
-    hostname === '[::]'
-  ) {
+  // Block localhost and its subdomains (they resolve to loopback, RFC 6761)
+  if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
     throw new Error(
       `[MCP Security] Localhost URLs are not allowed for remote MCP servers: '${hostname}'`
     );
@@ -154,13 +150,16 @@ export function validateUrlSecurity(urlString: string): void {
       a === 10 || // 10.0.0.0/8
       (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
       (a === 192 && b === 168) || // 192.168.0.0/16
-      (a === 169 && b === 254) // 169.254.0.0/16 (link-local)
+      (a === 169 && b === 254) || // 169.254.0.0/16 (link-local)
+      (a === 100 && b >= 64 && b <= 127) // 100.64.0.0/10 (carrier-grade NAT, RFC 6598)
     ) {
       throw new Error(`[MCP Security] Private IP addresses are blocked: '${hostname}'`);
     }
   }
-  // IPv6: IPv4-mapped (::ffff:0:0/96), unique local (fc00::/7), link-local (fe80::/10)
-  if (/^\[(::ffff:|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(hostname)) {
+  // IPv6: every address in ::/80 (::1, ::, IPv4-compatible `[::127.0.0.1]`, IPv4-mapped
+  // `[::ffff:…]`), unique local (fc00::/7), and link-local (fe80::/10). The URL parser has
+  // compressed the zeros, so all of ::/80 starts with `[::`
+  if (/^\[(::|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(hostname)) {
     throw new Error(`[MCP Security] Private IP addresses are blocked: '${hostname}'`);
   }
 }
