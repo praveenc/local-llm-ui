@@ -190,7 +190,7 @@ function adapt(name: string, entry: unknown, adapter: Adapter): ImportedServer |
     // Gemini: `httpUrl` is Streamable HTTP, `url` is SSE, and there is no type key
     const httpUrl = own(entry, 'httpUrl');
     url = httpUrl ?? own(entry, 'url');
-    transport = httpUrl !== undefined ? 'http' : 'sse';
+    transport = httpUrl != null ? 'http' : 'sse';
   } else {
     // Old Windsurf wrote `serverUrl`
     url = own(entry, 'url') ?? (adapter === 'windsurf' ? own(entry, 'serverUrl') : undefined);
@@ -279,11 +279,13 @@ export interface MCPImporter {
 export function createMCPImporter(options: MCPImporterOptions = {}): MCPImporter {
   const getHome = () => options.home ?? homedir();
 
-  async function parseAll(): Promise<ParsedFile[]> {
+  /** Parses the files of the tools in `tools`, or of all tools */
+  async function parseAll(tools?: ReadonlySet<string | undefined>): Promise<ParsedFile[]> {
     const home = getHome();
     const base = home.endsWith('/') ? home : `${home}/`;
+    const files = importFiles(options.platform).filter((file) => !tools || tools.has(file.tool));
     return Promise.all(
-      importFiles(options.platform).map(async (file): Promise<ParsedFile> => {
+      files.map(async (file): Promise<ParsedFile> => {
         const result = await readImportFile(base + file.path);
         const entries: ParsedFile['entries'] = new Map();
         if (result.status !== 'ok') return { file, status: result.status, entries };
@@ -319,7 +321,7 @@ export function createMCPImporter(options: MCPImporterOptions = {}): MCPImporter
     },
 
     async read(keys) {
-      const parsed = await parseAll();
+      const parsed = await parseAll(new Set(keys.map((key) => parseReadKey(key)?.tool)));
       const byTool = new Map(parsed.map((file) => [file.file.tool as string, file]));
       const result: MCPImportRead = { servers: [], skipped: [] };
       for (const key of new Set(keys)) {

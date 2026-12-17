@@ -19,6 +19,14 @@ describe('validateUrlSecurity (SEC-03)', () => {
     'http://[fd00::1]/mcp',
     'http://[fe80::1]/mcp',
     'http://169.254.169.254/latest',
+    'http://localhost./mcp',
+    'http://LOCALHOST../mcp',
+    'http://sub.localhost/mcp',
+    'http://metadata.google.internal./computeMetadata',
+    'http://[::127.0.0.1]/mcp',
+    'http://[::ffff:0:127.0.0.1]/mcp',
+    'http://100.64.0.1/mcp',
+    'http://100.127.255.254/mcp',
   ])('blocks %s', (url) => {
     expect(() => validateUrlSecurity(url)).toThrow('[MCP Security]');
   });
@@ -28,6 +36,9 @@ describe('validateUrlSecurity (SEC-03)', () => {
     'http://8.8.8.8/mcp',
     'http://[2001:db8::1]/mcp',
     'http://[fc::1]/mcp',
+    'http://100.63.0.1/mcp',
+    'http://100.128.0.1/mcp',
+    'https://notlocalhost/mcp',
   ])('allows %s', (url) => {
     expect(() => validateUrlSecurity(url)).not.toThrow();
   });

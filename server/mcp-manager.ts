@@ -29,12 +29,14 @@ import type {
   MCPServerConfig,
   MCPStdioConfig,
 } from '../src/types/mcp.ts';
+import { isRecord } from '../src/utils/isRecord.ts';
 import {
   argumentError,
   classifyCommand,
   findDisallowedArgument,
   sanitizeServerName,
 } from '../src/utils/mcpCommand.ts';
+import { onProcessEnd } from './acp/process-end.ts';
 import { resolveCommand } from './mcp-command.ts';
 
 /** Separator used to namespace tool names: serverName__toolName */
@@ -119,7 +121,8 @@ export function validateUrlSecurity(urlString: string): void {
     throw new Error(`[MCP Security] Only http/https URLs are allowed, got: '${url.protocol}'`);
   }
 
-  const hostname = url.hostname.toLowerCase();
+  // DNS treats `localhost.` as `localhost`: drop the trailing dots before the checks
+  const hostname = url.hostname.toLowerCase().replace(/\.+$/, '');
 
   // Block cloud metadata endpoints (AWS, GCP, Azure)
   const metadataHosts = ['169.254.169.254', '169.254.170.2', 'metadata.google.internal'];
@@ -127,13 +130,8 @@ export function validateUrlSecurity(urlString: string): void {
     throw new Error(`[MCP Security] Cloud metadata endpoints are blocked: '${hostname}'`);
   }
 
-  // Block localhost and loopback
-  if (
-    hostname === 'localhost' ||
-    hostname === '[::1]' ||
-    hostname === '::1' ||
-    hostname === '[::]'
-  ) {
+  // Block localhost and its subdomains (they resolve to loopback, RFC 6761)
+  if (hostname === 'localhost' || hostname.endsWith('.localhost')) {
     throw new Error(
       `[MCP Security] Localhost URLs are not allowed for remote MCP servers: '${hostname}'`
     );
@@ -154,18 +152,26 @@ export function validateUrlSecurity(urlString: string): void {
       a === 10 || // 10.0.0.0/8
       (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
       (a === 192 && b === 168) || // 192.168.0.0/16
-      (a === 169 && b === 254) // 169.254.0.0/16 (link-local)
+      (a === 169 && b === 254) || // 169.254.0.0/16 (link-local)
+      (a === 100 && b >= 64 && b <= 127) // 100.64.0.0/10 (carrier-grade NAT, RFC 6598)
     ) {
       throw new Error(`[MCP Security] Private IP addresses are blocked: '${hostname}'`);
     }
   }
-  // IPv6: IPv4-mapped (::ffff:0:0/96), unique local (fc00::/7), link-local (fe80::/10)
-  if (/^\[(::ffff:|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(hostname)) {
+  // IPv6: every address in ::/80 (::1, ::, IPv4-compatible `[::127.0.0.1]`, IPv4-mapped
+  // `[::ffff:…]`), unique local (fc00::/7), and link-local (fe80::/10). The URL parser has
+  // compressed the zeros, so all of ::/80 starts with `[::`
+  if (/^\[(::|f[cd][0-9a-f]{2}:|fe[89ab][0-9a-f]:)/.test(hostname)) {
     throw new Error(`[MCP Security] Private IP addresses are blocked: '${hostname}'`);
   }
 }
 
 // ─── Security: Runtime Config Validation (SEC-11) ────────────────────────────
+
+/** True for no value, or an object of string values (`env` and `headers`) */
+const isOptionalStringMap = (value: unknown): boolean =>
+  value === undefined ||
+  (isRecord(value) && Object.values(value).every((v) => typeof v === 'string'));
 
 /**
  * SEC-11: Validate MCP config structure at runtime.
@@ -185,13 +191,12 @@ function validateConfigStructure(config: unknown): config is MCPServerConfig {
       if (typeof c.command !== 'string' || !c.command) return false;
       if (!Array.isArray(c.args) || !c.args.every((a: unknown) => typeof a === 'string'))
         return false;
-      if (c.env !== undefined && (typeof c.env !== 'object' || c.env === null)) return false;
+      if (!isOptionalStringMap(c.env)) return false;
       break;
     case 'http':
     case 'sse':
       if (typeof c.url !== 'string' || !c.url) return false;
-      if (c.headers !== undefined && (typeof c.headers !== 'object' || c.headers === null))
-        return false;
+      if (!isOptionalStringMap(c.headers)) return false;
       break;
   }
 
@@ -239,6 +244,18 @@ let KILL_GRACE_MS = DEFAULT_KILL_GRACE_MS;
 /** Test only: set a shorter SIGKILL grace time. No argument restores the default. */
 export function setMCPKillGraceForTests(ms: number = DEFAULT_KILL_GRACE_MS): void {
   KILL_GRACE_MS = ms;
+}
+
+/** The stdio children that run now. The end of the dev server stops them. */
+const liveChildren = new Set<ChildProcess>();
+let stopChildrenOnEnd: (() => void) | undefined;
+
+/**
+ * Ctrl+C or a closed terminal ends the dev server before closeAllMCPClients can run. SIGTERM,
+ * not SIGKILL: a wrapper such as `npx` then passes it on to the server that it started.
+ */
+function stopLiveChildren(): void {
+  for (const child of liveChildren) child.kill('SIGTERM');
 }
 
 const TRANSPORT_CHANGED_MESSAGE =
@@ -338,9 +355,12 @@ class DiscoveryWaitingStdioTransport extends Experimental_StdioMCPTransport {
       throw new Error(TRANSPORT_CHANGED_MESSAGE);
     }
     this.child = child;
+    liveChildren.add(child);
+    stopChildrenOnEnd ??= onProcessEnd(stopLiveChildren);
     // Read the pipe always, so a server that writes a lot cannot block on it
     child.stderr?.on('data', (chunk: Buffer) => this.onStderr(chunk));
     child.once('close', (code: number | null, signal: NodeJS.Signals | null) => {
+      liveChildren.delete(child);
       this.partialLine += this.decoder.end();
       this.flushLine();
       this.exit = { code, signal, onItsOwn: !this.closing };
@@ -698,6 +718,8 @@ async function startClient(config: MCPServerConfig, configHash: string): Promise
   clientCache.set(config.id, entry);
   // Config changed — close the old client now that the new one runs
   if (current) await dropClient(config.id, current);
+  // closeAllMCPClients ran during that close, and closed this client too
+  if (closeAllSeq !== closeAllAtStart) throw new Error(CLOSED_DURING_START_MESSAGE);
   return entry;
 }
 
@@ -762,13 +784,24 @@ function leaseRelease(id: string, entry: CachedClient): () => void {
   };
 }
 
+/** The most pages of a tool listing: a server that always sends a next cursor cannot loop */
+const MAX_TOOL_PAGES = 100;
+
 /** List the tools of one connected client, within the same timeout as the start */
 async function listToolsOf(entry: CachedClient): Promise<MCPToolSet> {
   const deadline = Date.now() + MCP_CONNECT_TIMEOUT_MS;
-  const timeout = () => Math.max(1, deadline - Date.now());
+  const timeout = () => {
+    const left = deadline - Date.now();
+    // The text of an SDK timeout, so that the caller closes the client
+    if (left <= 0) throw new Error(`Request timed out after ${MCP_CONNECT_TIMEOUT_MS}ms`);
+    return left;
+  };
   let definitions = await entry.client.listTools({ options: { timeout: timeout() } });
   const tools = [...definitions.tools];
-  while (definitions.nextCursor != null) {
+  for (let pages = 1; definitions.nextCursor != null; pages++) {
+    if (pages === MAX_TOOL_PAGES) {
+      throw new Error(`The server sent more than ${MAX_TOOL_PAGES} pages of tools.`);
+    }
     definitions = await entry.client.listTools({
       params: { cursor: definitions.nextCursor },
       options: { timeout: timeout() },
@@ -952,10 +985,15 @@ export async function getMCPServerStatus(
   }>
 > {
   if (!configs) configs = [];
+  // As in getMCPTools: the cleanup keeps a client that another caller leased during the check
+  const startLeaseSeq = leaseSeq;
+  const ownLeaseSeqs = new Set<number>();
 
   const results = await Promise.allSettled(
     configs.map(async (config) => {
-      const { tools, release } = await listServerTools(config);
+      const { tools, release } = await listServerTools(config, false, (seq) =>
+        ownLeaseSeqs.add(seq)
+      );
       release();
       return {
         name: config.name,
@@ -977,7 +1015,9 @@ export async function getMCPServerStatus(
     await closeClientsExcept(
       new Set(
         configs.map((config) => config?.id).filter((id): id is string => typeof id === 'string')
-      )
+      ),
+      startLeaseSeq,
+      ownLeaseSeqs
     );
   }
 
@@ -987,8 +1027,8 @@ export async function getMCPServerStatus(
     }
     const err = result.reason as Error;
     return {
-      name: configs[i].name,
-      id: configs[i].id,
+      name: configs[i]?.name ?? '',
+      id: configs[i]?.id ?? '',
       status: 'error' as const,
       tools: [],
       error: err?.message ?? 'Unknown error',
