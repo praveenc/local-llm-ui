@@ -126,6 +126,8 @@ export function createAskUserTool(write: (chunk: string) => void, timeoutMs: num
       },
     }),
     execute: async ({ questions }, { toolCallId, abortSignal }): Promise<AskUserResult> => {
+      // The reply stopped: no question to a browser that has left
+      if (abortSignal?.aborted) return { answered: false, reason: ASK_USER_NO_ANSWER };
       const requestId = randomUUID();
       const expiresAt = Date.now() + timeoutMs;
       const event = { askUser: { requestId, toolCallId, questions, expiresAt } };

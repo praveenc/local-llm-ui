@@ -52,4 +52,9 @@ describe('writeStreamPart', () => {
       'data: {"error":"Provider text"}\n\n'
     );
   });
+
+  it('cuts a long error text of the proxy to the shared cap', () => {
+    const line = written({ type: 'error', error: new Error('x') }, () => 'e'.repeat(5000));
+    expect((JSON.parse(line.slice(6)) as { error: string }).error.length).toBeLessThan(5000);
+  });
 });

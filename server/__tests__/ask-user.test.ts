@@ -8,6 +8,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ASK_USER_NO_ANSWER, ASK_USER_TOOL } from '../../src/utils/askUser.ts';
+import type { AskUserQuestion } from '../../src/utils/askUser.ts';
 import {
   answerAskUser,
   createAskUserTool,
@@ -140,6 +141,18 @@ describe('ask_user tool', () => {
     expect(answerAskUser(requestId, [{ selected: ['Table'] }, { selected: ['Cost'] }])).toBe(
       'unknown'
     );
+  });
+
+  it('sends no question when the reply has already stopped', async () => {
+    const { out, tools } = askTool();
+    const stop = new AbortController();
+    stop.abort();
+    const result = await tools[ASK_USER_TOOL].execute?.(
+      { questions: QUESTIONS as AskUserQuestion[] },
+      { toolCallId: 'call-1', messages: [], abortSignal: stop.signal, context: {} }
+    );
+    expect(result).toEqual({ answered: false, reason: ASK_USER_NO_ANSWER });
+    expect(out).toEqual([]);
   });
 
   it('sends a ping comment every 15 s while the question is open', async () => {

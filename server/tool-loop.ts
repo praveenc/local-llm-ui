@@ -86,7 +86,9 @@ export async function noAnswerNotice(result: {
     result.finishReason,
     result.steps,
   ]).catch(() => [undefined, undefined, undefined] as const);
-  if (text === undefined || text.trim()) return undefined;
+  if (text === undefined) return undefined;
+  // Thinking in <think> tags is not an answer (models that write thinking inline)
+  if (text.replace(/<think>[\s\S]*?(?:<\/think>|$)/g, '').trim()) return undefined;
 
   let reason: string;
   switch (finishReason) {

@@ -141,6 +141,16 @@ describe('noAnswerNotice', () => {
     expect(await noAnswerNotice(resultOf('', 'stop'))).toContain('did not write an answer');
   });
 
+  it('explains a reply that has only thinking in <think> tags', async () => {
+    expect(await noAnswerNotice(resultOf('<think>Hmm</think>\n', 'length'))).toContain(
+      'Max Tokens'
+    );
+    expect(await noAnswerNotice(resultOf('<think>Still thinking', 'length'))).toContain(
+      'Max Tokens'
+    );
+    expect(await noAnswerNotice(resultOf('<think>Hmm</think>Yes.', 'stop'))).toBeUndefined();
+  });
+
   it('is undefined when the stream failed', async () => {
     const failed = Promise.reject(new Error('boom'));
     failed.catch(() => {});

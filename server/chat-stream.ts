@@ -13,6 +13,7 @@ import { getMCPTools } from './mcp-manager.ts';
 import { applyFlattenRule } from './model-messages.ts';
 import {
   abortOnClose,
+  capErrorText,
   capMaxTokens,
   endStreamWithError,
   errorForLog,
@@ -112,7 +113,7 @@ export function writeStreamPart(
       })
     );
   } else if (part.type === 'error') {
-    res.write(sse({ error: errorText(part.error) }));
+    res.write(sse({ error: capErrorText(errorText(part.error)) }));
   }
 }
 
@@ -125,6 +126,8 @@ export async function endChatStream(
   result: Parameters<typeof noAnswerNotice>[0] & Parameters<typeof usageEvent>[0],
   startTime: number
 ): Promise<void> {
+  // The browser left: nothing can reach it
+  if (res.destroyed) return;
   const notice = await noAnswerNotice(result);
   if (notice) res.write(sse({ content: notice }));
   const usage = await usageEvent(result, startTime);
@@ -175,6 +178,8 @@ export async function runChatStream(
 
     // Cancel streamText when the browser closes the connection
     const abortSignal = abortOnClose(res);
+    // The browser left during the MCP start: do not call the model (the catch ends quietly)
+    abortSignal.throwIfAborted();
 
     const result: StreamResult = streamText({
       ...(await options.call(abortSignal)),
@@ -204,7 +209,8 @@ export async function runChatStream(
         // Text that the splitter holds back (for example "<") comes out before the tool call
         writeParts(splitter.flush());
       } else if (splitter && part.type === 'finish-step') {
-        // An unclosed <think> does not go into the next step
+        // Release held text, and an unclosed <think> does not go into the next step
+        writeParts(splitter.flush());
         splitter = createThinkTagSplitter();
       } else {
         writeStreamPart(res, part, options.streamError);
