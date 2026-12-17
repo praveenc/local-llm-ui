@@ -110,7 +110,7 @@ Anthropic, OpenRouter, Groq, Cerebras, and Bedrock Mantle use an API key:
 3. Click **Add key** next to the provider and paste the key.
 4. For Bedrock Mantle, also select the Region.
 
-The app keeps the keys in your browser, with your other preferences. Each key is in one place only, so a key that you change or remove in **Preferences** changes everywhere. When Groq, Cerebras, or OpenRouter cannot list models, the model picker shows that provider's message, for example a bad key. It does not show a stand-in list of models.
+The app keeps the keys in your browser, with your other preferences. Each key is in one place only, so a key that you change or remove in **Preferences** changes everywhere. When Groq, Cerebras, or OpenRouter cannot list models, the model picker shows that provider's message, for example a bad key. It does not show a stand-in list of models. Anthropic does the same for a bad key. For another error, Anthropic shows its 4 latest models.
 
 For Anthropic, the model picker shows the models that your key can use, with Anthropic's names. The app gets this list from Anthropic. If the app cannot get the list, the picker shows Claude Fable 5.2, Claude Opus 5.5, Claude Sonnet 5.5, and Claude Haiku 5.5.
 

@@ -18,7 +18,7 @@ export class OllamaService {
       }
       const data = await response.json();
 
-      return data.models
+      return (data.models ?? [])
         .filter((model: { name: string }) => !model.name.toLowerCase().includes('embed'))
         .map((model: { name: string; capabilities?: string[] }) => ({
           modelId: model.name,

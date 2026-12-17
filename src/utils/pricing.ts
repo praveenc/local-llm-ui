@@ -10,6 +10,7 @@ import { getUsage } from 'tokenlens';
 import type { Provider } from '../db/types';
 import { type ClaudeModel, isAtLeast, parseClaudeModel } from './claudeModels';
 import { getModelContextLimits } from './modelContext';
+import { isOpenRouterFreeModel } from './openrouterModels';
 import { LOCAL_PROVIDERS } from './providerSelection';
 import type { MessageUsage, StepUsage } from './usage';
 
@@ -115,9 +116,11 @@ export function priceFor(provider: Provider, modelId: string): Price {
   const key = `${provider}|${modelId}`;
   const cached = cache.get(key);
   if (cached) return cached;
-  let price: Price | null = LOCAL_PROVIDERS.includes(provider)
-    ? { kind: 'free' }
-    : claudePrice(provider, modelId);
+  let price: Price | null =
+    LOCAL_PROVIDERS.includes(provider) ||
+    (provider === 'openrouter' && isOpenRouterFreeModel(modelId))
+      ? { kind: 'free' }
+      : claudePrice(provider, modelId);
   if (!price) {
     const tokenlensId = getModelContextLimits(modelId, provider).tokenlensModelId;
     price = (tokenlensId && tokenlensPrice(tokenlensId)) || { kind: 'unknown' };

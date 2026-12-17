@@ -124,6 +124,9 @@ function toTokenlensModelId(modelId: string, provider: Provider): string | null 
     return null; // Unknown Mantle model, use defaults
   }
 
+  // OpenRouter ids (vendor/model) are tokenlens ids
+  if (provider === 'openrouter') return modelId;
+
   // Groq models
   if (provider === 'groq') {
     return `groq/${modelId}`;
@@ -208,9 +211,11 @@ export function getModelContextLimits(modelId: string, provider: Provider): Cont
   if (tokenlensId) {
     try {
       const context = getContextWindow(tokenlensId);
-      if (context) {
+      // tokenlens gives {} for an id that it does not know
+      const contextWindow = context.totalMax || context.combinedMax;
+      if (contextWindow) {
         return {
-          contextWindow: context.totalMax || context.combinedMax || DEFAULT_CONTEXT_LIMITS.default,
+          contextWindow,
           outputMax: context.outputMax || 8192,
           tokenlensModelId: tokenlensId,
         };

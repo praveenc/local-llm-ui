@@ -89,6 +89,7 @@ const PROVIDERS_WITH_OWN_ERRORS: ReadonlySet<Provider> = new Set([
   'bedrock-mantle',
   'groq',
   'cerebras',
+  'anthropic',
   'openrouter',
   'kiro',
 ]);

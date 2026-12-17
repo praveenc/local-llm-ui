@@ -568,14 +568,14 @@ describe('useChat with Kiro', () => {
       await sending;
     });
 
-    // Kiro started the turn, so it counts
+    // Kiro started the turn, so it counts, with the partial reply that has text (#134)
     expect(mutations.setKiroSession).toHaveBeenLastCalledWith('conv-1', {
       sessionId: SESSION,
-      seenMessages: 1,
+      seenMessages: 2,
       turns: 1,
     });
-    // The partial reply is not stored
-    expect(mutations.addMessage.mock.calls.some(([m]) => m.role === 'assistant')).toBe(false);
+    const partial = mutations.addMessage.mock.calls.find(([m]) => m.role === 'assistant')?.[0];
+    expect(partial).toMatchObject({ content: 'Part', endedAs: 'stopped' });
   });
 
   it('leaves the seen count as the session event set it after an error', async () => {

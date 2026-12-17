@@ -84,6 +84,7 @@ describe('colorThemes', () => {
       mockSystem(true);
       expect(resolveVisualMode('system')).toBe('dark');
       expect(resolveVisualMode(undefined)).toBe('dark');
+      expect(resolveVisualMode('sepia')).toBe('dark');
       expect(resolveVisualMode('light')).toBe('light');
       mockSystem(false);
       expect(resolveVisualMode('system')).toBe('light');

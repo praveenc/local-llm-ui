@@ -31,6 +31,14 @@ describe('OllamaService.getModels', () => {
     ]);
   });
 
+  it('gives no models when the body has no model list', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
+    );
+    expect(await new OllamaService('/ollama').getModels()).toEqual([]);
+  });
+
   it('reads images only for a model that lists vision', async () => {
     mockTags([
       { name: 'gemma3:4b', capabilities: ['completion', 'vision'] },

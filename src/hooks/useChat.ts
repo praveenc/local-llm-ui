@@ -247,6 +247,7 @@ export function useChat({
   // the same chat. Not the store's global `onScreen`, which another view can change.
   const latestConversationId = useRef(activeConversationId);
   const startedConversationId = useRef<string | null>(null);
+  const creatingChat = useRef(false);
   useEffect(() => {
     latestConversationId.current = activeConversationId;
     // The view shows this chat now (or the user opened another one)
@@ -287,11 +288,18 @@ export function useChat({
       // The caller of a resend or a fork knows if the view still shows the chat
       let onScreen = target ? target.onScreen : false;
       if (!currentConversationId) {
+        // A second submit while the chat is made would make a second chat
+        if (creatingChat.current) return;
+        creatingChat.current = true;
         // The composer ignores a failed submit: say it here
-        const newConversation = await createConversation().catch((err: unknown) => {
-          console.error('Failed to create the chat:', err);
-          toast.error('Could not create the chat. Try again.');
-        });
+        const newConversation = await createConversation()
+          .catch((err: unknown) => {
+            console.error('Failed to create the chat:', err);
+            toast.error('Could not create the chat. Try again.');
+          })
+          .finally(() => {
+            creatingChat.current = false;
+          });
         if (!newConversation) return;
         currentConversationId = newConversation.id;
         // Agent and option picks made before the chat existed go with its first message (K9)
@@ -459,6 +467,12 @@ export function useChat({
         if (wasActive) void notifyReply(currentConversationId, 'failed');
         return;
       }
+      // Stopped during the Kiro check: store and send nothing
+      if (run.signal.aborted) {
+        run.end('stopped');
+        run.finish();
+        return;
+      }
 
       // Every path below ends the run: done, failed, or stopped
       try {
@@ -556,7 +570,7 @@ export function useChat({
 
           // Build provider-specific request. A provider with a key needs its key.
           const keyField = PROVIDER_API_KEY_FIELDS[provider];
-          const apiKey = keyField ? prefs[keyField] : undefined;
+          const apiKey = keyField ? prefs[keyField]?.trim() : undefined;
           if (keyField && !apiKey) {
             throw new Error(
               `${PROVIDER_NAMES[provider]} API key is required. Please configure it in preferences.`
@@ -725,18 +739,6 @@ export function useChat({
             .filter((p): p is ToolCallPart => p.type === 'tool-call')
             .map(toStoredToolCall);
           if (!fullContent && !fullReasoning && partialToolCalls.length === 0) return undefined;
-          // A chat that was deleted while the reply ran gets no message
-          if (!(await getConversation(currentConversationId))) return undefined;
-          const ended = new Map(partialToolCalls.map((tc) => [tc.toolCallId, tc]));
-          const shownParts = parts.map((p) =>
-            p.type === 'tool-call' && p.status === 'pending'
-              ? {
-                  ...p,
-                  status: ended.get(p.toolCallId)?.status ?? 'error',
-                  result: ended.get(p.toolCallId)?.result,
-                }
-              : p
-          );
           const partialReasoningMs = fullReasoning && reasoningMs > 0 ? reasoningMs : undefined;
           endOpenToolCalls(replyParts);
           const saved = await addMessage({
@@ -757,13 +759,15 @@ export function useChat({
             }),
             endedAs,
           });
+          // A chat that was deleted while the reply ran gets no message
           if (!saved) return undefined;
           // The shown reply as stored: its id (so a rating finds the row) and its mark. Through
           // the store, not the run: a send right after a stop has its own entry with this reply.
           const shown: UIMessage = {
             ...assistantMessage,
             id: saved.id,
-            parts: shownParts,
+            // flushOnAbort ran first: no tool call in the parts is pending
+            parts,
             ...(partialReasoningMs && { reasoningMs: partialReasoningMs }),
             endedAs,
           };
@@ -981,7 +985,9 @@ export function useChat({
                     : { ...rest, result, status: 'complete' }
                 );
                 showAssistantMessage();
-                if (answered) run.update({ waiting: false });
+                // Another ask_user of the same step can still wait for its answer
+                if (answered)
+                  run.update({ waiting: [...toolCalls.values()].some((t) => t.askUser) });
               }
             }
 
@@ -1023,16 +1029,9 @@ export function useChat({
           }
         }
         if (fullReasoning && reasoningMs > 0) assistantMessage.reasoningMs = reasoningMs;
-        flushAssistantMessage();
-
         // Show the reply's usage; the context meter and the cost are read from the messages
-        if (usageData) {
-          const usage = usageData;
-          assistantMessage.usage = usage;
-          run.setMessages((prev) =>
-            prev.map((m) => (m.id === assistantMessage.id ? { ...m, usage } : m))
-          );
-        }
+        if (usageData) assistantMessage.usage = usageData;
+        flushAssistantMessage();
 
         // Persist assistant message to DB - include reasoning in <think> tags
         endOpenToolCalls(replyParts);
@@ -1159,8 +1158,9 @@ export function useChat({
     ]
   );
 
-  // Set while a resend or a fork waits for the stopped run of its chat (#221)
-  const waitingForStoppedRun = useRef(false);
+  // The chats whose resend or fork waits for their stopped run (#221). Per chat: a wait in one
+  // chat must not block a resend in another.
+  const waitingForStoppedRun = useRef(new Set<string>());
 
   /**
    * Sends the user message at `userIndex` again with `content` and the message's files, after it
@@ -1181,8 +1181,8 @@ export function useChat({
         return;
       }
       // One resend or fork waits at a time: a second click during the wait does nothing (#221)
-      if (waitingForStoppedRun.current) return;
-      waitingForStoppedRun.current = true;
+      if (waitingForStoppedRun.current.has(activeConversationId)) return;
+      waitingForStoppedRun.current.add(activeConversationId);
       let history: UIMessage[];
       try {
         // A stopped run can still save its reply so far. Wait for it, so that the delete removes it.
@@ -1209,7 +1209,7 @@ export function useChat({
         );
         return;
       } finally {
-        waitingForStoppedRun.current = false;
+        waitingForStoppedRun.current.delete(activeConversationId);
       }
       replyStore.dismiss(activeConversationId);
       // The user opened another chat during the wait: the resend runs in the background
@@ -1285,8 +1285,8 @@ export function useChat({
     async (messageIndex: number, content: string) => {
       if (!activeConversationId || !selectedModel || isRunningStatus(status)) return;
       // One resend or fork waits at a time (see resendFrom)
-      if (waitingForStoppedRun.current) return;
-      waitingForStoppedRun.current = true;
+      if (waitingForStoppedRun.current.has(activeConversationId)) return;
+      waitingForStoppedRun.current.add(activeConversationId);
 
       try {
         let shown: UIMessage[];
@@ -1302,7 +1302,7 @@ export function useChat({
           const rows = await getMessages(activeConversationId);
           forked = await forkConversation(activeConversationId, storedCount(rows, shown));
         } finally {
-          waitingForStoppedRun.current = false;
+          waitingForStoppedRun.current.delete(activeConversationId);
         }
         // The fork shows its own rows' ids: a resend in the fork finds its rows by id
         const history = shown.map((m) => {
@@ -1436,11 +1436,10 @@ async function saveSessionOptionsEvent(
   const snapshot = parseSessionOptionsSnapshot(raw);
   if (!snapshot) return;
   kiroService.rememberSessionOptions(sessionId, snapshot);
-  await conversationService.setKiroSessionOptions(
-    conversationId,
-    sessionId,
-    snapshotValues(snapshot)
-  );
+  // A failed write must not end the reply: the session has the values, and the next event writes
+  await conversationService
+    .setKiroSessionOptions(conversationId, sessionId, snapshotValues(snapshot))
+    .catch((error: unknown) => console.warn('Could not store the Kiro session options:', error));
   // The session shows what it took: the picks that it took are done, the others stay
   clearPendingSessionOptions(conversationId, snapshotValues(snapshot));
 }

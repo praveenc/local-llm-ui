@@ -87,6 +87,9 @@ describe('formatting', () => {
     expect(formatLatency(840)).toBe('840 ms');
     expect(formatLatency(2140)).toBe('2.1 s');
     expect(formatLatency(65_000)).toBe('1 min 5 s');
+    expect(formatLatency(999.6)).toBe('1.0 s');
+    expect(formatLatency(59_960)).toBe('1 min 0 s');
+    expect(formatLatency(119_600)).toBe('2 min 0 s');
     expect(formatCost(0.0029)).toBe('$0.0029');
     expect(formatCost(0.12345)).toBe('$0.123');
     expect(formatCost(1.5)).toBe('$1.50');
@@ -178,6 +181,8 @@ describe('pricing', () => {
     expect(priceFor('splash', 'thinkingmachines/Inkling-2-Mini').kind).toBe('free');
     expect(priceFor('bedrock-mantle', 'nvidia.nemotron-nano-9b-v2').kind).toBe('unknown');
     expect(replyCost(priceFor('openrouter', 'some/new-model'), million)).toBeUndefined();
+    expect(priceFor('openrouter', 'anthropic/claude-sonnet-4:free').kind).toBe('free');
+    expect(priceFor('openrouter', 'some/new-model:free').kind).toBe('free');
   });
 });
 

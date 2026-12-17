@@ -89,14 +89,17 @@ const DEFAULT_PREFERENCES: UserPreferences = {
 /**
  * Load user preferences from localStorage
  */
+let parsedCache: { raw: string; parsed: Partial<UserPreferences> | null } | undefined;
+
 export const loadPreferences = (): UserPreferences => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
-      const parsed = JSON.parse(stored);
+      // Parse each stored string one time: hooks read the preferences on each render
+      if (parsedCache?.raw !== stored) parsedCache = { raw: stored, parsed: JSON.parse(stored) };
       return {
         ...DEFAULT_PREFERENCES,
-        ...parsed,
+        ...parsedCache.parsed,
       };
     }
   } catch (error) {

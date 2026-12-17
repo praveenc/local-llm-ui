@@ -99,6 +99,10 @@ export function useKiroSignIn(options: KiroSignInOptions = {}): KiroSignIn {
 
   useEffect(
     () => () => {
+      // As cancel(): also tell the server to stop this run
+      if (controller.current && runId.current) {
+        void kiroService.cancelLogin(runId.current).catch(() => {});
+      }
       controller.current?.abort();
       closeBlankPopup(popup.current);
       popup.current = null;

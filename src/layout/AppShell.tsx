@@ -97,6 +97,12 @@ function AppMain({ enabledProviders }: { enabledProviders: readonly Provider[] }
 
   // Load user preferences
   const [userPreferences, setUserPreferences] = useState<UserPreferences>(() => loadPreferences());
+  // A change in another tab (theme, keys) applies here too
+  useEffect(() => {
+    const update = () => setUserPreferences(loadPreferences());
+    window.addEventListener('storage', update);
+    return () => window.removeEventListener('storage', update);
+  }, []);
   // The stored default provider when it is on, else the first provider that is on
   const preferredProvider = effectivePreferredProvider(
     userPreferences.preferredProvider,

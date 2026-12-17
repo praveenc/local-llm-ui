@@ -1,6 +1,7 @@
 /**
  * Model discovery for the AI SDK providers: Groq, Cerebras, and Anthropic. Each lists its models
- * through /api/aisdk/models. Only Anthropic has a static list for when that fails.
+ * through /api/aisdk/models. Only Anthropic has a static list for when that fails with a key
+ * that works.
  *
  * The chat itself goes through the server proxies (see server/aisdk-proxy.ts and
  * server/anthropic-aisdk-proxy.ts). The browser only lists models here.
@@ -48,7 +49,9 @@ export class AISDKService {
 
     if (!response.ok) {
       const errorData = (await response.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errorData.error || `Failed to fetch ${this.provider} models`);
+      throw new Error(errorData.error || `Failed to fetch ${this.provider} models`, {
+        cause: response.status,
+      });
     }
 
     const data = (await response.json()) as ProviderModelResponse;
@@ -77,7 +80,8 @@ export class AISDKService {
       return await this.fetchRemoteModels(key);
     } catch (error) {
       // A bad key shows in the model picker, not as a list of models that cannot reply
-      if (this.provider !== 'anthropic') {
+      const badKey = error instanceof Error && (error.cause === 401 || error.cause === 403);
+      if (this.provider !== 'anthropic' || badKey) {
         throw new Error(
           `Cannot connect to ${PROVIDER_NAMES[this.provider]}. Please check your API key.`,
           { cause: error }

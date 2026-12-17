@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import INDEX_HTML from '../../../index.html?raw';
 import { COLOR_THEMES, DEFAULT_COLOR_THEME } from '../colorThemes';
@@ -55,5 +55,30 @@ describe('theme ids in index.html and COLOR_THEMES', () => {
 
   it('fails loudly when the list is not found', () => {
     expect(() => inlineThemeIds('<html></html>')).toThrow(/no `var themes/);
+  });
+});
+
+describe('the pre-paint script of index.html', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    delete document.documentElement.dataset.theme;
+    document.documentElement.classList.remove('dark');
+  });
+
+  it('follows the OS when the stored preferences are "null"', () => {
+    const script = /<script>([\s\S]*?)<\/script>/.exec(INDEX_HTML)?.[1];
+    if (!script) throw new Error('index.html has no inline script');
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    localStorage.setItem('local-llm-ui-preferences', 'null');
+    if (!document.querySelector('meta[name="color-scheme"]')) {
+      document.head.insertAdjacentHTML(
+        'beforeend',
+        '<meta name="color-scheme" content="light dark">'
+      );
+    }
+    new Function(script)();
+    expect(document.documentElement.dataset.theme).toBe(DEFAULT_COLOR_THEME);
+    expect(document.documentElement.classList.contains('dark')).toBe(true);
   });
 });

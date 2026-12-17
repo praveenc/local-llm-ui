@@ -17,7 +17,7 @@ import {
   useKiroSessions,
 } from '../useKiroSessions';
 
-withInMemoryStorage();
+const harness = withInMemoryStorage();
 
 const kiroStatus = vi.hoisted(() => ({ value: { state: 'signed-in' } as KiroStatus }));
 vi.mock('../useKiroStatus', () => ({
@@ -82,13 +82,15 @@ afterEach(() => {
 });
 
 describe('useKiroSessions', () => {
-  it('asks Kiro for nothing until the switch is on', async () => {
+  it('asks Kiro and the storage for nothing until the switch is on', async () => {
+    const handle = vi.spyOn(harness.storage, 'handle');
     const { result } = renderHook(() => useKiroSessions(vi.fn()), { wrapper });
     expect(result.current.enabled).toBe(false);
     show(false);
     await new Promise((r) => setTimeout(r, 20));
     expect(result.current.enabled).toBe(false);
     expect(service.listSessions).not.toHaveBeenCalled();
+    expect(handle).not.toHaveBeenCalledWith('kiro.sessionIds', expect.anything());
 
     // Preferences turns it on: the hook follows without a reload
     act(() => show(true));

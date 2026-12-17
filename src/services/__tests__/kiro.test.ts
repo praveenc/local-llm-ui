@@ -614,6 +614,17 @@ describe('KiroService session option store (K9)', () => {
     expect(service.getSessionOptions('s50')).toEqual(snapshot('v50'));
   });
 
+  it('does not call a listener for the same lists again, and keeps the first reference', () => {
+    const service = new KiroService();
+    const listener = vi.fn();
+    service.subscribeSessionOptions(listener);
+    service.rememberSessionOptions('s1', snapshot('a'));
+    const first = service.getSessionOptions('s1');
+    service.rememberSessionOptions('s1', snapshot('a'));
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(service.getSessionOptions('s1')).toBe(first);
+  });
+
   it('stops calling a listener after it unsubscribes', () => {
     const service = new KiroService();
     const listener = vi.fn();

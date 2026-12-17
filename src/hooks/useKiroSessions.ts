@@ -157,6 +157,7 @@ export function useKiroSessions(
   // The Kiro sessions that a conversation already holds do not show in the section
   const imported =
     useStorageQuery(['storage', 'conversations', null, 'kiro.sessionIds'], listImported, {
+      enabled,
       select: toSet,
     }) ?? NO_SESSIONS;
 
