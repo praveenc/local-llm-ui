@@ -701,7 +701,7 @@ Items identified but not yet implemented (long-term):
 
 | Item | Finding | Reason for Deferral |
 |------|---------|-------------------|
-| Rate limiting | SEC-06 | Needs middleware pattern redesign for Vite dev server |
+| Rate limiting | SEC-06 | Needs a shared limiter in `createLocalApi` (dev, preview, and standalone servers) |
 | Error message sanitization | SEC-08 | Partly done: every error text to the browser is capped at 500 characters, also the JSON error before a stream starts and `errorDetail` (see pitfall 7). Not done: a review of each upstream text, which can still hold up to 500 characters of the provider's own message. Lower risk for a local dev server. |
 | sessionStorage for API keys | SEC-04 | Architecture-level UX change (keys cleared on tab close) |
 | CSP/security headers | SEC-12 | Partly done: `securityHeaders` (`server/static.ts`) has `Content-Security-Policy` (`frame-ancestors`, `object-src`, `base-uri`, `img-src`), `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`. `vite.config.ts` sends them on `server` and `preview`, and the standalone server sends them on every static file. Not done: `script-src` and `style-src`, because the dev server and the pre-paint script in `index.html` need inline code. |
