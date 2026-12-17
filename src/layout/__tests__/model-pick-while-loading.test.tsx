@@ -1,6 +1,7 @@
 /**
  * The user picks a model while a slow provider still loads. When the list is complete, the
- * pending default of the new chat must not replace the pick.
+ * pending default of the new chat must not replace the pick. Also: AppShell follows the
+ * preferences that another tab saves.
  */
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { UnifiedModel } from '../../hooks/useAllModels';
 import { conversationService } from '../../services';
-import { saveLastSelectedModel } from '../../utils/preferences';
+import { loadPreferences, saveLastSelectedModel, savePreferences } from '../../utils/preferences';
 import AppShell from '../AppShell';
 
 const models = vi.hoisted(() => {
@@ -133,5 +134,16 @@ describe('model pick while the model lists load', () => {
     });
     act(() => models.setLoading(false));
     expect(screen.getByLabelText('Model chip')).toHaveTextContent('Fast model');
+  });
+});
+
+describe('preferences from another tab', () => {
+  it('applies a color theme that another tab saves', async () => {
+    render(<AppShell />);
+    await act(async () => {
+      savePreferences({ ...loadPreferences(), colorTheme: 'cobaltz' });
+      window.dispatchEvent(new StorageEvent('storage', { key: 'local-llm-ui-preferences' }));
+    });
+    expect(document.documentElement.dataset.theme).toBe('cobaltz');
   });
 });
