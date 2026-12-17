@@ -883,52 +883,58 @@ export function MCPServerSettings({
         )}
       </div>
 
-      {serverList.length > 0 && importPanel}
-
-      {serverList.length === 0 ? (
-        <div className="border border-dashed rounded-lg p-6 text-center">
-          {importPanel && <div className="mb-4 empty:hidden">{importPanel}</div>}
-          <Pencil className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
-          <p className="text-sm text-muted-foreground">No MCP servers configured</p>
-          <p className="text-xs text-muted-foreground mt-1">
-            Add a local (stdio) or remote (HTTP/SSE) MCP server to extend your AI with custom tools.
-          </p>
-          {/* The buttons wrap when the box is narrow, so they stay inside its padding (#150) */}
-          <div className="flex flex-wrap gap-2 justify-center mt-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => addServer('stdio')}
-              className="text-xs gap-1"
-            >
-              <Terminal className="h-3 w-3" />
-              Add Local Server
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => addServer('http')}
-              className="text-xs gap-1"
-            >
-              <Globe className="h-3 w-3" />
-              Add Remote Server
-            </Button>
+      {/* The import panel keeps one place in the tree, so its result survives the first import */}
+      <div
+        className={
+          serverList.length === 0 ? 'border border-dashed rounded-lg p-6 text-center' : undefined
+        }
+      >
+        {importPanel && <div className="mb-4 empty:hidden">{importPanel}</div>}
+        {serverList.length === 0 ? (
+          <>
+            <Pencil className="h-8 w-8 mx-auto text-muted-foreground/50 mb-2" />
+            <p className="text-sm text-muted-foreground">No MCP servers configured</p>
+            <p className="text-xs text-muted-foreground mt-1">
+              Add a local (stdio) or remote (HTTP/SSE) MCP server to extend your AI with custom
+              tools.
+            </p>
+            {/* The buttons wrap when the box is narrow, so they stay inside its padding (#150) */}
+            <div className="flex flex-wrap gap-2 justify-center mt-3">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addServer('stdio')}
+                className="text-xs gap-1"
+              >
+                <Terminal className="h-3 w-3" />
+                Add Local Server
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => addServer('http')}
+                className="text-xs gap-1"
+              >
+                <Globe className="h-3 w-3" />
+                Add Remote Server
+              </Button>
+            </div>
+          </>
+        ) : (
+          <div className="space-y-2">
+            {serverList.map((server) => (
+              <ServerConfigForm
+                key={server.id}
+                config={server}
+                onChange={(updated) => updateServer(server.id, updated)}
+                onDelete={() => deleteServer(server.id)}
+                onToggleEnabled={() => toggleServer(server.id)}
+                isNew={addedIds.includes(server.id)}
+              />
+            ))}
           </div>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {serverList.map((server) => (
-            <ServerConfigForm
-              key={server.id}
-              config={server}
-              onChange={(updated) => updateServer(server.id, updated)}
-              onDelete={() => deleteServer(server.id)}
-              onToggleEnabled={() => toggleServer(server.id)}
-              isNew={addedIds.includes(server.id)}
-            />
-          ))}
-        </div>
-      )}
+        )}
+      </div>
 
       <p className="text-[10px] text-muted-foreground">
         Visit the{' '}

@@ -191,6 +191,20 @@ describe('MCP import', () => {
     expect(screen.getByRole('button', { name: 'Import 0 servers' })).toBeDisabled();
   });
 
+  it('keeps the result of the first import in the empty tab', async () => {
+    scanMCPImport.mockResolvedValue(BASE_SCAN);
+    readMCPImport.mockResolvedValue({
+      servers: [{ key: 'pi:rev:files', config: FILES_CONFIG }],
+      skipped: [],
+    });
+    const user = userEvent.setup();
+    render(<Harness initialServers={{}} />);
+    await user.click(await screen.findByRole('button', { name: 'Import' }));
+    await user.click(screen.getByRole('checkbox', { name: /files/ }));
+    await user.click(screen.getByRole('button', { name: 'Import 1 server' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('Imported 1 server');
+  });
+
   it('Select all and Import add the selected servers, off', async () => {
     scanMCPImport.mockResolvedValue(BASE_SCAN);
     const found: Record<string, [string, string[]]> = {
