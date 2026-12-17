@@ -217,6 +217,28 @@ describe('AcpConnection requests', () => {
     expect(closes).toEqual(['stream end']);
     expect(sent.map((m) => m.method)).toEqual(['a', 'b']);
   });
+
+  it('closes and rejects a request when the agent can no longer read', async () => {
+    const { conn, toAgent } = pair();
+    toAgent.destroy();
+    await expect(conn.request('a', {})).rejects.toBeInstanceOf(AcpClosedError);
+    expect(conn.closed).toBe(true);
+  });
+
+  it('logs a notification handler that throws a value that is not an Error', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { conn, fromAgent } = pair();
+    const notes: string[] = [];
+    conn.onNotification(() => {
+      throw null;
+    });
+    conn.onNotification((method) => notes.push(method));
+    fromAgent.write(line({ method: 'n', params: {} }));
+    await tick();
+    expect(notes).toEqual(['n']);
+    expect(warn).toHaveBeenCalledWith('[acp] notification handler failed: unknown error');
+    warn.mockRestore();
+  });
 });
 
 describe('AcpConnection with the fake kiro-cli', () => {

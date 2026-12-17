@@ -215,7 +215,12 @@ export class AcpConnection {
   }
 
   private write(message: Message): void {
-    if (this.closedInfo || this.output.destroyed || this.output.writableEnded) return;
+    if (this.closedInfo) return;
+    // The agent cannot read any more: a request would wait for an answer that never comes
+    if (this.output.destroyed || this.output.writableEnded) {
+      this.close('stream end');
+      return;
+    }
     this.output.write(`${JSON.stringify(message)}\n`);
   }
 
@@ -309,7 +314,9 @@ export class AcpConnection {
       try {
         handler(method, params);
       } catch (error) {
-        console.warn(`[${this.logTag}] notification handler failed: ${(error as Error).message}`);
+        console.warn(
+          `[${this.logTag}] notification handler failed: ${error instanceof Error ? error.message : 'unknown error'}`
+        );
       }
     }
   }

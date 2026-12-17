@@ -72,6 +72,7 @@ export interface AcpAgentOptions {
 export interface AgentState {
   running: boolean;
   pid?: number;
+  /** Sessions that isLive() counts: not opening and not held by a guard check */
   liveSessions: number;
   lastExit?: { code: number | null; signal: NodeJS.Signals | null };
 }
@@ -143,8 +144,6 @@ interface Replay<TInfo> {
   done: Promise<void>;
 }
 
-const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms).unref());
-
 export class AcpAgent<TInfo extends object> {
   protected readonly harness: AcpHarness<TInfo>;
   private readonly options: AcpAgentOptions;
@@ -190,7 +189,7 @@ export class AcpAgent<TInfo extends object> {
     return {
       running: this.gen !== undefined,
       pid: this.gen?.proc.pid,
-      liveSessions: this.gen?.sessions.size ?? 0,
+      liveSessions: [...(this.gen?.sessions.keys() ?? [])].filter((id) => this.isLive(id)).length,
       lastExit: this.lastExit,
     };
   }
@@ -468,10 +467,15 @@ export class AcpAgent<TInfo extends object> {
       active.controller.abort();
       active.gen.conn.notify('session/cancel', { sessionId });
     }
+    let timer: NodeJS.Timeout | undefined;
     const ended = await Promise.race([
       active.done.then(() => true),
-      sleep(this.timeouts.cancelWait).then(() => false),
+      new Promise<false>((resolve) => {
+        timer = setTimeout(() => resolve(false), this.timeouts.cancelWait);
+        timer.unref();
+      }),
     ]);
+    clearTimeout(timer);
     if (ended) return;
     console.warn(
       `[${this.harness.names.log}] a reply did not stop after session/cancel, stopping the process`
@@ -653,6 +657,9 @@ export class AcpAgent<TInfo extends object> {
   private async launch(): Promise<Generation<TInfo>> {
     const { agent, cli, log } = this.harness.names;
     const launch = await this.harness.launch();
+    // stop() or close() ran during the launch read: start no process
+    if (this.closed || this.stopRuns > 0)
+      throw this.harness.createError('agent', `${agent} is stopping`);
 
     const proc = spawnAgentProcess(launch.command, launch.args, {
       cwd: launch.cwd,
@@ -917,6 +924,10 @@ export class AcpAgent<TInfo extends object> {
     const guard = this.harness.guard;
     try {
       if (guard) await guard.afterOpen(this.guardContext(gen, sessionId, session), created);
+    } catch (error) {
+      // A refused session must not stay live
+      this.dropSession(gen, sessionId, session);
+      throw error;
     } finally {
       session.opening = false;
     }

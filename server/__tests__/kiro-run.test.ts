@@ -19,4 +19,12 @@ describe('runKiro', () => {
       await rm(dir, { recursive: true, force: true });
     }
   });
+
+  it('resolves with code null when a signal ends the program', async () => {
+    const run = runKiro(process.execPath, ['-e', "process.kill(process.pid, 'SIGTERM')"], {
+      timeoutMs: 5000,
+      env: {},
+    });
+    await expect(run).resolves.toMatchObject({ code: null });
+  });
 });

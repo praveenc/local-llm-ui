@@ -326,7 +326,7 @@ describe('/api/kiro route', () => {
   it('rejects other methods with 405', async () => {
     const response = await fetch(`${base}/api/kiro/status`, { method: 'POST' });
     expect(response.status).toBe(405);
-    expect(response.headers.get('allow')).toBe('GET');
+    expect(response.headers.get('allow')).toBe('GET, HEAD');
     expect(await response.json()).toEqual({ error: 'Method not allowed' });
   });
 
