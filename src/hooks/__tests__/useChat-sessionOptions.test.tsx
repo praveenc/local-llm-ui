@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Conversation, KiroConversationSession, Message } from '../../db/types';
 import { kiroService } from '../../services/kiro';
+import { getTextContent } from '../../types/ai-messages';
 import type { SessionOptionsSnapshot } from '../../utils/sessionOptions';
 import type { ChatModel } from '../useChat';
 import { useChat } from '../useChat';
@@ -264,6 +265,24 @@ describe('useChat with Kiro session options', () => {
     });
     expect(pendingSessionOptions('conv-1')).toEqual({ autopilot: 'off' });
     expect(service.setKiroPicks).toHaveBeenLastCalledWith('conv-1', { autopilot: 'off' });
+  });
+
+  it('keeps the reply when the session options cannot be stored', async () => {
+    setPendingSessionOption(NEW_CHAT_KEY, 'autopilot', 'off', 'on');
+    service.setKiroSessionOptions.mockRejectedValueOnce(new Error('database is locked'));
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    mockKiroFetch([
+      { session: { id: SESSION, created: true } },
+      { sessionOptions: snapshot('agent-a', 'off') },
+      { content: 'pong' },
+      '[DONE]',
+    ]);
+    const { result } = renderHook(() => useChat(options(null)));
+    await act(async () => {
+      await result.current.sendMessage('ping');
+    });
+    expect(result.current.error).toBeNull();
+    expect(getTextContent(result.current.messages.at(-1)!)).toBe('pong');
   });
 
   it('ignores a bad snapshot and keeps the picks', async () => {

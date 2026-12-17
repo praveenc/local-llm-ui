@@ -1450,11 +1450,10 @@ async function saveSessionOptionsEvent(
   const snapshot = parseSessionOptionsSnapshot(raw);
   if (!snapshot) return;
   kiroService.rememberSessionOptions(sessionId, snapshot);
-  await conversationService.setKiroSessionOptions(
-    conversationId,
-    sessionId,
-    snapshotValues(snapshot)
-  );
+  // A failed write must not end the reply: the session has the values, and the next event writes
+  await conversationService
+    .setKiroSessionOptions(conversationId, sessionId, snapshotValues(snapshot))
+    .catch((error: unknown) => console.warn('Could not store the Kiro session options:', error));
   // The session shows what it took: the picks that it took are done, the others stay
   clearPendingSessionOptions(conversationId, snapshotValues(snapshot));
 }
