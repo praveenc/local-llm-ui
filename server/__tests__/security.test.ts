@@ -123,6 +123,8 @@ describe('limitStreamedBody', () => {
 
   beforeAll(async () => {
     upstream = createServer((req, res) => {
+      // Count only the requests of this test: a local tool can probe a new port (a HEAD to /)
+      if (req.url !== '/x') return void res.end();
       const record: UpstreamRequest = {
         method: req.method ?? '',
         bytes: 0,
