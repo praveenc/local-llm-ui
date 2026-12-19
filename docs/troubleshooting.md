@@ -13,6 +13,7 @@ This guide tells you what to do when the app does not work as you expect.
 - [The thinking section does not show](#the-thinking-section-does-not-show)
 - [The chat import failed](#the-chat-import-failed)
 - [npm install cannot build better-sqlite3](#npm-install-cannot-build-better-sqlite3)
+- [The chat database is from a newer version](#the-chat-database-is-from-a-newer-version)
 - [Other problems](#other-problems)
 
 ## The model picker shows no models
@@ -73,6 +74,15 @@ The app keeps the chats with `better-sqlite3`. `npm install` downloads a prebuil
    - **macOS:** `xcode-select --install`
    - **Linux:** Python 3, `make`, and `g++` (for example, `build-essential` on Debian and Ubuntu)
    - **Windows:** the "Desktop development with C++" workload of Visual Studio Build Tools
+
+## The chat database is from a newer version
+
+The app stops at start with "The chat database is from a newer version of Local LLM UI (schema N). Update the app."
+
+The app opens a newer database that is compatible with it, so this error means a real incompatibility. Either the database asks for a newer app, or the structure check fails. In the second case, the error names the reason, for example "the column conversations.legacy is missing". The app stops to protect your chats from a write that it cannot do safely.
+
+1. Update the app: run `git pull` and `npm install`, then start the app again.
+2. To go back to an older app, restore a copy from `~/.local-llm-ui/data/backups/`. The app makes a copy before each migration, named `app-v<version>-<time>.db`. Stop the app. Move `app.db`, `app.db-wal`, and `app.db-shm` out of `~/.local-llm-ui/data/`, because SQLite applies an old `-wal` file to the database next to it. Then copy the backup to `~/.local-llm-ui/data/app.db`.
 
 ## Other problems
 

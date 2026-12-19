@@ -1,6 +1,14 @@
 // @vitest-environment node
 import Database from 'better-sqlite3';
-import { chmodSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'fs';
+import {
+  chmodSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -40,7 +48,9 @@ describe('openDatabase', () => {
     first.close();
     const second = openDatabase({ home });
     expect(second.db.pragma('user_version', { simple: true })).toBe(1);
-    expect(second.db.prepare('SELECT value FROM meta').get()).toEqual({ value: 'v' });
+    expect(second.db.prepare("SELECT value FROM meta WHERE key = 'k'").get()).toEqual({
+      value: 'v',
+    });
     second.close();
     expect(readdirSync(join(dataDir(), 'backups'))).toEqual([]);
   });
@@ -62,17 +72,25 @@ describe('openDatabase', () => {
   });
 });
 
+const marker = (db: Database.Database) =>
+  (
+    db.prepare("SELECT value FROM meta WHERE key = 'min_compatible_schema'").get() as
+      { value: string } | undefined
+  )?.value;
+
 describe('migrate', () => {
   it('backs up only a database that has a version, then runs each due migration', () => {
     const db = new Database(':memory:');
     const save = vi.fn();
     migrate(db, save);
     expect(save).not.toHaveBeenCalled();
-    const v2 = vi.fn();
+    expect(marker(db)).toBe('1');
+    const v2 = { up: vi.fn(), minCompatible: 2 };
     migrate(db, save, [...MIGRATIONS, v2]);
     expect(save).toHaveBeenCalledWith(1);
-    expect(v2).toHaveBeenCalledOnce();
+    expect(v2.up).toHaveBeenCalledOnce();
     expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(marker(db)).toBe('2');
   });
 
   it('refuses a database from a newer version of the app', () => {
@@ -81,14 +99,158 @@ describe('migrate', () => {
     expect(() => migrate(db, () => undefined)).toThrow('newer version of Local LLM UI');
   });
 
-  it('keeps the version when a migration fails', () => {
+  it('keeps the version and the marker when a migration fails', () => {
     const db = new Database(':memory:');
     migrate(db, () => undefined);
-    const broken = () => {
-      throw new Error('boom');
+    const broken = {
+      up: () => {
+        throw new Error('boom');
+      },
+      minCompatible: 2,
     };
     expect(() => migrate(db, () => undefined, [...MIGRATIONS, broken])).toThrow('boom');
     expect(db.pragma('user_version', { simple: true })).toBe(1);
+    expect(marker(db)).toBe('1');
+  });
+
+  it('migrates again a database whose tables are there but whose version went back', () => {
+    const db = new Database(':memory:');
+    migrate(db, () => undefined);
+    db.pragma('user_version = 0');
+    expect(() => migrate(db, () => undefined)).not.toThrow();
+    expect(db.pragma('user_version', { simple: true })).toBe(1);
+  });
+
+  it('refuses a database whose version went back when its marker asks for a newer app', () => {
+    const db = new Database(':memory:');
+    migrate(db, () => undefined);
+    db.prepare("UPDATE meta SET value = '3' WHERE key = 'min_compatible_schema'").run();
+    db.pragma('user_version = 0');
+    expect(() => migrate(db, () => undefined)).toThrow('newer version of Local LLM UI');
+    expect(db.pragma('user_version', { simple: true })).toBe(0);
+    expect(marker(db)).toBe('3');
+  });
+
+  it('has markers that never go down and never ask for a schema after their own', () => {
+    MIGRATIONS.forEach((migration, index) => {
+      expect(migration.minCompatible).toBeLessThanOrEqual(index + 1);
+      expect(migration.minCompatible).toBeGreaterThanOrEqual(
+        MIGRATIONS[index - 1]?.minCompatible ?? 1
+      );
+    });
+  });
+});
+
+/** The SQL of every table and index of a new database */
+function schemaSql(): string[] {
+  const { db, close } = openDatabase({ memory: true });
+  const rows = db
+    .prepare('SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid')
+    .all() as { sql: string }[];
+  close();
+  return rows.map((row) => row.sql);
+}
+
+/**
+ * Writes `app.db` as a newer app could leave it: the schema of this app, changed by `patch`,
+ * at `version`, with a marker when `marker` is a number, and one chat.
+ */
+function newerDatabase(options: {
+  version: number;
+  marker?: number;
+  patch?: (sql: string[]) => string[];
+}): void {
+  mkdirSync(dataDir(), { recursive: true });
+  const db = new Database(join(dataDir(), 'app.db'));
+  for (const sql of (options.patch ?? ((s) => s))(schemaSql())) db.exec(sql);
+  db.prepare(
+    "INSERT INTO conversations (id, title, created_at, updated_at, status) VALUES ('c1', 'Mac chat', 1, 1, 'active')"
+  ).run();
+  if (options.marker !== undefined) {
+    db.prepare("INSERT INTO meta (key, value) VALUES ('min_compatible_schema', ?)").run(
+      String(options.marker)
+    );
+  }
+  db.pragma(`user_version = ${options.version}`);
+  db.close();
+}
+
+/** The table that an unreleased branch added at schema 2 */
+const SKILLS = `CREATE TABLE skills (
+  source TEXT NOT NULL, name TEXT NOT NULL,
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK (enabled IN (0,1)),
+  sha256 TEXT, origin TEXT, installed_at INTEGER,
+  updated_at INTEGER NOT NULL,
+  PRIMARY KEY (source, name)
+)`;
+
+describe('a database from a newer app', () => {
+  it('opens a newer database with no marker when its structure is compatible', () => {
+    newerDatabase({ version: 2, patch: (sql) => [...sql, SKILLS] });
+    const { db, close } = openDatabase({ home });
+    expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(db.prepare('SELECT title FROM conversations').all()).toEqual([{ title: 'Mac chat' }]);
+    close();
+    expect(readdirSync(join(dataDir(), 'backups'))).toEqual([]);
+  });
+
+  it('opens a newer database whose marker allows this app, and changes nothing', () => {
+    newerDatabase({ version: 2, marker: 1, patch: (sql) => [...sql, SKILLS] });
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const { db, close } = openDatabase({ home });
+    expect(db.pragma('user_version', { simple: true })).toBe(2);
+    expect(marker(db)).toBe('1');
+    expect(warn).toHaveBeenCalledOnce();
+    expect(warn.mock.calls[0][0]).toMatch(/schema 2\. This app knows schema 1\./);
+    close();
+    expect(readdirSync(join(dataDir(), 'backups'))).toEqual([]);
+  });
+
+  it('refuses a newer database whose marker asks for a newer app', () => {
+    newerDatabase({ version: 3, marker: 3, patch: (sql) => [...sql, SKILLS] });
+    expect(() => openDatabase({ home })).toThrow(
+      'The chat database is from a newer version of Local LLM UI (schema 3). Update the app.'
+    );
+  });
+
+  it('refuses a newer database with no marker that lacks a column of this app', () => {
+    newerDatabase({
+      version: 2,
+      patch: (sql) => sql.map((s) => s.replace(/\n\s*legacy TEXT,/, '')),
+    });
+    expect(() => openDatabase({ home })).toThrow(
+      'newer version of Local LLM UI (schema 2), and the column conversations.legacy is missing'
+    );
+  });
+
+  it('runs the structure check when the marker is not a schema number', () => {
+    newerDatabase({
+      version: 2,
+      marker: 0,
+      patch: (sql) => sql.map((s) => s.replace(/\n\s*legacy TEXT,/, '')),
+    });
+    expect(() => openDatabase({ home })).toThrow('the column conversations.legacy is missing');
+  });
+
+  it('refuses a newer database with no marker that has a new required column', () => {
+    newerDatabase({
+      version: 2,
+      patch: (sql) =>
+        sql.map((s) =>
+          s.startsWith('CREATE TABLE messages')
+            ? s.replace('id TEXT PRIMARY KEY,', 'id TEXT PRIMARY KEY, origin TEXT NOT NULL,')
+            : s
+        ),
+    });
+    const error = (() => {
+      try {
+        openDatabase({ home });
+      } catch (e) {
+        return (e as Error).message;
+      }
+    })();
+    expect(error).toContain('the table messages has a new required column origin');
+    expect(error).not.toContain(home);
   });
 });
 
@@ -107,7 +269,7 @@ describe('backup', () => {
     const copy = join(dir, kept[2]);
     expect(mode(copy)).toBe(0o600);
     const read = new Database(copy, { readonly: true });
-    expect(read.prepare('SELECT value FROM meta').get()).toEqual({ value: 'v' });
+    expect(read.prepare("SELECT value FROM meta WHERE key = 'k'").get()).toEqual({ value: 'v' });
     read.close();
   });
 

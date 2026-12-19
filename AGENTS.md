@@ -116,6 +116,14 @@ A user who already has `~/.local-llm-ui/providers.json` gets the new provider tu
 - If the route belongs to one provider, add its prefix to `ROUTE_PROVIDERS` in `server/providers-proxy.ts`.
 - Test it through `createApiGuard()` and a real HTTP server, as `server/__tests__/provider-settings.test.ts` does. Test a cross-site request (403), a body that is not JSON (415), and a body over the limit (413).
 
+### Add a migration
+
+- Add a new object to `MIGRATIONS` in `server/storage/migrations.ts`. Never change a released migration: a database that ran it does not run it again.
+- An additive change (a new table, a new nullable column or a column with a default, a new index) keeps the `minCompatible` of the step before. An older app can still use the database.
+- A breaking change (a drop, a rename, a new NOT NULL column with no default, a changed meaning) sets `minCompatible` to the new version. An older app then refuses the database, so it never writes bad data.
+- Use `CREATE TABLE IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS`. A database whose version went back then migrates again with no error.
+- Add a test in `server/storage/__tests__/db.test.ts`.
+
 ## Tests
 
 - Vitest. Put tests in a `__tests__/` folder next to the code.
