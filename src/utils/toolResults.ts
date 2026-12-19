@@ -143,6 +143,19 @@ export function isToolCallFailed(
   return Boolean(parseSearchInfo(part.result).error) && !parseSearchResults(part.result)?.length;
 }
 
+/**
+ * The tool call failed because the model sent input that does not fit the tool's schema. The AI
+ * SDK sends this error as text that starts with the error's name (`getErrorMessage` gives
+ * `AI_InvalidToolInputError: …`). The stored error keeps this text, so a reload finds it too.
+ */
+export function isInvalidToolInput(part: Pick<ToolCallPart, 'status' | 'result'>): boolean {
+  return (
+    part.status === 'error' &&
+    typeof part.result === 'string' &&
+    part.result.startsWith('AI_InvalidToolInputError:')
+  );
+}
+
 const cut = (text: string, max: number) => (text.length > max ? `${text.slice(0, max)}…` : text);
 
 /**

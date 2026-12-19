@@ -64,6 +64,8 @@ You can use only the keyboard. The focus starts on the first choice. Use ↑ and
 
 The model gets your answers and goes on with the same reply. The reply shows one line for the questions in its work row, for example "Questions · Budget: Medium · Style: Solo". Open the line to see each question with its answer. The line stays with the reply, also when you open the chat again later.
 
+Small models sometimes send the questions in a format that the app cannot use. Then the panel does not open, and the line says **Failed**. Open the line to see the reason: "The model sent the questions in a format that the app cannot use." Click **Error details** to see the full error. The model also gets the error, and it can try again. Any other tool that gets input in a format that does not fit shows **Failed** with "The model sent input that does not fit this tool." and the same **Error details**.
+
 The panel shows the time left to answer, for example 9:41. In the last minute the time shows in a warning color. If you do not answer in time, the model goes on without your answer. Set the time in **Preferences → Chat → Time to answer a question** (2 to 30 minutes, default 10). This setting is off while **Let the model ask questions** is off. **Stop** also ends the questions.
 
 Each set of questions counts as one tool step (see [Max tool steps](#max-tool-steps)).

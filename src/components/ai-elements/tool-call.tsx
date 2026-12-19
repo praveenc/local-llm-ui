@@ -14,6 +14,7 @@ import {
 
 import { useState } from 'react';
 
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { cn } from '@/lib/utils';
 
 import type { ToolCallPart } from '../../types/ai-messages';
@@ -34,6 +35,7 @@ import { argsSummary } from '../../utils/toolCallSummary';
 import {
   type SearchResult,
   hostnameOf,
+  isInvalidToolInput,
   isToolCallFailed,
   isWebSearchTool,
   parseSearchInfo,
@@ -51,6 +53,11 @@ interface ToolCallProps {
 
 /** The most result domains listed under a search line */
 const MAX_DOMAINS = 4;
+
+/** The reason for a tool call whose input does not fit the tool; the raw error is in the details */
+const INVALID_INPUT_REASON = 'The model sent input that does not fit this tool.';
+const INVALID_QUESTIONS_REASON =
+  'The model sent the questions in a format that the app cannot use.';
 
 export function ToolCall({ toolCall, className }: ToolCallProps) {
   const [isExpanded, setIsExpanded] = useState(false);
@@ -92,6 +99,16 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
     !askResult && (!isWebSearch || (!searchResults && !searchFailed))
       ? toolResultText(toolCall.result)
       : '';
+  const outputBlock = output && (
+    <pre
+      className={cn(
+        'max-h-64 overflow-auto whitespace-pre-wrap break-words rounded p-2 font-mono',
+        isError ? 'bg-destructive/10 text-destructive' : 'bg-muted'
+      )}
+    >
+      {output}
+    </pre>
+  );
 
   return (
     <li className={cn('text-xs', className)}>
@@ -180,15 +197,23 @@ export function ToolCall({ toolCall, className }: ToolCallProps) {
           {searchResults?.map((result, index) => (
             <SearchResultItem key={index} result={result} />
           ))}
-          {output && (
-            <pre
-              className={cn(
-                'max-h-64 overflow-auto whitespace-pre-wrap break-words rounded p-2 font-mono',
-                isError ? 'bg-destructive/10 text-destructive' : 'bg-muted'
-              )}
-            >
-              {output}
-            </pre>
+          {/* The raw error of a bad input is long, cut off JSON: it is behind the details */}
+          {isInvalidToolInput(toolCall) ? (
+            <Collapsible className="space-y-1.5">
+              <p className="text-foreground">
+                {isAskUser ? INVALID_QUESTIONS_REASON : INVALID_INPUT_REASON}
+              </p>
+              <CollapsibleTrigger className="group flex items-center gap-1 rounded px-1 py-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring">
+                <ChevronRight
+                  className="size-3.5 shrink-0 transition-transform group-data-[state=open]:rotate-90 motion-reduce:transition-none"
+                  aria-hidden
+                />
+                Error details
+              </CollapsibleTrigger>
+              <CollapsibleContent>{outputBlock}</CollapsibleContent>
+            </Collapsible>
+          ) : (
+            outputBlock
           )}
         </div>
       )}
