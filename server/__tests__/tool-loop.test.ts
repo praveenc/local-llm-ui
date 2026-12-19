@@ -5,6 +5,7 @@ import { MockLanguageModelV4, convertArrayToReadableStream } from 'ai/test';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { isInvalidToolInput } from '../../src/utils/toolResults';
 import { DEFAULT_TOOL_STEPS, MAX_TOOL_STEPS } from '../../src/utils/toolSteps';
 import { FINAL_STEP_PROMPT, noAnswerNotice, toolErrorEvent, toolLoopOptions } from '../tool-loop';
 
@@ -190,5 +191,50 @@ describe('toolErrorEvent', () => {
     expect(JSON.parse(lines[0].slice(6))).toEqual({
       toolResult: { id: 'call-1', name: 'fetch', error: 'Connection refused' },
     });
+  });
+
+  // The chat finds this case by the error text of the AI SDK: this test fails if the SDK changes it
+  it('sends an error text that the chat finds as invalid input, for input that does not fit', async () => {
+    let calls = 0;
+    const badInputStep = {
+      stream: convertArrayToReadableStream([
+        {
+          type: 'tool-call' as const,
+          toolCallId: 'call-1',
+          toolName: 'fetch',
+          input: JSON.stringify({ href: 'https://example.com' }),
+        },
+        {
+          type: 'finish' as const,
+          usage,
+          finishReason: { unified: 'tool-calls' as const, raw: 'tool_use' },
+        },
+      ]),
+    };
+    const model = new MockLanguageModelV4({
+      doStream: async () => (++calls === 1 ? badInputStep : answerStep()),
+    });
+    const tools: ToolSet = {
+      fetch: tool({
+        description: 'Fetch a page',
+        inputSchema: z.object({ url: z.string() }),
+        execute: async () => 'page',
+      }),
+    };
+    const result = streamText({
+      model,
+      messages: [{ role: 'user', content: 'Read a page' }],
+      tools,
+      stopWhen: ({ steps }) => steps.length >= 2,
+    });
+
+    const errors: string[] = [];
+    for await (const part of result.stream) {
+      if (part.type === 'tool-error') {
+        errors.push(JSON.parse(toolErrorEvent(part).slice(6)).toolResult.error);
+      }
+    }
+    expect(errors).toHaveLength(1);
+    expect(isInvalidToolInput({ status: 'error', result: errors[0] })).toBe(true);
   });
 });

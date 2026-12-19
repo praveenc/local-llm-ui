@@ -133,3 +133,48 @@ test('the model asks a question, the user answers, and the reply goes on', async
   await chat.getByRole('button', { name: /1 question set/ }).click();
   await expect(questionsLine()).toContainText('Format: List · Topics: Cost, Support');
 });
+
+test('questions that do not fit give a short reason, and the raw error is in the details', async ({
+  page,
+  fakeChat,
+}) => {
+  // Lfm2.5 1.2B put `options` next to `questions`, not in each question (issue #316)
+  const args = {
+    questions: [{ header: 'What is TypeSafe?', question: 'Which part do you want?' }],
+    options: [{ label: 'Installation' }, { label: 'Usage' }],
+  };
+  const raw = `AI_InvalidToolInputError: Invalid input for tool ask_user: AI_TypeValidationError: Type validation failed: Value: ${JSON.stringify(args)}`;
+  await fakeChat([
+    { toolCall: { id: 'call-bad', name: 'ask_user', args } },
+    { toolResult: { id: 'call-bad', name: 'ask_user', error: raw } },
+    { content: 'TypeSafe Jev answers typed questions.' },
+  ]);
+  await page.goto('/');
+  await sendMessage(page, 'Tell me how to use TypeSafe Jev');
+
+  const chat = page.getByRole('main');
+  await expect(chat.getByText('TypeSafe Jev answers typed questions.')).toBeVisible();
+  const reason = chat.getByText(
+    'The model sent the questions in a format that the app cannot use.'
+  );
+  const openQuestionsLine = async () => {
+    await chat.getByRole('button', { name: /1 question set/ }).click();
+    const line = chat.getByRole('button', { name: /^Questions/ });
+    await expect(line).toContainText('Failed');
+    await line.click();
+    await expect(reason).toBeVisible();
+  };
+  await openQuestionsLine();
+  await expect(chat.getByText(raw)).toBeHidden();
+  await chat.getByRole('button', { name: 'Error details' }).click();
+  await expect(chat.getByText(raw)).toBeVisible();
+
+  // The stored reply shows the same after a reload
+  await page.reload();
+  const conversations = page.getByRole('navigation', { name: 'Conversations' });
+  await conversations
+    .getByRole('button', { name: 'Tell me how to use TypeSafe Jev', exact: true })
+    .click();
+  await openQuestionsLine();
+  await expect(chat.getByText(raw)).toBeHidden();
+});

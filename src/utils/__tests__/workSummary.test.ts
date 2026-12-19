@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ToolCallPart } from '../../types/ai-messages';
-import { shortToolName, toStoredToolCall, toolLabel, toolResultText } from '../toolResults';
+import {
+  isInvalidToolInput,
+  shortToolName,
+  toStoredToolCall,
+  toolLabel,
+  toolResultText,
+} from '../toolResults';
 import { currentStep, summarizeWork, thoughtLabel } from '../workSummary';
 
 const call = (overrides: Partial<ToolCallPart>): ToolCallPart => ({
@@ -279,6 +285,17 @@ describe('Kiro tool calls in the work row', () => {
       })
     ).toBe('one\n\ntwo');
     expect(toolResultText({ a: 1 })).toBe('{\n  "a": 1\n}');
+  });
+
+  it('finds a tool call whose input does not fit the tool, by the AI SDK error name', () => {
+    const invalid =
+      'AI_InvalidToolInputError: Invalid input for tool ask_user: AI_TypeValidationError: …';
+    expect(isInvalidToolInput({ status: 'error', result: invalid })).toBe(true);
+    // Other failures, and a tool that returned this text as its output, keep their display
+    expect(isInvalidToolInput({ status: 'error', result: 'Connection refused' })).toBe(false);
+    expect(isInvalidToolInput({ status: 'error', result: `Note: ${invalid}` })).toBe(false);
+    expect(isInvalidToolInput({ status: 'complete', result: invalid })).toBe(false);
+    expect(isInvalidToolInput({ status: 'error', result: { error: invalid } })).toBe(false);
   });
 
   it('stores a search with short snippets and at most 10 results', () => {

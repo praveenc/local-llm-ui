@@ -75,6 +75,43 @@ describe('ToolCall', () => {
     expect(screen.getByText('Connection refused')).toBeInTheDocument();
   });
 
+  it('gives a short reason for input that does not fit, with the raw error in the details', async () => {
+    const user = userEvent.setup();
+    const raw =
+      'AI_InvalidToolInputError: Invalid input for tool ask_user: AI_TypeValidationError: ' +
+      'Type validation failed: Value: {"questions":[{"header":"What is TypeSafe?"';
+    const { unmount } = renderStep(
+      part({ toolName: 'ask_user', status: 'error', result: raw, args: {} })
+    );
+    const line = screen.getByRole('button', { name: /^Questions/ });
+    expect(line).toHaveTextContent('Failed');
+    await user.click(line);
+    expect(
+      screen.getByText('The model sent the questions in a format that the app cannot use.')
+    ).toBeInTheDocument();
+    expect(screen.queryByText(raw)).not.toBeInTheDocument();
+    const details = screen.getByRole('button', { name: 'Error details' });
+    expect(details).toHaveAttribute('aria-expanded', 'false');
+    await user.click(details);
+    expect(details).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText(raw)).toBeInTheDocument();
+    unmount();
+
+    // Every tool gets the same handling, with a general reason
+    renderStep(
+      part({
+        toolName: 'fetch',
+        status: 'error',
+        result: 'AI_InvalidToolInputError: Invalid input for tool fetch: …',
+      })
+    );
+    await user.click(screen.getByRole('button', { name: /^fetch/ }));
+    expect(
+      screen.getByText('The model sent input that does not fit this tool.')
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Error details' })).toBeInTheDocument();
+  });
+
   it('shows the text of an MCP result, not its JSON', async () => {
     const user = userEvent.setup();
     renderStep(
