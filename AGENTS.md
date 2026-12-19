@@ -122,6 +122,8 @@ A user who already has `~/.local-llm-ui/providers.json` gets the new provider tu
 - An additive change (a new table, a new nullable column or a column with a default, a new index) keeps the `minCompatible` of the step before. An older app can still use the database.
 - A breaking change (a drop, a rename, a new NOT NULL column with no default, a changed meaning) sets `minCompatible` to the new version. An older app then refuses the database, so it never writes bad data.
 - Use `CREATE TABLE IF NOT EXISTS` and `CREATE INDEX IF NOT EXISTS`. A database whose version went back then migrates again with no error.
+- SQLite has no `ADD COLUMN IF NOT EXISTS`. Read `PRAGMA table_info(<table>)` first and add the column only when it is missing. Otherwise a database whose version went back fails with "duplicate column name".
+- A new or narrower `UNIQUE` or `CHECK` constraint is a breaking change: raise `minCompatible`. The structure check does not compare constraints, so only the marker protects an older app.
 - Add a test in `server/storage/__tests__/db.test.ts`.
 
 ## Tests
