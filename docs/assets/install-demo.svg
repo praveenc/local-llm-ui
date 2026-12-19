@@ -31,7 +31,7 @@ text{font-family:'JetBrains Mono','Cascadia Code','SF Mono',Consolas,'DejaVu San
 <rect class="wipe w3" x="131.2" y="110" width="109.2" height="21" fill="#0f2438"/>
 <text class="ln l4" xml:space="preserve" x="22" y="146" textLength="109.2" lengthAdjust="spacing"><tspan fill="#ffcc00">$ </tspan><tspan fill="#ffffff">npm run dev</tspan></text>
 <rect class="wipe w4" x="131.2" y="131" width="109.2" height="21" fill="#0f2438"/>
-<text class="ln l5" xml:space="preserve" x="22" y="167" textLength="201.6" lengthAdjust="spacing"><tspan fill="#ffffff">&gt; local-llm-ui@2.1.1 dev</tspan></text>
+<text class="ln l5" xml:space="preserve" x="22" y="167" textLength="201.6" lengthAdjust="spacing"><tspan fill="#ffffff">&gt; local-llm-ui@2.1.2 dev</tspan></text>
 <text class="ln l6" xml:space="preserve" x="22" y="188" textLength="50.4" lengthAdjust="spacing"><tspan fill="#ffffff">&gt; vite</tspan></text>
 <text class="ln l7" xml:space="preserve" x="22" y="209" textLength="252" lengthAdjust="spacing"><tspan fill="#ffffff">  VITE v8.3.6  ready in 300 ms</tspan></text>
 <text class="ln l8" xml:space="preserve" x="22" y="230" textLength="302.4" lengthAdjust="spacing"><tspan fill="#82aaff">  ➜  Local:   http://localhost:5173/</tspan></text>

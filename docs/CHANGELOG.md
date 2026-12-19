@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.2] - 2026-12-19
+
+PR numbers link to GitHub.
+
+Version 2.1.2 fixes one problem in 2.1.1. The app refused to start on every chat database from a newer app version, also on a database that it can use. Now the app refuses only an incompatible database.
+
+**Upgrade notes.**
+
+- No manual step is necessary. The app writes a schema marker into the chat database the next time a migration runs.
+- If 2.1.1 refused your database and you changed it by hand, you can keep it as it is. The app opens it.
+
 ### 2026-12
 
 #### Fixed
@@ -981,7 +992,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.1...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.2...HEAD
+[2.1.2]: https://github.com/praveenc/local-llm-ui/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/praveenc/local-llm-ui/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/praveenc/local-llm-ui/compare/v2.0.0...v2.1.0
 [2.0.0]: https://github.com/praveenc/local-llm-ui/compare/v1.10.0...v2.0.0
