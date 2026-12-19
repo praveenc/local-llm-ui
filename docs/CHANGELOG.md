@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Fixed
+
+- In a reply with tool calls, the text of each step now starts in a new paragraph. Before, the last sentence of one step and the first sentence of the next step ran together while the reply streamed, for example "clear guidance.I've attempted" ([#320])
+
 ## [2.1.2] - 2026-12-19
 
 PR numbers link to GitHub.
@@ -839,6 +845,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#320]: https://github.com/praveenc/local-llm-ui/pull/320
 [#314]: https://github.com/praveenc/local-llm-ui/pull/314
 [#311]: https://github.com/praveenc/local-llm-ui/pull/311
 [#310]: https://github.com/praveenc/local-llm-ui/pull/310
