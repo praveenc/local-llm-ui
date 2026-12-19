@@ -19,6 +19,35 @@ test('a reply streams in and the chat is still there after a reload', async ({
   await expect(chat.getByText('Hello from the fake model.')).toBeVisible();
 });
 
+test('the text of each reply step starts a new paragraph, live and after a reload', async ({
+  page,
+  fakeChat,
+}) => {
+  const result = { results: [{ title: 'A result', url: 'https://example.com', content: 'Text' }] };
+  await fakeChat([
+    { content: 'Checking the step ' },
+    { content: 'separator first.' },
+    { toolCall: { id: 'call-1', name: 'webSearch', args: { query: 'steps' } } },
+    { toolResult: { id: 'call-1', name: 'webSearch', result } },
+    { content: 'The separator check is done.' },
+  ]);
+  await page.goto('/');
+  await sendMessage(page, 'Check the step separator');
+  const chat = page.getByRole('main');
+  const first = chat.getByText('Checking the step separator first.', { exact: true });
+  const second = chat.getByText('The separator check is done.', { exact: true });
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+
+  await page.reload();
+  const conversations = page.getByRole('navigation', { name: 'Conversations' });
+  await conversations
+    .getByRole('button', { name: 'Check the step separator', exact: true })
+    .click();
+  await expect(first).toBeVisible();
+  await expect(second).toBeVisible();
+});
+
 test('the inference sliders have names and move with the keyboard', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Inference settings' }).click();

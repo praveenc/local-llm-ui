@@ -993,6 +993,11 @@ export function useChat({
 
             // Handle regular content
             if (parsed.content) {
+              // The text after a tool step or thinking starts a new paragraph, as after a
+              // reload, where each text part is its own block (#317)
+              if (fullContent && replyParts[replyParts.length - 1]?.type !== 'text') {
+                fullContent += '\n\n';
+              }
               fullContent += parsed.content as string;
               appendStreamText(replyParts, 'text', parsed.content as string);
               showAssistantMessage();

@@ -305,7 +305,7 @@ describe('useChat: a stopped or failed reply (#134)', () => {
     const rows = await stored(a);
     expect(rows[2]).toMatchObject({ parts: [{ type: 'text', text: 'q2' }], partsVersion: 1 });
     expect(rows[3]).toMatchObject({
-      content: '<think>Plan</think>\nLet me look.Found it.',
+      content: '<think>Plan</think>\nLet me look.\n\nFound it.',
       parts: [
         { type: 'reasoning', text: 'Plan' },
         { type: 'text', text: 'Let me look.' },

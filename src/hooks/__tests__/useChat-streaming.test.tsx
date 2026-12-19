@@ -207,6 +207,48 @@ describe('useChat streaming', () => {
     expect(stored.toolCalls[0]).not.toHaveProperty('type');
   });
 
+  it('starts the text of each step in a new paragraph, and joins the chunks of one step', async () => {
+    const event = (payload: unknown) => encoder.encode(`data: ${JSON.stringify(payload)}\n`);
+    const lines = [
+      chunk('Let me '),
+      chunk('look.'),
+      event({ toolCall: { id: 'a', name: 'fetch', args: { url: 'https://a.test' } } }),
+      event({ toolResult: { id: 'a', result: 'page' } }),
+      chunk('Found '),
+      chunk('it.'),
+    ];
+    let i = 0;
+    const reader = {
+      read: vi.fn(async () =>
+        i < lines.length ? { done: false, value: lines[i++] } : { done: true, value: undefined }
+      ),
+    };
+    globalThis.fetch = vi.fn(async () => ({
+      ok: true,
+      body: { getReader: () => reader },
+    })) as never;
+    addMessageMock.mockClear();
+
+    const { result } = renderHook(() => useChat(options));
+    await act(async () => {
+      await result.current.sendMessage('hello');
+    });
+
+    expect(lastAssistant(result.current.messages)).toBe('Let me look.\n\nFound it.');
+    const stored = addMessageMock.mock.calls
+      .map(([input]) => input)
+      .find((input) => input.role === 'assistant') as {
+      content: string;
+      parts: Array<{ type: string; text?: string }>;
+    };
+    expect(stored.content).toBe('Let me look.\n\nFound it.');
+    // The stored parts keep the text of each step as it came
+    expect(stored.parts.filter((p) => p.type === 'text').map((p) => p.text)).toEqual([
+      'Let me look.',
+      'Found it.',
+    ]);
+  });
+
   it('sends a Mantle chat with the key and region from the preferences, with no model fetch', async () => {
     localStorage.clear();
     localStorage.setItem(
