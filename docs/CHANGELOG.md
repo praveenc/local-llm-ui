@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.1.3] - 2026-12-19
+
+PR numbers link to GitHub.
+
+Version 2.1.3 fixes two problems in replies with tool calls. The text of separate steps no longer runs together while a reply streams. A tool call with input that does not fit the tool now shows a short reason, not the raw error.
+
+**Upgrade notes.**
+
+- No manual step is necessary.
+- Replies that you saved with 2.x already show their steps apart after a reload. Replies from before 2.0 keep the joined text.
+
 ### 2026-12
 
 #### Fixed
@@ -1001,7 +1012,8 @@ PR numbers link to GitHub.
 [#21]: https://github.com/praveenc/local-llm-ui/pull/21
 [#19]: https://github.com/praveenc/local-llm-ui/pull/19
 [#16]: https://github.com/praveenc/local-llm-ui/pull/16
-[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.2...HEAD
+[Unreleased]: https://github.com/praveenc/local-llm-ui/compare/v2.1.3...HEAD
+[2.1.3]: https://github.com/praveenc/local-llm-ui/compare/v2.1.2...v2.1.3
 [2.1.2]: https://github.com/praveenc/local-llm-ui/compare/v2.1.1...v2.1.2
 [2.1.1]: https://github.com/praveenc/local-llm-ui/compare/v2.1.0...v2.1.1
 [2.1.0]: https://github.com/praveenc/local-llm-ui/compare/v2.0.0...v2.1.0
