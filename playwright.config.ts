@@ -62,8 +62,9 @@ export default defineConfig({
       timeout: 60_000,
     },
     {
-      // make verify builds first; a plain `make e2e` builds only when a part of the build is missing
-      command: `(test -f dist/index.html -a -f dist-server/main.js || npm run build) && node dist-server/main.js --port ${STANDALONE_PORT} --no-open`,
+      // make verify builds first; a plain `make e2e` builds only when a part of the build is missing.
+      // No type check here: npm run build does it
+      command: `(test -f dist/index.html -a -f dist-server/main.js || (npx vite build && npx vite build --ssr server/main.ts --outDir dist-server)) && node dist-server/main.js --port ${STANDALONE_PORT} --no-open`,
       url: `http://localhost:${STANDALONE_PORT}`,
       reuseExistingServer: false,
       env: { HOME: STANDALONE_HOME },
