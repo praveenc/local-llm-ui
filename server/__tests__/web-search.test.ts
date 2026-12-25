@@ -1,8 +1,10 @@
 // @vitest-environment node
+import { asSchema } from 'ai';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   SearchError,
+  createWebSearchTool,
   getWebSearchProviders,
   nextMonthlyReset,
   searchWeb,
@@ -138,8 +140,12 @@ describe('searchWeb', () => {
     expect(url).toBe('https://api.exa.ai/search');
     expect((init?.headers as Record<string, string>)['x-api-key']).toBe('e-key');
     const body = JSON.parse(String(init?.body));
-    expect(body).toMatchObject({ query: 'test', numResults: 5, contents: { highlights: {} } });
-    expect(body.startPublishedDate).toBeUndefined();
+    expect(body).toEqual({
+      query: 'test',
+      type: 'auto',
+      numResults: 8,
+      contents: { highlights: true },
+    });
     expect(output.results).toEqual([
       {
         title: 'https://example.com/b',
@@ -148,6 +154,50 @@ describe('searchWeb', () => {
         publishedDate: '2026-10-01T00:00:00.000Z',
       },
     ]);
+  });
+
+  it('sends the objective to Exa, and not to the fallback provider', async () => {
+    fetchMock.mockResolvedValueOnce(json(503, {})).mockResolvedValueOnce(json(200, TAVILY_OK));
+    const { execute } = createWebSearchTool([
+      { provider: 'exa', apiKey: 'e' },
+      { provider: 'tavily', apiKey: 't' },
+    ]);
+    await execute?.(
+      { query: 'test', objective: ` ${'x'.repeat(5000)}` },
+      { toolCallId: 'c1', messages: [], context: {} }
+    );
+    const [exa, tavily] = fetchMock.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+    expect(exa.objective).toBe('x'.repeat(4096));
+    expect(tavily).not.toHaveProperty('objective');
+  });
+
+  it('limits the Exa text of all results together, and keeps short excerpts whole', async () => {
+    const result = (id: string, length: number) => ({
+      url: `https://example.com/${id}`,
+      highlights: [id.repeat(length)],
+    });
+    fetchMock.mockResolvedValueOnce(
+      json(200, { results: [result('a', 20_000), result('b', 1000), result('c', 9000)] })
+    );
+    const output = await searchWeb([{ provider: 'exa', apiKey: 'e' }], 'test');
+    expect(output.results.map((r) => [r.url.at(-1), r.content.length])).toEqual([
+      ['a', 5500],
+      ['b', 1000],
+      ['c', 5500],
+    ]);
+  });
+
+  it('gives the notices of Exa to the model, and not the warnings', async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(200, {
+        ...EXA_OK,
+        notices: [{ code: 'RESTRICTIONS_RELAXED', message: 'The quotes were removed.' }, {}],
+        warnings: [{ code: 'IGNORED_FIELD', message: 'For the developer' }],
+      })
+    );
+    const output = await searchWeb([{ provider: 'exa', apiKey: 'e' }], 'test');
+    expect(output.notices).toEqual(['The quotes were removed.']);
+    expect(JSON.stringify(output)).not.toContain('For the developer');
   });
 
   it('uses the Exa text when the highlights are empty', async () => {
@@ -256,6 +306,34 @@ describe('searchWeb', () => {
       )
     ).rejects.toThrow('Aborted');
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('createWebSearchTool', () => {
+  const now = new Date(2026, 11, 24, 12);
+  const exa = { provider: 'exa', apiKey: 'e' } as const;
+  const brave = { provider: 'brave', apiKey: 'b' } as const;
+
+  it('tells the model the date with each provider', () => {
+    expect(createWebSearchTool([brave], now).description).toContain('Today is 24 December 2026.');
+    expect(createWebSearchTool([exa], now).description).toContain('Today is 24 December 2026.');
+  });
+
+  it('asks for an objective only when Exa is the primary provider', async () => {
+    const schema = (tool: ReturnType<typeof createWebSearchTool>) =>
+      asSchema(tool.inputSchema).jsonSchema;
+    expect(await schema(createWebSearchTool([exa, brave], now))).toMatchObject({
+      required: ['query', 'objective'],
+    });
+    const other = await schema(createWebSearchTool([brave, exa], now));
+    expect(other).toMatchObject({ required: ['query'] });
+    expect(other.properties).not.toHaveProperty('objective');
+  });
+
+  it('accepts a call with no objective from a small model', async () => {
+    const { validate } = asSchema(createWebSearchTool([exa], now).inputSchema);
+    expect(await validate?.({ query: 'test' })).toMatchObject({ success: true });
+    expect(await validate?.({ query: 'test', objective: null })).toMatchObject({ success: true });
   });
 });
 

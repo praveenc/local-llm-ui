@@ -718,7 +718,7 @@ const ChatContainer = ({
                         getTextContent(message).trim().length === 0;
                       const switchedTo = modelSwitches.get(index);
                       return (
-                        <Fragment key={message.id}>
+                        <Fragment key={message.renderKey ?? message.id}>
                           {switchedTo && <ModelSwitchDivider label={switchedTo} />}
                           <Message from={message.role} data-message-index={index}>
                             {message.role === 'user' && files.length > 0 && (

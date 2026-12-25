@@ -48,6 +48,10 @@ The free credits and the monthly quotas of all three providers reset on the firs
 
 Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
 
+With Exa as the primary provider, the model writes each search as a sentence that describes the page to find. It also writes the goal of the search, for example which sources to rank first and which facts to find. The app sends both to Exa. The app tells the model not to put your personal details in the goal, but a model can make mistakes. For a chat with private data, turn web search off. Brave Search and Tavily get only the query.
+
+An Exa search returns 8 results. It costs the same credit as a search with 5 results, but it gives the model more text to read. A model with a small context window fills it sooner.
+
 The model decides how many searches it makes. For a wide question, it often splits the question into several searches, one for each part. To limit this, lower **Max Tool Steps** or ask for one search in your message.
 
 ## Questions from the model

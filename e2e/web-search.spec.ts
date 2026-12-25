@@ -58,3 +58,31 @@ test('a fallback after a rate limit shows a warning toast', async ({ page, fakeC
     .filter({ hasText: 'Web search used Tavily' });
   await expect(toast).toContainText('Exa: Too many requests at a time.');
 });
+
+test('the step of an Exa search shows the query and the 8 results', async ({ page, fakeChat }) => {
+  const query = 'Release notes of the latest Node.js LTS version';
+  const results = Array.from({ length: 8 }, (_, i) => ({
+    title: `Exa result ${i + 1}`,
+    url: `https://site${i + 1}.example.com`,
+    content: 'Text',
+  }));
+  const objective = 'Rank the official website first. Find the version number.';
+  await fakeChat([
+    { toolCall: { id: 'call-1', name: 'webSearch', args: { objective, query } } },
+    {
+      toolResult: { id: 'call-1', name: 'webSearch', result: { query, provider: 'exa', results } },
+    },
+    { content: 'Done.' },
+  ]);
+  await page.goto('/');
+  await sendMessage(page, 'What is in the latest Node.js LTS?');
+
+  const chat = page.getByRole('main');
+  await chat.getByRole('button', { name: /1 search/ }).click();
+  const step = chat.getByRole('button', { name: /Web search/ });
+  await expect(step).toContainText(query);
+  await expect(step).toContainText('8 results · Exa');
+  await expect(step).not.toContainText(objective);
+  await step.click();
+  await expect(chat.getByRole('link', { name: /Exa result 8/ })).toBeVisible();
+});

@@ -41,6 +41,8 @@ export interface WebSearchOutput {
   /** Provider that returned the results. Not set when all providers failed. */
   provider?: WebSearchProvider;
   results: WebSearchResult[];
+  /** What Exa tells the model about these results, for example that it relaxed a restriction */
+  notices?: string[];
   /** Providers that failed before a provider returned results, or all of them */
   failures?: string[];
   /** The same failures with their kind, for the browser's toasts */
@@ -55,6 +57,13 @@ export const WEB_SEARCH_KEY_REQUIRED_ERROR =
 const MAX_RESULTS = 5;
 const MAX_CONTENT_CHARS = 1500;
 const MAX_ERROR_CHARS = 200;
+// Exa includes the text of 10 results in the price of a search, so 8 results cost the same as 5
+const EXA_RESULTS = 8;
+/** Exa sets the length of each excerpt. This is the limit for all of them, for small models. */
+const EXA_TOTAL_CHARS = 12_000;
+/** The limit of the Exa API */
+const EXA_OBJECTIVE_CHARS = 4096;
+const MAX_NOTICES = 3;
 const REQUEST_TIMEOUT_MS = 15_000;
 
 const TIME_RANGE_DAYS: Record<TimeRange, number> = { day: 1, week: 7, month: 31, year: 365 };
@@ -88,19 +97,58 @@ export function getWebSearchProviders(headers: IncomingHttpHeaders): WebSearchPr
   return providers;
 }
 
-export function createWebSearchTool(providers: WebSearchProviderKey[]) {
+interface WebSearchInput {
+  query: string;
+  timeRange?: TimeRange;
+  objective?: string;
+}
+
+/**
+ * The `webSearch` tool. Exa searches by meaning, so when Exa is the primary provider the model
+ * gets the rules of https://exa.ai/docs/search/best-practices and an `objective` field. A
+ * fallback provider gets the same query without the objective.
+ */
+export function createWebSearchTool(providers: WebSearchProviderKey[], now = new Date()) {
+  const exaFirst = providers[0]?.provider === 'exa';
+  const today = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' });
+  const base = z.object({
+    query: z
+      .string()
+      .min(1)
+      .max(400)
+      .describe(
+        exaFirst
+          ? 'One natural-language sentence that describes the web page to find: the subject, the type of source, and the time period if it matters. Example: "Release notes of the latest Node.js LTS version on the official Node.js website". Do not write a list of keywords or search operators.'
+          : 'The search query'
+      ),
+    timeRange: z
+      .enum(['day', 'week', 'month', 'year'])
+      .optional()
+      .describe(
+        exaFirst
+          ? 'Removes all pages published before this recent time range. Use it only when older pages are of no use. If new pages are only better, write the time period in the query instead.'
+          : 'Only return results published within this recent time range'
+      ),
+  });
+  const inputSchema: z.ZodType<WebSearchInput> = exaFirst
+    ? base.extend({
+        // The schema says "required", but a small model that leaves it out still gets its search
+        objective: z
+          .preprocess((value) => (typeof value === 'string' ? value : ''), z.string())
+          .describe(
+            'The goal of this search, in one to three sentences: which sources to rank first, which to leave out, and which facts or numbers to find. Do not include personal details of the user.'
+          ),
+      })
+    : base;
   return tool({
     description:
-      'Search the web for current information. Returns the top results, each with a title, URL, and text excerpt.',
-    inputSchema: z.object({
-      query: z.string().min(1).max(400).describe('The search query'),
-      timeRange: z
-        .enum(['day', 'week', 'month', 'year'])
-        .optional()
-        .describe('Only return results published within this recent time range'),
-    }),
-    execute: ({ query, timeRange }, { abortSignal }) =>
-      searchWeb(providers, query, timeRange, abortSignal),
+      `Search the web for current information. Today is ${today}. Returns the top results, each with a title, URL, and text excerpt.` +
+      (exaFirst
+        ? ' Start with one search. If the question has separate parts, make one search for each part. Search again only when a necessary fact is missing. Do not repeat a search in other words.'
+        : ''),
+    inputSchema,
+    execute: ({ query, timeRange, objective }, { abortSignal }) =>
+      searchWeb(providers, query, timeRange, abortSignal, objective),
   });
 }
 
@@ -113,7 +161,9 @@ export async function searchWeb(
   providers: WebSearchProviderKey[],
   query: string,
   timeRange?: TimeRange,
-  abortSignal?: AbortSignal
+  abortSignal?: AbortSignal,
+  /** The goal of the search. Only Exa gets it. */
+  objective?: string
 ): Promise<WebSearchOutput> {
   const issues: WebSearchIssue[] = [];
 
@@ -121,8 +171,8 @@ export async function searchWeb(
     const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
     const signal = abortSignal ? AbortSignal.any([abortSignal, timeout]) : timeout;
     try {
-      const results = await SEARCHERS[provider](apiKey, query, timeRange, signal);
-      return { query, provider, results, ...(issues.length > 0 && failureFields(issues)) };
+      const found = await SEARCHERS[provider](apiKey, query, timeRange, signal, objective);
+      return { query, provider, ...found, ...(issues.length > 0 && failureFields(issues)) };
     } catch (error) {
       if (abortSignal?.aborted) throw error;
       const issue = toIssue(provider, error);
@@ -151,8 +201,9 @@ type Searcher = (
   apiKey: string,
   query: string,
   timeRange: TimeRange | undefined,
-  signal: AbortSignal
-) => Promise<WebSearchResult[]>;
+  signal: AbortSignal,
+  objective?: string
+) => Promise<Pick<WebSearchOutput, 'results' | 'notices'>>;
 
 // ─── Brave Search ────────────────────────────────────────────────────────────
 // https://api-dashboard.search.brave.com/api-reference/web/search/get
@@ -184,12 +235,13 @@ const searchBrave: Searcher = async (apiKey, query, timeRange, signal) => {
     signal
   )) as BraveResponse | undefined;
 
-  return toResults(body?.web?.results, (r) => ({
+  const results = toResults(body?.web?.results, (r) => ({
     title: r.title,
     url: r.url,
     content: [r.description, ...(r.extra_snippets ?? [])],
     publishedDate: r.page_age,
   }));
+  return { results };
 };
 
 // ─── Exa ─────────────────────────────────────────────────────────────────────
@@ -203,9 +255,12 @@ interface ExaResponse {
     highlights?: string[];
     text?: string;
   }>;
+  /** Written for the model. `warnings` are for the developer, so they do not go to the model. */
+  notices?: Array<{ message?: string }>;
 }
 
-const searchExa: Searcher = async (apiKey, query, timeRange, signal) => {
+const searchExa: Searcher = async (apiKey, query, timeRange, signal, objective) => {
+  const goal = objective?.trim().slice(0, EXA_OBJECTIVE_CHARS);
   const body = (await requestJson(
     'https://api.exa.ai/search',
     {
@@ -213,21 +268,35 @@ const searchExa: Searcher = async (apiKey, query, timeRange, signal) => {
       headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey },
       body: JSON.stringify({
         query,
+        ...(goal && { objective: goal }),
         type: 'auto',
-        numResults: MAX_RESULTS,
-        contents: { highlights: { maxCharacters: MAX_CONTENT_CHARS } },
+        numResults: EXA_RESULTS,
+        contents: { highlights: true },
         ...(timeRange && { startPublishedDate: startOf(timeRange) }),
       }),
     },
     signal
   )) as ExaResponse | undefined;
 
-  return toResults(body?.results, (r) => ({
-    title: r.title,
-    url: r.url,
-    content: r.highlights?.length ? r.highlights : [r.text],
-    publishedDate: r.publishedDate,
-  }));
+  const results = toResults(
+    body?.results,
+    (r) => ({
+      title: r.title,
+      url: r.url,
+      content: r.highlights?.length ? r.highlights : [r.text],
+      publishedDate: r.publishedDate,
+    }),
+    EXA_TOTAL_CHARS
+  );
+  const notices = (Array.isArray(body?.notices) ? body.notices : [])
+    .map((n) => n?.message)
+    .filter((m): m is string => typeof m === 'string' && m.trim().length > 0)
+    .slice(0, MAX_NOTICES)
+    .map((m) => m.slice(0, MAX_ERROR_CHARS));
+  return {
+    results: shareContent(results, EXA_TOTAL_CHARS),
+    ...(notices.length > 0 && { notices }),
+  };
 };
 
 // ─── Tavily ──────────────────────────────────────────────────────────────────
@@ -258,12 +327,13 @@ const searchTavily: Searcher = async (apiKey, query, timeRange, signal) => {
     signal
   )) as TavilyResponse | undefined;
 
-  return toResults(body?.results, (r) => ({
+  const results = toResults(body?.results, (r) => ({
     title: r.title,
     url: r.url,
     content: [r.content],
     publishedDate: r.published_date ?? undefined,
   }));
+  return { results };
 };
 
 const SEARCHERS: Record<WebSearchProvider, Searcher> = {
@@ -282,7 +352,11 @@ interface RawResult {
 }
 
 /** Map provider results to the shared shape. Drops results that have no URL. */
-function toResults<T>(items: T[] | undefined, map: (item: T) => RawResult): WebSearchResult[] {
+function toResults<T>(
+  items: T[] | undefined,
+  map: (item: T) => RawResult,
+  maxChars = MAX_CONTENT_CHARS
+): WebSearchResult[] {
   const results: WebSearchResult[] = [];
   for (const item of items ?? []) {
     const { title, url, content, publishedDate } = map(item);
@@ -293,11 +367,27 @@ function toResults<T>(items: T[] | undefined, map: (item: T) => RawResult): WebS
     results.push({
       title: title?.trim() || url,
       url,
-      content: text.slice(0, MAX_CONTENT_CHARS),
+      content: text.slice(0, maxChars),
       ...(publishedDate && { publishedDate }),
     });
   }
   return results;
+}
+
+/**
+ * Cut the content of the results to `total` characters together. A short excerpt stays whole,
+ * and the long ones share what is left, so no result loses all its text.
+ */
+function shareContent(results: WebSearchResult[], total: number): WebSearchResult[] {
+  const limits = new Map<WebSearchResult, number>();
+  let left = total;
+  const shortestFirst = results.toSorted((a, b) => a.content.length - b.content.length);
+  shortestFirst.forEach((result, i) => {
+    const limit = Math.min(result.content.length, Math.floor(left / (results.length - i)));
+    limits.set(result, limit);
+    left -= limit;
+  });
+  return results.map((r) => ({ ...r, content: r.content.slice(0, limits.get(r)) }));
 }
 
 async function requestJson(
