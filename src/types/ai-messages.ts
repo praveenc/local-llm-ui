@@ -77,6 +77,8 @@ export type MessagePart = TextPart | ReasoningPart | FilePart | ToolCallPart;
  */
 export interface UIMessage {
   id: string;
+  /** The id from before the save. The chat keeps it as the React key, so an open row stays open. */
+  renderKey?: string;
   role: 'user' | 'assistant' | 'system';
   parts: MessagePart[];
   createdAt?: Date;

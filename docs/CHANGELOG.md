@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 #### Fixed
 
 - The **Import** button in the Saved Prompts dialog now has an icon with an arrow that points into a box. Before, the arrow pointed out, as in an export icon ([#330])
+- A step that you open above an answer now stays open when the app saves the reply. Before, it closed if you opened it right after the answer ended ([#331])
 
 ## [2.1.3] - 2026-12-19
 

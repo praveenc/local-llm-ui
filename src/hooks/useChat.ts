@@ -766,6 +766,7 @@ export function useChat({
           const shown: UIMessage = {
             ...assistantMessage,
             id: saved.id,
+            renderKey: assistantMessage.id,
             // flushOnAbort ran first: no tool call in the parts is pending
             parts,
             ...(partialReasoningMs && { reasoningMs: partialReasoningMs }),
@@ -1071,7 +1072,9 @@ export function useChat({
         // reply (#181).
         replyStore.editMessages(currentConversationId, (prev) =>
           withFilesNotKept(
-            prev.map((m) => (m.id === assistantMessage.id ? { ...m, id: saved.id } : m)),
+            prev.map((m) =>
+              m.id === assistantMessage.id ? { ...m, id: saved.id, renderKey: m.id } : m
+            ),
             savedUser?.id ?? userMessage.id,
             savedUser?.attachments?.map((a) => a.kept) ?? []
           )

@@ -48,6 +48,36 @@ test('the text of each reply step starts a new paragraph, live and after a reloa
   await expect(second).toBeVisible();
 });
 
+test('a step that the user opens stays open when the reply is saved', async ({
+  page,
+  fakeChat,
+}) => {
+  const result = { results: [{ title: 'A result', url: 'https://example.com', content: 'Text' }] };
+  await fakeChat([
+    { toolCall: { id: 'call-1', name: 'webSearch', args: { query: 'open steps' } } },
+    { toolResult: { id: 'call-1', name: 'webSearch', result } },
+    { content: 'The open step check is done.' },
+  ]);
+  // Hold the save of the reply until the step is open
+  let save = () => {};
+  const opened = new Promise<void>((resolve) => (save = resolve));
+  await page.route('**/api/storage/messages.add', async (route) => {
+    if (route.request().postData()?.includes('The open step check is done.')) await opened;
+    await route.continue();
+  });
+  await page.goto('/');
+  await sendMessage(page, 'Check the open step');
+
+  const chat = page.getByRole('main');
+  await chat.getByRole('button', { name: /1 search/ }).click();
+  const step = chat.getByRole('button', { name: /Web search/ });
+  await expect(step).toBeVisible();
+  save();
+  // The buttons under the reply show after the save
+  await expect(chat.getByRole('button', { name: 'Helpful', exact: true })).toBeVisible();
+  await expect(step).toBeVisible();
+});
+
 test('the inference sliders have names and move with the keyboard', async ({ page }) => {
   await page.goto('/');
   await page.getByRole('button', { name: 'Inference settings' }).click();
