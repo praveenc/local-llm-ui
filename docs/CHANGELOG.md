@@ -15,13 +15,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Changed
 
-- Web search with Exa as the primary provider: the model now describes the page that it wants in a sentence, and tells Exa the goal of the search. Exa now returns 8 results in place of 5, and sets the length of each excerpt. Each search costs the same credit as before ([#331])
-- The model now knows today's date when web search is on, with all three providers. Before, it could search for old dates ([#331])
+- Web search with Exa as the primary provider: the model now describes the page that it wants in a sentence, and tells Exa the goal of the search. Exa now returns 8 results in place of 5, and sets the length of each excerpt. Each search costs the same credit as before ([#333])
+- The model now knows today's date when web search is on, with all three providers. Before, it could search for old dates ([#333])
 
 #### Fixed
 
 - The **Import** button in the Saved Prompts dialog now has an icon with an arrow that points into a box. Before, the arrow pointed out, as in an export icon ([#330])
-- A step that you open above an answer now stays open when the app saves the reply. Before, it closed if you opened it right after the answer ended ([#331])
+- A step that you open above an answer now stays open when the app saves the reply. Before, it closed if you opened it right after the answer ended ([#333])
 
 ## [2.1.3] - 2026-12-19
 
@@ -873,7 +873,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
-[#331]: https://github.com/praveenc/local-llm-ui/pull/331
+[#333]: https://github.com/praveenc/local-llm-ui/pull/333
 [#330]: https://github.com/praveenc/local-llm-ui/pull/330
 [#321]: https://github.com/praveenc/local-llm-ui/pull/321
 [#320]: https://github.com/praveenc/local-llm-ui/pull/320
