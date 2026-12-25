@@ -610,11 +610,13 @@ The `webSearch` tool calls Brave Search, Exa, or Tavily with `fetch`. It replace
 
 3. **The tool does not throw when all providers fail**: it returns `{ results: [], failures, error }`. The model can then tell the user that the search failed, and the tool card shows the error.
 
-4. **Small results**: 5 results, and up to 1,500 characters of text for each. Exa uses `contents.highlights` (no extra cost), not full page text.
+4. **Small results**: Brave Search and Tavily give 5 results, with up to 1,500 characters of text for each. Exa gives 8 results, with up to 12,000 characters for all of them together. The price of an Exa search includes the text of 10 results, so 8 cost the same as 5. Exa uses `contents.highlights: true`, not full page text: Exa then sets the length of each excerpt.
 
 5. **Server only**: the three APIs do not send `Access-Control-Allow-Origin`, so a browser cannot call them directly.
 
-6. **Brave terms**: the Brave terms do not let an app store or cache search results. Tool results stay with the chat history in the local database on the user's own computer. No remote service keeps them.
+6. **Exa searches by meaning** (2026-12-24, from [Exa's best practices](https://exa.ai/docs/search/best-practices)): when Exa is the primary provider, the tool asks the model for a sentence that describes the page, not for keywords. It also asks for an `objective`: the goal of the search. The schema lists `objective` as required, but the server accepts a call without it, because small models leave fields out. A fallback provider does not get the objective. Exa's `notices` go to the model. Its `warnings` do not.
+
+7. **Brave terms**: the Brave terms do not let an app store or cache search results. Tool results stay with the chat history in the local database on the user's own computer. No remote service keeps them.
 
 ---
 
