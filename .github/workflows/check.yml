@@ -34,9 +34,12 @@ jobs:
           path: node_modules/.cache
           key: lint-${{ hashFiles('package-lock.json', 'eslint.config.js', '.prettierrc*') }}-${{ github.sha }}
           restore-keys: lint-${{ hashFiles('package-lock.json', 'eslint.config.js', '.prettierrc*') }}-
-      # Content strategy: a checkout gives each file a new time, so the default (time) finds no hits
-      - run: npm run lint -- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/
-      - run: npm run format:check -- --cache --cache-strategy content
+      # Content strategy: a checkout gives each file a new time, so the default (time) finds no hits.
+      # Both run at the same time. The step waits for both, so it shows the problems of both.
+      - run: |
+          npm run lint -- --cache --cache-strategy content --cache-location node_modules/.cache/eslint/ & lint=$!
+          npm run format:check -- --cache --cache-strategy content || format=$?
+          wait $lint && exit ${format:-0}
 
   test:
     name: test (${{ matrix.shard }}/3)
