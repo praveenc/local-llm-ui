@@ -56,7 +56,7 @@ import {
   parseKiroPermissionResult,
 } from '../utils/kiroPermissions';
 import { isKiroChatInSync, parseKiroSessionStamp } from '../utils/kiroSessions';
-import { checkableServers } from '../utils/mcpServers';
+import { activeMCPServers } from '../utils/mcpServers';
 import { getMediaTypeFromFormat } from '../utils/mediaTypes';
 import {
   type StoredPart,
@@ -563,7 +563,7 @@ export function useChat({
           }
 
           // Add the MCP servers that are enabled and complete (never one that is half typed)
-          const enabledMCPServers = useTools ? checkableServers(prefs.mcpServers) : [];
+          const enabledMCPServers = useTools ? activeMCPServers(prefs) : [];
           if (enabledMCPServers.length > 0) {
             requestBody.mcpServers = enabledMCPServers;
           }

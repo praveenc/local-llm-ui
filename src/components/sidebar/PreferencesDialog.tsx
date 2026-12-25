@@ -41,6 +41,7 @@ import type {
 } from '../../utils/preferences';
 import { PROVIDER_SELECTION_MESSAGES, normalizeProviders } from '../../utils/providerSelection';
 import { WEB_SEARCH_KEY_FIELDS } from '../../utils/webSearch';
+import { BuiltInFetch } from './BuiltInFetch';
 import { ColorThemePicker } from './ColorThemePicker';
 import { MCPServerSettings } from './MCPServerSettings';
 import { ProviderSettings } from './ProviderSettings';
@@ -477,7 +478,12 @@ export function PreferencesDialog({
               <WebSearchSettings preferences={preferences} onUpdate={updatePreference} />
             </TabsContent>
 
-            <TabsContent value="mcp" className="mt-0">
+            <TabsContent value="mcp" className="mt-0 space-y-6">
+              <BuiltInFetch
+                enabled={preferences.builtInFetch}
+                onEnabledChange={(on) => updatePreference('builtInFetch', on)}
+                servers={preferences.mcpServers}
+              />
               <MCPServerSettings
                 servers={preferences.mcpServers || {}}
                 onChange={(mcpServers) => updatePreference('mcpServers', mcpServers)}

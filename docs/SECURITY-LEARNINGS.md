@@ -175,6 +175,19 @@ The check removes the trailing dots of the host first. DNS reads `localhost.` as
 
 **Accepted risk**: `read` returns the secrets of the files to the page of the app for the keys that it selects. Anyone who can open the app can call it, and learn the servers and their values from these eight files. Keep the dev server on `localhost` and share it only through an authenticated tunnel (SEC-13, SEC-23). A server that the user imports can start any program when the user turns it on (SEC-23).
 
+### SEC-31: The Built-In FetchV2 Server
+
+**Risk**: The app starts an MCP server that the user did not add. The server downloads and runs a Python package, and it opens web pages that the model selects. A page can contain text that tells the model to open an address with parts of the chat in it.
+
+**Rules** (`src/utils/mcpServers.ts`: `BUILT_IN_FETCH`):
+
+- **A fixed version.** The version is in the code, never `@latest`. A new FetchV2 release does not change the app. Test the new version before you change it.
+- **The same checks.** The config goes through SEC-01, SEC-02, SEC-10, and SEC-11, as each other server does.
+- **No private network.** FetchV2 refuses local, private, and link-local addresses, also after a redirect. Do not set `FETCHV2_ALLOW_PRIVATE_NETWORKS` in the config.
+- **A switch.** **Let the model read web pages** turns the server off. The user guide gives the reasons to do this.
+
+**Accepted risk**: a page can still make a model send chat text to a public address. The server is on by default. `uv` selects the versions of the packages that FetchV2 needs, so these are not fixed. FetchV2 checks an address before it connects, so a DNS rebinding server can get past the check.
+
 ### SEC-25: The Provider Choice File and the Provider Gate
 
 **Risk**: A route that writes a file in the home folder can be called by another website, or can write a file that the user did not ask for. A provider that the user turned off must not get requests, also when a page or a stale tab sends them.
@@ -732,6 +745,7 @@ Items identified but not yet implemented (long-term):
 | 2026-12-16 | Full project (third audit) | 9 (an `/api` path with `..` passed the provider gate, SEC-30; a search result link took any URL scheme; tool output could close its `<tool_result>` block; a Kiro CLI path error showed the host path; log text kept C1 control characters; files on non-user messages; JSON errors with no `Cache-Control`; `mcpServers` entries not checked as objects; a large declared body read before the 413) | 9 of 9 |
 | 2026-12-01 | `npm audit` after the advisories of 2026-12-01 (#272) | 5 (cross-spawn critical; minimatch, ws, zod 3 inside `@lmstudio/sdk`, and the SDK high) | 5 of 5: cross-spawn, minimatch, and ws updated; `@lmstudio/sdk` removed, with zod 3 and ws, because no zod 3 fix exists. The model list now uses LM Studio's REST API |
 | 2026-12-16 | MCP URL check (SEC-03) | 4 (a trailing dot as in `localhost.`, `*.localhost` names, IPv4-compatible IPv6 such as `[::127.0.0.1]`, and carrier-grade NAT `100.64.0.0/10` went past the check) | 4 of 4; the DNS answer check is deferred |
+| 2026-12-24 | Built-in FetchV2 server (SEC-31) | 0 (fixed version, the checks of each MCP server, private addresses refused, a switch) | — |
 
 ---
 

@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { withInMemoryStorage } from '../../test/storageHarness';
+import { BUILT_IN_FETCH } from '../../utils/mcpServers';
 import { useChat } from '../useChat';
 import type { ChatModel } from '../useChat';
 
@@ -42,7 +43,7 @@ let requests: CapturedRequest[] = [];
 beforeEach(() => {
   localStorage.setItem(
     STORAGE_KEY,
-    JSON.stringify({ braveApiKey: 'brave-1', mcpServers: { s1: mcpServer } })
+    JSON.stringify({ braveApiKey: 'brave-1', builtInFetch: false, mcpServers: { s1: mcpServer } })
   );
   requests = [];
   const reader = { read: vi.fn(async () => ({ done: true, value: undefined })) };
@@ -106,10 +107,23 @@ describe('useChat tools', () => {
     expect(request.body.mcpServers).toEqual([mcpServer]);
   });
 
+  it('sends the built-in FetchV2 server by default, but not to a model without tools', async () => {
+    localStorage.clear();
+    const request = await send({ id: 'qwen3:8b', name: 'qwen3:8b', provider: 'ollama' }, false);
+    expect(request.body.mcpServers).toEqual([BUILT_IN_FETCH]);
+    requests = [];
+    const noTools = await send(
+      { id: 'gemma3:4b', name: 'gemma3:4b', provider: 'ollama', supportsTools: false },
+      false
+    );
+    expect(noTools.body).not.toHaveProperty('mcpServers');
+  });
+
   it('sends only the MCP servers that are enabled and complete', async () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({
+        builtInFetch: false,
         mcpServers: {
           s1: mcpServer,
           noCommand: { ...mcpServer, id: 'noCommand', command: '' },
@@ -133,7 +147,7 @@ describe('useChat tools', () => {
   it('sends no MCP servers when none is complete', async () => {
     localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ mcpServers: { s1: { ...mcpServer, command: '' } } })
+      JSON.stringify({ builtInFetch: false, mcpServers: { s1: { ...mcpServer, command: '' } } })
     );
     const request = await send({ id: 'qwen3:8b', name: 'qwen3:8b', provider: 'ollama' }, false);
     expect(request.body).not.toHaveProperty('mcpServers');

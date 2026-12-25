@@ -48,7 +48,7 @@ The free credits and the monthly quotas of all three providers reset on the firs
 
 Each search and each tool call shows as a step under the line above the answer. See [What the model did](chat.md#what-the-model-did).
 
-With Exa as the primary provider, the model writes each search as a sentence that describes the page to find. It also writes the goal of the search, for example which sources to rank first and which facts to find. The app sends both to Exa. The app tells the model not to put your personal details in the goal, but a model can make mistakes. For a chat with private data, turn web search off. Brave Search and Tavily get only the query.
+With Exa as the primary provider, the model writes each search as a sentence that describes the page to find. It also writes the goal of the search, for example which sources to rank first and which facts to find. The app sends both to Exa. The app tells the model not to put your personal details in the goal, but a model can make mistakes. For a chat with private data, turn web search off, and also [the reading of web pages](#reading-web-pages). Brave Search and Tavily get only the query.
 
 An Exa search returns 8 results. It costs the same credit as a search with 5 results, but it gives the model more text to read. A model with a small context window fills it sooner.
 
@@ -79,6 +79,19 @@ Each set of questions counts as one tool step (see [Max tool steps](#max-tool-st
 With web search or MCP tools on, the model can call tools several times before it answers. Each model call is one step. The last step always writes the answer. Thus the model can use tools in one step less than the limit.
 
 The limit is 2 to 25 steps. The default is 10. If a reply stops before it gives an answer, increase the limit. The app keeps your value after a page reload.
+
+## Reading web pages
+
+The app comes with the [FetchV2](https://github.com/praveenc/fetchv2-mcp-server) MCP server. With it, the model can open a web page and read its text, for example a page that you link to or a result of a web search. It needs no API key and uses no search credit. It is on by default, and it works with the same models as web search.
+
+FetchV2 runs with `uv`. If you do not have it, [install uv](https://docs.astral.sh/uv/getting-started/installation/), then start the app again from a new terminal. Until then, the MCP button says **FetchV2 needs uv**, and the rest of the app works as usual. At the first start, `uv` downloads FetchV2 and its packages. The packages stay on your computer.
+
+To turn it off, open **Preferences → MCP Servers** and turn off **Let the model read web pages**. Reasons to do this:
+
+- **Private chats.** A web page can contain text that tries to make the model open an address with parts of your chat in it. The globe button does not turn this off, because it controls only web search.
+- **Small models.** The four tools add about 1,500 tokens to each request, and a page adds more.
+
+If you already have your own FetchV2 server that is on, the app uses yours. It does not start the built-in one.
 
 ## MCP servers
 

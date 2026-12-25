@@ -106,6 +106,8 @@ const addStored = (conversationId: string, role: 'user' | 'assistant', content: 
   });
 
 beforeEach(async () => {
+  // No MCP check, so that the first request is the chat
+  localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ builtInFetch: false }));
   replyStore.clear();
   await conversationService.clearAll();
   vi.spyOn(window, 'requestAnimationFrame').mockImplementation(

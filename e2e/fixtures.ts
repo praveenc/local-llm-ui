@@ -5,6 +5,7 @@
  *   A runtime error that a unit test cannot see then fails the run.
  * - A fake Ollama and a fake Splash, each with one model, so that a run does not depend on a
  *   local model server.
+ * - A fake MCP check: each server is connected and has one tool. No server starts.
  * - `fakeChat(events)`: the chat route answers with these SSE events, in the format of
  *   `server/chat-stream.ts`, then `[DONE]`. `fakeSplashChat(events)` does the same for Splash.
  */
@@ -39,6 +40,19 @@ export const test = base.extend<Fixtures>({
           },
         })
       );
+      // The built-in FetchV2 server is on by default. A scenario must not start or download it.
+      await page.route('**/api/bedrock-aisdk/mcp-status', async (route) => {
+        const { mcpServers } = route.request().postDataJSON() as {
+          mcpServers: Array<{ id: string; name: string }>;
+        };
+        const servers = mcpServers.map(({ id, name }) => ({
+          id,
+          name,
+          status: 'connected',
+          tools: ['fetch'],
+        }));
+        await route.fulfill({ json: { servers } });
+      });
       await use();
       expect(errors, 'The page threw or logged an error').toEqual([]);
     },

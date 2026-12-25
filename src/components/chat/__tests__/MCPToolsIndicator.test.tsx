@@ -2,12 +2,15 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { MCP_SERVERS_CHECK_EVENT } from '../../../utils/mcpServers';
+import { BUILT_IN_FETCH, MCP_SERVERS_CHECK_EVENT } from '../../../utils/mcpServers';
 import { PREFERENCES_CHANGED_EVENT } from '../../../utils/preferences';
 import { MCPToolsIndicator } from '../MCPToolsIndicator';
 
 describe('MCPToolsIndicator', () => {
-  beforeEach(() => localStorage.clear());
+  // The built-in server has its own test below
+  beforeEach(() =>
+    localStorage.setItem('local-llm-ui-preferences', JSON.stringify({ builtInFetch: false }))
+  );
 
   it('stays focusable with no servers and does not submit the form', () => {
     const onSubmit = vi.fn((event: React.FormEvent) => event.preventDefault());
@@ -73,6 +76,7 @@ describe('MCPToolsIndicator', () => {
       localStorage.setItem(
         STORAGE_KEY,
         JSON.stringify({
+          builtInFetch: false,
           mcpServers: Object.fromEntries(servers.map((entry) => [entry.id, entry])),
         })
       );
@@ -127,6 +131,30 @@ describe('MCPToolsIndicator', () => {
       // The full set: the server closes the servers that are not in it
       expect(bodies()[0].closeOthers).toBe(true);
       expect(screen.getByRole('button', { name: 'MCP tools: 2' })).toBeInTheDocument();
+    });
+
+    it('checks the built-in server by default, and says how to get uv when it is missing', async () => {
+      localStorage.clear();
+      fetchSpy.mockImplementation(async () => ({
+        ok: true,
+        json: async () => ({
+          servers: [
+            {
+              id: BUILT_IN_FETCH.id,
+              name: 'FetchV2',
+              status: 'error',
+              tools: [],
+              error: 'Command not found: uvx',
+            },
+          ],
+        }),
+      }));
+      renderIndicator();
+      await settle();
+      expect(bodies()[0].mcpServers).toEqual([BUILT_IN_FETCH]);
+
+      fireEvent.click(screen.getByRole('button', { name: /MCP tools/ }));
+      expect(await screen.findByText(/FetchV2 needs uv/)).toBeInTheDocument();
     });
 
     it('does not check when the preferences or the storage change', async () => {

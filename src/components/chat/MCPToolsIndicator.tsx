@@ -17,7 +17,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { fetchMCPServerStatus } from '@/services/mcpStatus';
 import type { MCPServerConfig } from '@/types/mcp';
-import { MCP_SERVERS_CHECK_EVENT, checkableServers } from '@/utils/mcpServers';
+import { MCP_SERVERS_CHECK_EVENT, activeMCPServers, mcpErrorText } from '@/utils/mcpServers';
 import { PREFERENCES_CHANGED_EVENT, loadPreferences } from '@/utils/preferences';
 
 import {
@@ -36,7 +36,7 @@ interface MCPToolsIndicatorProps {
 const MCP_STATUS_QUERY_KEY = ['mcp-status'] as const;
 
 function getCheckableConfigs(): MCPServerConfig[] {
-  return checkableServers(loadPreferences().mcpServers);
+  return activeMCPServers(loadPreferences());
 }
 
 export function MCPToolsIndicator({ disabled, toolsSupported = true }: MCPToolsIndicatorProps) {
@@ -199,7 +199,9 @@ export function MCPToolsIndicator({ disabled, toolsSupported = true }: MCPToolsI
               </div>
 
               {server.error && (
-                <p className="ml-4 min-w-0 break-words text-xs text-destructive">{server.error}</p>
+                <p className="ml-4 min-w-0 break-words text-xs text-destructive">
+                  {mcpErrorText(server)}
+                </p>
               )}
 
               {server.tools.length > 0 && (
