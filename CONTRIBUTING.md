@@ -189,7 +189,7 @@ chore(deps): update dependencies
 2. Open a pull request against the `main` branch
 3. Use the [pull request template](#pull-request-template) below in the description
 4. Link related issues using keywords (e.g., "Fixes #123")
-5. Wait for the **Check** workflow. It runs lint, the Prettier check, the tests, the build, and the **verify** job (the browser scenarios and the diff report)
+5. Wait for the **Check** workflow. It runs lint, the Prettier check, the tests, the build, the diff report, and the browser scenarios
 6. Request review from maintainers
 
 ### Pull Request Template
