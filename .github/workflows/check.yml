@@ -26,12 +26,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      # After npm ci, because npm ci deletes node_modules. A new config or lockfile starts a new
+      - uses: ./.github/actions/setup
+      # After the setup, because npm ci deletes node_modules. A new config or lockfile starts a new
       # cache. The run's own key saves a new entry, so the next run starts from the latest one.
       - uses: actions/cache@v4
         with:
@@ -53,11 +49,7 @@ jobs:
         shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run test:run -- --shard=${{ matrix.shard }}/3
 
   build:
@@ -68,11 +60,7 @@ jobs:
         with:
           # The diff report compares the branch with the base branch
           fetch-depth: 0
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       - run: npm run build
       - run: node scripts/verify-report.mjs
         env:
@@ -88,11 +76,7 @@ jobs:
         shard: [1, 2]
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
+      - uses: ./.github/actions/setup
       # Headless scenarios need only the headless shell. The runner image has Chrome, so it already
       # has the system libraries, and --with-deps would only cost time.
       - run: npx playwright install --only-shell chromium

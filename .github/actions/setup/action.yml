@@ -1,0 +1,21 @@
+# Node.js and node_modules for the jobs of the Check workflow. A cached node_modules restores in
+# about 3 s, and npm ci takes about 7 s. package.json is in the key, so a change of it always runs
+# npm ci, which fails when the lockfile does not match.
+name: Setup
+description: Install Node.js and the packages
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - id: modules
+      uses: actions/cache@v4
+      with:
+        path: node_modules
+        # better-sqlite3 has a binary for one major version of Node.js: change 22 here and above together
+        key: modules-${{ runner.os }}-${{ runner.arch }}-node22-${{ hashFiles('package.json', 'package-lock.json') }}
+    - if: steps.modules.outputs.cache-hit != 'true'
+      run: npm ci
+      shell: bash
