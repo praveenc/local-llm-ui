@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 #### Added
 
+- The model can now read web pages. The app comes with the FetchV2 MCP server 2.2.0, and it is on by default, also after an update. It needs [uv](https://docs.astral.sh/uv/). Without uv, the MCP button says how to get it. To turn it off, use **Let the model read web pages** in **Preferences → MCP Servers** ([#334])
 - You can now write a prompt in the app: click **New prompt** in the Saved Prompts dialog. Before, you could only import a file, or save text from the chat input or from a message ([#330])
 
 #### Changed
@@ -873,6 +874,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#334]: https://github.com/praveenc/local-llm-ui/pull/334
 [#333]: https://github.com/praveenc/local-llm-ui/pull/333
 [#330]: https://github.com/praveenc/local-llm-ui/pull/330
 [#321]: https://github.com/praveenc/local-llm-ui/pull/321

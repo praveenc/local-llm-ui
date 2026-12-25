@@ -38,6 +38,7 @@ This guide tells you what to do when the app does not work as you expect.
 The MCP popover and **Check** show the reason, with the last lines of the server's error output. The terminal that runs `npm run dev` shows all of the output, with the server name at the start of each line.
 
 - **`npm error code E401`, `EALLOWREMOTE`, or another npm error:** `npx` could not get the package. Do the same `npx` command in a terminal. If it fails there too, sign in to your npm registry again (`npm login`), or add the environment variable `npm_config_registry` with the value `https://registry.npmjs.org/` to the server.
+- **FetchV2 needs uv:** [install uv](https://docs.astral.sh/uv/getting-started/installation/), then start the app again from a new terminal. Or turn off **Let the model read web pages** in **Preferences → MCP Servers**.
 - **Command not found:** install the program, or make sure that it is on the `PATH` of the terminal that runs `npm run dev`. You can also type the full path of the program, or set `PATH` in the environment variables of the server.
 - **x is not a program:** the full path does not go to a file that can run. Make sure that the file exists, that it is not a folder, and that it is executable (`chmod +x`).
 - **The server did not answer in 15 s:** the first start of `npx` or `uvx` can take a long time, because it downloads the package. Click **Check** again.

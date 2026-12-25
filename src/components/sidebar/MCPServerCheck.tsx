@@ -15,7 +15,7 @@ import { fetchMCPServerStatus } from '@/services/mcpStatus';
 import type { MCPServerStatus } from '@/services/mcpStatus';
 import type { MCPServerConfig } from '@/types/mcp';
 import { validateMCPServerConfig } from '@/types/mcp';
-import { serverConnectionKey, summarizeToolNames } from '@/utils/mcpServers';
+import { mcpErrorText, serverConnectionKey, summarizeToolNames } from '@/utils/mcpServers';
 
 interface CheckState {
   /** The connection key that the check was made for */
@@ -44,7 +44,9 @@ function CheckResult({ servers }: { servers: MCPServerStatus[] }) {
     return (
       <p className="flex items-start gap-1 text-xs text-destructive">
         <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" aria-hidden="true" />
-        <span className="min-w-0 break-words">{status.error || 'The server did not connect.'}</span>
+        <span className="min-w-0 break-words">
+          {mcpErrorText(status) || 'The server did not connect.'}
+        </span>
       </p>
     );
   }

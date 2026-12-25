@@ -9,7 +9,9 @@ import type {
 } from '../../types/mcp';
 import { validateMCPServerConfig } from '../../types/mcp';
 import {
+  BUILT_IN_FETCH,
   MCP_SERVERS_CHECK_EVENT,
+  activeMCPServers,
   checkableServers,
   serverConnectionKey,
   summarizeToolNames,
@@ -83,6 +85,30 @@ describe('checkableServers', () => {
   it('leaves out a remote server with no URL or a broken URL', () => {
     const ok = http('ok', 'https://example.com/mcp');
     expect(checkableServers(toMap(http('empty', ''), http('bad', 'not a url'), ok))).toEqual([ok]);
+  });
+});
+
+describe('the built-in FetchV2 server', () => {
+  const active = (builtInFetch: boolean, ...servers: MCPServerConfig[]) =>
+    activeMCPServers({ builtInFetch, mcpServers: toMap(...servers) }).map((s) => s.id);
+
+  it('has a fixed version and passes the rules for a server', () => {
+    expect(BUILT_IN_FETCH.args).toEqual([
+      expect.stringMatching(/^fetchv2-mcp-server@\d+\.\d+\.\d+$/),
+    ]);
+    expect(validateMCPServerConfig(BUILT_IN_FETCH)).toBeNull();
+  });
+
+  it('goes before the servers of the user, and only when it is on', () => {
+    expect(active(true, stdio('a'))).toEqual([BUILT_IN_FETCH.id, 'a']);
+    expect(active(false, stdio('a'))).toEqual(['a']);
+  });
+
+  it('gives way to a FetchV2 server of the user that is on', () => {
+    const byPackage = { command: 'uvx', args: ['fetchv2-mcp-server@latest'] };
+    expect(active(true, stdio('a', byPackage))).toEqual(['a']);
+    expect(active(true, stdio('a', { name: 'fetchv2' }))).toEqual(['a']);
+    expect(active(true, stdio('a', { ...byPackage, enabled: false }))).toEqual([BUILT_IN_FETCH.id]);
   });
 });
 

@@ -28,7 +28,7 @@ Website: [praveenc.github.io/local-llm-ui](https://praveenc.github.io/local-llm-
 - **Kiro agent:** Chat with Kiro through the Kiro CLI on your computer. Pick the agent and the options for each chat, choose the folder for new Kiro chats, and continue the Kiro sessions that you started in the terminal.
 - **Streaming answers:** See replies as they stream, and see what the model did before it answered (thinking, web searches, tool calls). Set the thinking effort from Off to XHigh.
 - **Usage and cost:** See the tokens, time, and cost of each reply (or the Kiro credits), and how full the context window is.
-- **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. Import the servers that you already set up in other tools. Let the model stop and ask you multiple-choice questions in the chat, then go on with your answers.
+- **Tools:** Let the model search the web with Brave Search, Exa, or Tavily, and connect [Model Context Protocol](https://modelcontextprotocol.io/) (MCP) servers. A built-in server lets the model read web pages (it needs [uv](https://docs.astral.sh/uv/)). Import the servers that you already set up in other tools. Let the model stop and ask you multiple-choice questions in the chat, then go on with your answers.
 - **Instructions:** Write your own instructions once in **Preferences → Chat**. The model gets them in every chat.
 - **Documents and images:** Attach images, PDFs, and text files to the models that can read them.
 - **Private by default:** Keep all chats on your computer, in a SQLite database in `~/.local-llm-ui/data/`. No account is necessary.

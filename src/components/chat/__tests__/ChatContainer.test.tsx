@@ -481,7 +481,7 @@ describe('ChatContainer toolbar in a narrow chat input (#147)', () => {
     expect(footer).toHaveClass('@max-md:flex-wrap');
     const submit = screen.getByRole('button', { name: 'Submit' });
     expect(submit).toHaveClass('@max-md:order-1', '@max-md:ml-auto');
-    const right = screen.getByRole('button', { name: 'MCP tools' }).closest('div.ml-auto');
+    const right = screen.getByRole('button', { name: /^MCP tools/ }).closest('div.ml-auto');
     expect(right).toHaveClass('@max-md:order-2', '@max-md:basis-full');
   });
 });

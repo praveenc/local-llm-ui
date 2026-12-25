@@ -36,6 +36,8 @@ export interface UserPreferences extends WebSearchPreferences {
   // Web search keys and provider order: see WebSearchPreferences
   // MCP Servers
   mcpServers?: MCPServersMap;
+  /** The built-in FetchV2 server (**Let the model read web pages**), see `activeMCPServers` */
+  builtInFetch: boolean;
   // Default thinking effort for each provider
   thinkingEffortByProvider?: Partial<Record<Provider, ThinkingEffort>>;
   /** The Kiro sign-in method that you used last. The Kiro row starts with it. */
@@ -80,6 +82,7 @@ const DEFAULT_PREFERENCES: UserPreferences = {
   contentDensity: 'comfortable',
   avatarInitials: '',
   bedrockMantleRegion: DEFAULT_MANTLE_REGION,
+  builtInFetch: true,
   mcpImportDismissed: [],
   askUserEnabled: true,
   askUserTimeoutMinutes: 10,
