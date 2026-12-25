@@ -73,4 +73,4 @@ The knip settings are in `knip.json`. Add an entry there only for a file that ru
 
 ## In a pull request
 
-Put the report table in the **Tests** section of the pull request. The **verify** job of the **Check** workflow also writes it to the job summary.
+Put the report table in the **Tests** section of the pull request. The **build** job of the **Check** workflow also writes it to the job summary.
