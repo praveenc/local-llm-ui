@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 2026-12
+
+#### Added
+
+- You can now write a prompt in the app: click **New prompt** in the Saved Prompts dialog. Before, you could only import a file, or save text from the chat input or from a message ([#330])
+
+#### Fixed
+
+- The **Import** button in the Saved Prompts dialog now has an icon with an arrow that points into a box. Before, the arrow pointed out, as in an export icon ([#330])
+
 ## [2.1.3] - 2026-12-19
 
 PR numbers link to GitHub.
@@ -857,6 +867,7 @@ PR numbers link to GitHub.
 - TypeScript for type safety
 - ESLint for code quality
 
+[#330]: https://github.com/praveenc/local-llm-ui/pull/330
 [#321]: https://github.com/praveenc/local-llm-ui/pull/321
 [#320]: https://github.com/praveenc/local-llm-ui/pull/320
 [#314]: https://github.com/praveenc/local-llm-ui/pull/314
