@@ -1,10 +1,10 @@
 # Runs the same checks as `make verify` on each pull request and on main (docs/verification.md).
 # The jobs run in parallel, so the run takes as long as the slowest job, not the sum of all steps.
 # - lint: ESLint and the Prettier check. Both keep a cache of the files that passed.
-# - test: the unit tests, in 3 shards.
+# - test: the unit tests, in 4 shards.
 # - build: the type check, the production build, and the diff report against the base branch. New
 #   unused code fails the report; its warnings go to the job summary for the reviewer.
-# - e2e: the browser scenarios, in 2 shards.
+# - e2e: the browser scenarios, in 3 shards.
 # The Free plan runs 20 jobs at the same time, so more shards make a wave of pull requests slower.
 name: Check
 
@@ -39,18 +39,18 @@ jobs:
       - run: npm run format:check -- --cache --cache-strategy content
 
   test:
-    name: test (${{ matrix.shard }}/3)
+    name: test (${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       # A failure in one shard does not stop the others, so the run shows all the failed tests
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
-      - run: npm run test:run -- --shard=${{ matrix.shard }}/3
+      - run: npm run test:run -- --shard=${{ matrix.shard }}/4
 
   build:
     runs-on: ubuntu-latest
@@ -61,26 +61,29 @@ jobs:
           # The diff report compares the branch with the base branch
           fetch-depth: 0
       - uses: ./.github/actions/setup
-      - run: npm run build
-      - run: node scripts/verify-report.mjs
+      # Both run at the same time. The step waits for both, so it shows the problems of both.
+      - run: |
+          npm run build & build=$!
+          node scripts/verify-report.mjs || report=$?
+          wait $build && exit ${report:-0}
         env:
           VERIFY_BASE: origin/${{ github.base_ref || 'main' }}
 
   e2e:
-    name: e2e (${{ matrix.shard }}/2)
+    name: e2e (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3]
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/setup
       # Headless scenarios need only the headless shell. The runner image has Chrome, so it already
       # has the system libraries, and --with-deps would only cost time.
       - run: npx playwright install --only-shell chromium
-      - run: npx playwright test --shard=${{ matrix.shard }}/2
+      - run: npx playwright test --shard=${{ matrix.shard }}/3
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
