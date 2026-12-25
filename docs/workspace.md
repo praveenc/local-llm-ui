@@ -35,6 +35,7 @@ An empty title is not saved. A rename does not move the chat to a different date
 
 To save a prompt, do one of these steps:
 
+- Click **Saved Prompts** in the sidebar, then click **New prompt**. Type or paste the prompt in **Prompt Text**.
 - Type the prompt in the chat input. Click **+** in the chat input, then click **Save text as prompt**.
 - Put the pointer on one of your messages, and click the bookmark icon (**Save as prompt**) under it.
 

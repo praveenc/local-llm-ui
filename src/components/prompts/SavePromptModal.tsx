@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
 
 interface SavePromptModalProps {
@@ -21,6 +22,8 @@ interface SavePromptModalProps {
   onDismiss: () => void;
   onSave: (name: string, category: string) => Promise<void>;
   promptContent: string;
+  /** Set: the user types the prompt here. Not set: the dialog shows a preview of it. */
+  onContentChange?: (content: string) => void;
   existingCategories?: string[];
   /** The name of the saved prompt with the same text: Save is off */
   savedAs?: string;
@@ -31,6 +34,7 @@ export function SavePromptModal({
   onDismiss,
   onSave,
   promptContent,
+  onContentChange,
   existingCategories = [],
   savedAs,
 }: SavePromptModalProps) {
@@ -38,13 +42,18 @@ export function SavePromptModal({
   const [category, setCategory] = useState('');
   const [isSaving, setIsSaving] = useState(false);
   const [nameError, setNameError] = useState('');
+  const [contentError, setContentError] = useState('');
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const contentRef = useRef<HTMLTextAreaElement>(null);
 
   const handleSave = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!name.trim()) {
-      setNameError('Please enter a name for the prompt');
-      nameInputRef.current?.focus();
+    const noName = !name.trim();
+    const noContent = Boolean(onContentChange) && !promptContent.trim();
+    if (noName) setNameError('Please enter a name for the prompt');
+    if (noContent) setContentError('Please enter the prompt text');
+    if (noName || noContent) {
+      (noName ? nameInputRef : contentRef).current?.focus();
       return;
     }
 
@@ -64,6 +73,7 @@ export function SavePromptModal({
     setName('');
     setCategory('');
     setNameError('');
+    setContentError('');
     onDismiss();
   };
 
@@ -73,10 +83,21 @@ export function SavePromptModal({
       // Escape, a click outside, and the X button wait for the save to end
       onOpenChange={(open) => !open && !isSaving && handleClose()}
     >
-      <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
+      <DialogContent
+        className={cn(
+          'max-h-[85vh] overflow-y-auto',
+          onContentChange ? 'sm:max-w-2xl' : 'sm:max-w-md'
+        )}
+        // A click outside does not discard a prompt that the user typed
+        onInteractOutside={(e) => onContentChange && promptContent.trim() && e.preventDefault()}
+      >
         <DialogHeader>
-          <DialogTitle>Save Prompt</DialogTitle>
-          <DialogDescription>Save this prompt for later use.</DialogDescription>
+          <DialogTitle>{onContentChange ? 'New Prompt' : 'Save Prompt'}</DialogTitle>
+          <DialogDescription>
+            {onContentChange
+              ? 'Write a prompt and save it for later use.'
+              : 'Save this prompt for later use.'}
+          </DialogDescription>
         </DialogHeader>
 
         <form onSubmit={handleSave} noValidate className="grid gap-4">
@@ -104,6 +125,31 @@ export function SavePromptModal({
                 </p>
               )}
             </div>
+
+            {onContentChange && (
+              <div className="space-y-2">
+                <Label htmlFor="prompt-text">Prompt Text</Label>
+                <Textarea
+                  ref={contentRef}
+                  id="prompt-text"
+                  value={promptContent}
+                  onChange={(e) => {
+                    onContentChange(e.target.value);
+                    setContentError('');
+                  }}
+                  placeholder="Type or paste the prompt"
+                  aria-required="true"
+                  aria-invalid={contentError ? true : undefined}
+                  aria-describedby={contentError ? 'prompt-text-error' : undefined}
+                  className="min-h-40 max-h-[35vh]"
+                />
+                {contentError && (
+                  <p id="prompt-text-error" className="text-sm text-destructive">
+                    {contentError}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="space-y-2">
               <Label htmlFor="category">Category</Label>
@@ -148,12 +194,14 @@ export function SavePromptModal({
               </p>
             )}
 
-            <div className="space-y-2">
-              <p className="text-sm font-medium leading-none">Prompt Preview</p>
-              <div className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground max-h-[100px] overflow-auto whitespace-pre-wrap font-mono">
-                {promptContent.length > 300 ? `${promptContent.slice(0, 300)}...` : promptContent}
+            {!onContentChange && (
+              <div className="space-y-2">
+                <p className="text-sm font-medium leading-none">Prompt Preview</p>
+                <div className="rounded-md border bg-muted/50 p-3 text-sm text-muted-foreground max-h-[100px] overflow-auto whitespace-pre-wrap font-mono">
+                  {promptContent.length > 300 ? `${promptContent.slice(0, 300)}...` : promptContent}
+                </div>
               </div>
-            </div>
+            )}
           </div>
 
           <DialogFooter>

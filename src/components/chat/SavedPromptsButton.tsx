@@ -3,7 +3,7 @@
  *
  * The **Saved prompts** button of the chat input toolbar. It opens a list of the saved prompts
  * with a search field. A click on a prompt puts it in the message box. **Manage prompts** opens
- * the Saved Prompts dialog (view, delete, import).
+ * the Saved Prompts dialog (write, view, delete, import).
  */
 import { BookMarked, Settings2 } from 'lucide-react';
 
@@ -75,8 +75,8 @@ export function SavedPromptsButton({
           <CommandList className="max-h-72">
             {prompts.length === 0 ? (
               <p className="px-3 py-4 text-sm text-muted-foreground">
-                No saved prompts. Click the bookmark under one of your messages to save it, or
-                import Markdown or text files in Manage prompts.
+                No saved prompts. Click the bookmark under one of your messages to save it, or write
+                a prompt or import files in Manage prompts.
               </p>
             ) : (
               <>

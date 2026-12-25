@@ -28,6 +28,7 @@ const prompts: SavedPrompt[] = [
 const state = vi.hoisted(() => ({ prompts: [] as SavedPrompt[] }));
 const deletePrompt = vi.hoisted(() => vi.fn());
 const importFiles = vi.hoisted(() => vi.fn());
+const savePrompt = vi.hoisted(() => vi.fn());
 const toast = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn() }));
 
 vi.mock('sonner', () => ({ toast }));
@@ -38,6 +39,7 @@ vi.mock('../../../hooks', () => ({
     categories: ['Coding', 'Writing'],
     isLoading: false,
   }),
+  usePromptMutations: () => ({ savePrompt }),
 }));
 
 vi.mock('../../../services', () => ({
@@ -48,6 +50,7 @@ beforeEach(() => {
   state.prompts = prompts;
   deletePrompt.mockReset();
   importFiles.mockReset();
+  savePrompt.mockReset();
   toast.success.mockReset();
   toast.error.mockReset();
 });
@@ -105,13 +108,13 @@ describe('ViewPromptsModal Insert action', () => {
 });
 
 describe('ViewPromptsModal empty state', () => {
-  it('names the ways to save a prompt and the Import button', () => {
+  it('names the ways to add a prompt', () => {
     state.prompts = [];
     setup();
     expect(screen.getByText('No saved prompts')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Click the bookmark under one of your messages, or click + in the chat input and then Save text as prompt. To add prompts from Markdown or text files, click Import.'
+        'To write a prompt, click New prompt. To add prompts from Markdown or text files, click Import. You can also click the bookmark under one of your messages.'
       )
     ).toBeInTheDocument();
   });
@@ -406,5 +409,69 @@ describe('ViewPromptsModal import', () => {
         description: 'Skipped a.md (already saved).',
       })
     );
+  });
+});
+
+describe('ViewPromptsModal New prompt', () => {
+  const open = async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.type(screen.getByRole('textbox', { name: 'Search prompts' }), 'Review');
+    await user.click(screen.getByRole('button', { name: 'New prompt' }));
+    return { user, dialog: within(screen.getByRole('dialog', { name: 'New Prompt' })) };
+  };
+
+  it('saves the typed prompt, closes, and shows the full list', async () => {
+    const { user, dialog } = await open();
+    await user.type(dialog.getByLabelText('Prompt Name'), 'Explain');
+    await user.type(
+      dialog.getByLabelText('Prompt Text'),
+      'Explain this.{Enter}Use an example.{Enter}'
+    );
+    await user.type(dialog.getByLabelText('Category'), 'Learning');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    expect(savePrompt).toHaveBeenCalledWith(
+      'Explain',
+      'Explain this.\nUse an example.',
+      'Learning'
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'New Prompt' })).toBeNull());
+    expect(toast.success).toHaveBeenCalledWith('Prompt saved');
+    // The search is cleared, so the new prompt is not hidden
+    expect(screen.getByText('Summarize')).toBeInTheDocument();
+  });
+
+  it('asks for the text when it is empty, and does not save', async () => {
+    const { user, dialog } = await open();
+    await user.type(dialog.getByLabelText('Prompt Name'), 'Explain');
+    await user.type(dialog.getByLabelText('Prompt Text'), '  ');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+
+    const text = dialog.getByLabelText('Prompt Text');
+    expect(text).toHaveAccessibleDescription('Please enter the prompt text');
+    expect(text).toHaveFocus();
+    expect(savePrompt).not.toHaveBeenCalled();
+  });
+
+  it('names the saved prompt that has the same text, and turns Save off', async () => {
+    const { user, dialog } = await open();
+    await user.type(dialog.getByLabelText('Prompt Text'), 'Review this code for bugs.');
+    expect(dialog.getByRole('status')).toHaveTextContent('already saved as Review code');
+    expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('keeps the text when the save fails, and starts empty after Cancel', async () => {
+    savePrompt.mockRejectedValue(new Error('disk full'));
+    const { user, dialog } = await open();
+    await user.type(dialog.getByLabelText('Prompt Name'), 'Explain');
+    await user.type(dialog.getByLabelText('Prompt Text'), 'Explain this.');
+    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('disk full'));
+    expect(dialog.getByLabelText('Prompt Text')).toHaveValue('Explain this.');
+
+    await user.click(dialog.getByRole('button', { name: 'Cancel' }));
+    await user.click(await screen.findByRole('button', { name: 'New prompt' }));
+    expect(screen.getByLabelText('Prompt Text')).toHaveValue('');
   });
 });

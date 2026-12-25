@@ -1,4 +1,13 @@
-import { AlertTriangle, CornerDownLeft, Eye, Loader2, Search, Trash2, Upload } from 'lucide-react';
+import {
+  AlertTriangle,
+  CornerDownLeft,
+  Eye,
+  Import,
+  Loader2,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { toast } from 'sonner';
 
 import { useMemo, useRef, useState } from 'react';
@@ -43,6 +52,7 @@ import type { SavedPrompt } from '../../db';
 import { useSavedPrompts } from '../../hooks';
 import { promptsService } from '../../services';
 import { PROMPT_FILE_ACCEPT, promptImportSummary } from '../../utils/promptImport';
+import { SavePromptDialog } from '../chat/SavePromptDialog';
 import { CopyToClipboard } from '../shared';
 import { ViewPromptDetailModal } from './ViewPromptDetailModal';
 
@@ -64,6 +74,8 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
   const [currentPage, setCurrentPage] = useState(1);
   const [selectedPrompt, setSelectedPrompt] = useState<SavedPrompt | null>(null);
   const [showDetailModal, setShowDetailModal] = useState(false);
+
+  const [showNewPrompt, setShowNewPrompt] = useState(false);
 
   // Delete confirmation state
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
@@ -107,6 +119,13 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
     if (tableScrollRef.current) tableScrollRef.current.scrollTop = 0;
   };
 
+  // New prompts are at the top of the full list
+  const showNewest = () => {
+    setSearchText('');
+    setSelectedCategory('all');
+    setCurrentPage(1);
+  };
+
   // Import: the file dialog of the browser; the files are read in the browser
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [isImporting, setIsImporting] = useState(false);
@@ -117,10 +136,7 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
       const result = await promptsService.importFiles(files);
       const { title, description } = promptImportSummary(result);
       if (result.imported.length > 0) {
-        // The new prompts are at the top of the list
-        setSearchText('');
-        setSelectedCategory('all');
-        setCurrentPage(1);
+        showNewest();
         toast.success(title, { description });
       } else {
         toast.error(title, { description });
@@ -162,9 +178,7 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
   };
 
   const handleClose = () => {
-    setSearchText('');
-    setSelectedCategory('all');
-    setCurrentPage(1);
+    showNewest();
     onDismiss();
   };
 
@@ -179,8 +193,8 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
 
           <div className="flex flex-col gap-4 flex-1 overflow-hidden">
             {/* Search and Filter: stacked below `sm`, so the search field keeps its width (#149) */}
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <div className="relative flex-1 sm:max-w-[300px]">
+            <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+              <div className="relative flex-1 sm:min-w-[200px] sm:max-w-[300px]">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
                   value={searchText}
@@ -212,19 +226,26 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
                   ))}
                 </SelectContent>
               </Select>
-              <Button
-                variant="outline"
-                className="sm:ml-auto"
-                disabled={isImporting}
-                onClick={() => fileInputRef.current?.click()}
-              >
-                {isImporting ? (
-                  <Loader2 className="size-4 animate-spin" aria-hidden />
-                ) : (
-                  <Upload className="size-4" aria-hidden />
-                )}
-                Import
-              </Button>
+              {/* One group, so that the two buttons wrap together */}
+              <div className="flex gap-3 sm:ml-auto">
+                <Button variant="outline" className="flex-1" onClick={() => setShowNewPrompt(true)}>
+                  <Plus className="size-4" aria-hidden />
+                  New prompt
+                </Button>
+                <Button
+                  variant="outline"
+                  className="flex-1"
+                  disabled={isImporting}
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  {isImporting ? (
+                    <Loader2 className="size-4 animate-spin" aria-hidden />
+                  ) : (
+                    <Import className="size-4" aria-hidden />
+                  )}
+                  Import
+                </Button>
+              </div>
               <input
                 ref={fileInputRef}
                 type="file"
@@ -270,9 +291,9 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
                           <div className="flex flex-col items-center gap-2">
                             <p className="font-medium">No saved prompts</p>
                             <p className="text-sm text-muted-foreground">
-                              Click the bookmark under one of your messages, or click + in the chat
-                              input and then Save text as prompt. To add prompts from Markdown or
-                              text files, click Import.
+                              To write a prompt, click New prompt. To add prompts from Markdown or
+                              text files, click Import. You can also click the bookmark under one of
+                              your messages.
                             </p>
                           </div>
                         )}
@@ -424,6 +445,8 @@ export function ViewPromptsModal({ visible, onDismiss, onInsertPrompt }: ViewPro
             : undefined
         }
       />
+
+      <SavePromptDialog open={showNewPrompt} onOpenChange={setShowNewPrompt} onSaved={showNewest} />
 
       {/* Delete Confirmation Dialog */}
       <Dialog open={showDeleteConfirm} onOpenChange={(open) => !open && handleCancelDelete()}>

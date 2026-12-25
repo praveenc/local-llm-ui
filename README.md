@@ -32,7 +32,7 @@ Website: [praveenc.github.io/local-llm-ui](https://praveenc.github.io/local-llm-
 - **Instructions:** Write your own instructions once in **Preferences → Chat**. The model gets them in every chat.
 - **Documents and images:** Attach images, PDFs, and text files to the models that can read them.
 - **Private by default:** Keep all chats on your computer, in a SQLite database in `~/.local-llm-ui/data/`. No account is necessary.
-- **Your workflow:** Search and rename chats, save prompts and import them from Markdown or text files (type `/` in the chat input to use one), ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant. On a narrow screen, the chat list closes after you pick a chat, start a new chat, or open **Preferences**.
+- **Your workflow:** Search and rename chats, write prompts in the app or import them from Markdown or text files (type `/` in the chat input to use one), ask about selected text with **Quote and Ask**, use the keyboard (`/` puts the cursor in the chat input, and Cmd+K on macOS or Ctrl+K opens the model picker), and pick a color theme with a light and a dark variant. On a narrow screen, the chat list closes after you pick a chat, start a new chat, or open **Preferences**.
 
 ## Installation
 
